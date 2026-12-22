@@ -1,3 +1,14 @@
+export type {
+  AccountStorage,
+  AuditEntry,
+  Membership,
+  Role,
+  Session,
+  User,
+} from './account-storage.js';
+export { ROLES } from './account-storage.js';
+export type { Invitation } from './accounts.js';
+export { derivePasswordProof, inviteUser, renewInvitation } from './accounts.js';
 export type { CreatedKey, CreateKeyInput } from './admin.js';
 export { createKey, createProject, isOrigin } from './admin.js';
 export type { BugtrailConfig, Limits } from './config.js';

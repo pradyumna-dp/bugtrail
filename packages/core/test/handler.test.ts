@@ -289,7 +289,7 @@ describe('handler', () => {
 
   it.each([
     ['GET', '/api/v1/events', 405],
-    ['POST', '/api/v1/projects', 405],
+    ['DELETE', '/api/v1/projects', 405],
     ['GET', '/api/v1/nothing', 404],
     ['GET', '/', 404],
   ])('answers %s %s with %i', async (method, path, status) => {

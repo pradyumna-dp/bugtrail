@@ -243,6 +243,22 @@ describe('projects and keys', () => {
     expect(lastJson()).toEqual([]);
   });
 
+  it('invites an owner, and gives the same person a new link', async () => {
+    const bugtrail = start();
+    await bugtrail('migrate');
+    await bugtrail('user', 'invite', 'Me@Example.com', '--owner', '--json');
+    const first = lastJson<{ email: string; isOwner: boolean; link: string }>();
+    expect(first).toMatchObject({ email: 'me@example.com', isOwner: true });
+    expect(first.link).toMatch(/^http:\/\/localhost:8787\/#\/invite\/[\w-]{43}$/);
+    await bugtrail('user', 'invite', 'me@example.com', '--json');
+    const second = lastJson<{ isOwner: boolean; link: string }>();
+    expect(second.isOwner).toBe(true);
+    expect(second.link).not.toBe(first.link);
+    await bugtrail('user', 'list');
+    expect(printed.at(-1)).toBe('me@example.com  me  (owner, invited)');
+    await expect(bugtrail('user', 'invite', 'nobody')).rejects.toThrow('not an email');
+  });
+
   it('prints issues without the control characters an event may carry', async () => {
     const bugtrail = start();
     await bugtrail('migrate');

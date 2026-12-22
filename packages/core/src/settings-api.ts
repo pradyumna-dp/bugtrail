@@ -1,0 +1,229 @@
+import { z } from 'zod';
+import { ROLES, type User } from './account-storage.js';
+import { inviteUser, normalizeEmail, renewInvitation } from './accounts.js';
+import { createKey, createProject, isOrigin } from './admin.js';
+import { HttpError, json } from './http.js';
+import {
+  audit,
+  type Call,
+  notFound,
+  type Route,
+  readBody,
+  requireOwner,
+  requireRole,
+} from './router.js';
+
+const name = z.string().trim().min(1).max(100);
+const role = z.enum(ROLES);
+
+const projectBody = z.object({ name });
+const keyBody = z.object({
+  type: z.enum(['ingest', 'read']),
+  name,
+  allowedOrigins: z
+    .array(z.string().refine(isOrigin, 'must be an origin, such as https://shop.example.com'))
+    .max(50)
+    .optional(),
+});
+const memberBody = z.object({ email: z.email().max(200), role });
+const roleBody = z.object({ role });
+
+const personView = (user: User) => ({
+  id: user.id,
+  email: user.email,
+  name: user.name,
+  isOwner: user.isOwner,
+  isPending: user.passwordHash === null,
+});
+
+async function getUser({ config }: Call, id: string): Promise<User> {
+  const user = await config.storage.getUser(id);
+  if (!user) throw notFound();
+  return user;
+}
+
+export const settingsRoutes: Route[] = [
+  [
+    'POST',
+    'projects',
+    async (call) => {
+      requireOwner(call);
+      const project = await createProject(
+        call.config.storage,
+        await readBody(call.request, projectBody),
+      );
+      await audit(call, 'project.create', project.id, project.name);
+      return json(project, 201);
+    },
+  ],
+  [
+    'PATCH',
+    'projects/:id',
+    async (call) => {
+      const [id = ''] = call.params;
+      requireRole(call, id, 'admin');
+      const body = await readBody(call.request, projectBody);
+      await call.config.storage.renameProject(id, body.name);
+      await audit(call, 'project.rename', id, body.name);
+      return json({ id, name: body.name });
+    },
+  ],
+  [
+    'GET',
+    'projects/:id/keys',
+    async (call) => {
+      const [id = ''] = call.params;
+      requireRole(call, id, 'admin');
+      const keys = await call.config.storage.listKeys();
+      const own = keys.filter((key) => key.projectIds.includes(id));
+      return json({ items: own.map(({ hash: _hash, ...key }) => key) });
+    },
+  ],
+  [
+    'POST',
+    'projects/:id/keys',
+    async (call) => {
+      const [id = ''] = call.params;
+      requireRole(call, id, 'admin');
+      const { allowedOrigins, ...body } = await readBody(call.request, keyBody);
+      const { key, record } = await createKey(call.config.storage, {
+        ...body,
+        projectIds: [id],
+        ...(body.type === 'ingest' && allowedOrigins?.length && { allowedOrigins }),
+      });
+      await audit(call, 'key.create', id, `${record.type} key "${record.name}"`);
+      const { hash: _hash, ...view } = record;
+      return json({ ...view, key }, 201);
+    },
+  ],
+  [
+    'POST',
+    'projects/:id/keys/:key/revoke',
+    async (call) => {
+      const [id = '', keyId] = call.params;
+      requireRole(call, id, 'admin');
+      const { storage } = call.config;
+      const key = (await storage.listKeys()).find((k) => k.id === keyId);
+      if (!key?.projectIds.includes(id)) throw notFound();
+      // A key that also covers other projects is not this admin's alone to take away.
+      for (const projectId of key.projectIds) requireRole(call, projectId, 'admin');
+      if (await storage.revokeKey(key.id, Date.now())) {
+        await audit(call, 'key.revoke', id, `${key.type} key "${key.name}"`);
+      }
+      return json({});
+    },
+  ],
+  [
+    'GET',
+    'projects/:id/members',
+    async (call) => {
+      const [id = ''] = call.params;
+      requireRole(call, id, 'admin');
+      const { storage } = call.config;
+      const users = await storage.listUsers();
+      const roles = new Map(
+        (await storage.listMemberships({ projectId: id })).map((m) => [m.userId, m.role]),
+      );
+      const members = users
+        .filter((user) => user.isOwner || roles.has(user.id))
+        .map((user) => ({ ...personView(user), role: roles.get(user.id) ?? 'admin' }));
+      return json({ items: members });
+    },
+  ],
+  [
+    'POST',
+    'projects/:id/members',
+    async (call) => {
+      const [id = ''] = call.params;
+      requireRole(call, id, 'admin');
+      const { storage } = call.config;
+      const body = await readBody(call.request, memberBody);
+      const known = await storage.findUserByEmail(normalizeEmail(body.email));
+      // Someone who has not chosen a password yet needs a link; anyone else just gets access.
+      const invitation = !known
+        ? await inviteUser(storage, body)
+        : known.passwordHash === null
+          ? await renewInvitation(storage, known)
+          : null;
+      const user = invitation?.user ?? known;
+      if (!user) throw notFound();
+      await storage.setRole(id, user.id, body.role);
+      await audit(call, 'member.add', id, `${user.email} as ${body.role}`);
+      const view = { ...personView(user), role: body.role };
+      return json({ ...view, inviteToken: invitation?.token ?? null }, 201);
+    },
+  ],
+  [
+    'PUT',
+    'projects/:id/members/:user',
+    async (call) => {
+      const [id = '', userId = ''] = call.params;
+      requireRole(call, id, 'admin');
+      const body = await readBody(call.request, roleBody);
+      const user = await getUser(call, userId);
+      const { storage } = call.config;
+      const members = await storage.listMemberships({ projectId: id });
+      if (!members.some((member) => member.userId === user.id)) throw notFound();
+      await storage.setRole(id, user.id, body.role);
+      await audit(call, 'member.role', id, `${user.email} is now ${body.role}`);
+      return json({});
+    },
+  ],
+  [
+    'DELETE',
+    'projects/:id/members/:user',
+    async (call) => {
+      const [id = '', userId = ''] = call.params;
+      requireRole(call, id, 'admin');
+      const user = await getUser(call, userId);
+      await call.config.storage.setRole(id, user.id, null);
+      await audit(call, 'member.remove', id, user.email);
+      return json({});
+    },
+  ],
+  [
+    'GET',
+    'projects/:id/audit',
+    async (call) => {
+      const [id = ''] = call.params;
+      requireRole(call, id, 'admin');
+      const entries = await call.config.storage.listAudit(id, 100);
+      return json({
+        items: entries.map((entry) => ({ ...entry, at: new Date(entry.at).toISOString() })),
+      });
+    },
+  ],
+  [
+    'GET',
+    'users',
+    async (call) => {
+      requireOwner(call);
+      return json({ items: (await call.config.storage.listUsers()).map(personView) });
+    },
+  ],
+  [
+    'POST',
+    'users/:id/reset',
+    async (call) => {
+      requireOwner(call);
+      const user = await getUser(call, call.params[0] ?? '');
+      const { token } = await renewInvitation(call.config.storage, user);
+      await audit(call, 'user.reset', null, user.email);
+      return json({ inviteToken: token });
+    },
+  ],
+  [
+    'DELETE',
+    'users/:id',
+    async (call) => {
+      requireOwner(call);
+      const user = await getUser(call, call.params[0] ?? '');
+      if (user.id === call.who.user?.id) {
+        throw new HttpError(409, 'own_account', 'You cannot delete your own account');
+      }
+      await call.config.storage.deleteUser(user.id);
+      await audit(call, 'user.delete', null, user.email);
+      return json({});
+    },
+  ],
+];

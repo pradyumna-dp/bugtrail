@@ -17,7 +17,7 @@ export function memoryStorage() {
   const usage: Usage = { stored: 0, repeated: 0, dropped: 0 };
   const page = <T>(items: T[]): Page<T> => ({ items, next: null });
 
-  const storage: StorageAdapter = {
+  const parts: Partial<StorageAdapter> = {
     checkSchema: async () => {},
     createProject: async (project) => void projects.push(project),
     createKey: async (key) => void keys.push(key),
@@ -56,7 +56,9 @@ export function memoryStorage() {
     getIssue: async (id) => issues.get(id) ?? null,
     listEvents: async (id) => page(events.filter((e) => e.issueId === id)),
     getEvent: async (id, ids) =>
-      events.find((e) => e.id === id && ids.includes(e.projectId)) ?? null,
+      events.find((e) => e.id === id && (ids === 'all' || ids.includes(e.projectId))) ?? null,
   };
+  // The rest is only used by the API for people, which is tested against a real database.
+  const storage = parts as StorageAdapter;
   return { storage, keys, events, issues, usage };
 }

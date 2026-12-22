@@ -1,7 +1,6 @@
-import { authenticate } from './auth.js';
-import type { ResolvedConfig } from './config.js';
 import { DAY_MS } from './drops.js';
 import { HttpError, json } from './http.js';
+import { type Call, notFound, type Route, requireRole } from './router.js';
 import type { Cursor, Issue, Page, PageRequest, StoredEvent } from './storage.js';
 
 const DEFAULT_PAGE = 50;
@@ -47,54 +46,62 @@ function parseCursor(cursor: string): Cursor {
   return { time: Number(match[1]), id: match[2] };
 }
 
-/** `path` is the part after /api/v1/. Returns null when no read route matches. */
-export async function read(
-  request: Request,
-  path: string,
-  config: ResolvedConfig,
-): Promise<Response | null> {
-  const [collection, id, child, ...extra] = path.split('/');
-  const route = [collection, id === undefined ? null : ':id', child].filter(Boolean).join('/');
-  const known = [
+export const readRoutes: Route[] = [
+  [
+    'GET',
     'projects',
+    async ({ config, who }) => {
+      const projects = await config.storage.listProjects(who.projects);
+      return json({ items: projects.map((p) => ({ ...p, createdAt: iso(p.createdAt) })) });
+    },
+  ],
+  [
+    'GET',
     'projects/:id/issues',
+    async (call) => {
+      const [id = ''] = call.params;
+      requireRole(call, id, 'viewer');
+      const page = await call.config.storage.listIssues(id, parsePage(call.query));
+      return json(pageView(page, issueView));
+    },
+  ],
+  [
+    'GET',
     'projects/:id/usage',
-    'issues/:id',
+    async (call) => {
+      const [id = ''] = call.params;
+      requireRole(call, id, 'viewer');
+      const { limits, storage } = call.config;
+      const day = Math.floor(Date.now() / DAY_MS);
+      const usage = await storage.getUsage(id, day);
+      const date = iso(day * DAY_MS).slice(0, 10);
+      return json({ date, ...usage, maxEventsPerDay: limits.maxEventsPerDay });
+    },
+  ],
+  ['GET', 'issues/:id', async (call) => json(issueView(await findIssue(call)))],
+  [
+    'GET',
     'issues/:id/events',
+    async (call) => {
+      const issue = await findIssue(call);
+      const page = await call.config.storage.listEvents(issue.id, parsePage(call.query));
+      return json(pageView(page, eventView));
+    },
+  ],
+  [
+    'GET',
     'events/:id',
-  ];
-  if (extra.length > 0 || !known.includes(route)) return null;
+    async ({ config, params, who }) => {
+      const event = await config.storage.getEvent((params[0] ?? '').toLowerCase(), who.projects);
+      if (!event) throw notFound();
+      return json(eventView(event));
+    },
+  ],
+];
 
-  const { storage } = config;
-  const bearer = /^Bearer (\S+)$/i.exec(request.headers.get('authorization') ?? '')?.[1];
-  const { projectIds } = await authenticate((hash) => storage.findKeyByHash(hash), bearer, 'read');
-  const params = new URL(request.url).searchParams;
-
-  // Another project's data answers exactly like data that does not exist.
-  const notFound = () => new HttpError(404, 'not_found', 'Not found');
-
-  if (id === undefined) {
-    const projects = await storage.listProjects(projectIds);
-    return json({ items: projects.map((p) => ({ ...p, createdAt: iso(p.createdAt) })) });
-  }
-  if (route === 'projects/:id/issues') {
-    if (!projectIds.includes(id)) throw notFound();
-    return json(pageView(await storage.listIssues(id, parsePage(params)), issueView));
-  }
-  if (route === 'projects/:id/usage') {
-    if (!projectIds.includes(id)) throw notFound();
-    const day = Math.floor(Date.now() / DAY_MS);
-    const usage = await storage.getUsage(id, day);
-    const date = iso(day * DAY_MS).slice(0, 10);
-    return json({ date, ...usage, maxEventsPerDay: config.limits.maxEventsPerDay });
-  }
-  if (route === 'events/:id') {
-    const event = await storage.getEvent(id.toLowerCase(), projectIds);
-    if (!event) throw notFound();
-    return json(eventView(event));
-  }
-  const issue = await storage.getIssue(id);
-  if (!issue || !projectIds.includes(issue.projectId)) throw notFound();
-  if (route === 'issues/:id') return json(issueView(issue));
-  return json(pageView(await storage.listEvents(issue.id, parsePage(params)), eventView));
+async function findIssue(call: Call): Promise<Issue> {
+  const issue = await call.config.storage.getIssue(call.params[0] ?? '');
+  if (!issue) throw notFound();
+  requireRole(call, issue.projectId, 'viewer');
+  return issue;
 }

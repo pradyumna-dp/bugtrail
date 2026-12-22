@@ -1,3 +1,4 @@
+import type { AccountStorage } from './account-storage.js';
 import type { BugtrailEvent, Platform } from './event.js';
 
 /** All times are Unix milliseconds. */
@@ -122,7 +123,7 @@ export class SchemaOutdatedError extends Error {
  * The contract every database adapter implements.
  * Check an implementation with runStorageAdapterTests() from bugtrail-testkit.
  */
-export interface StorageAdapter {
+export interface StorageAdapter extends AccountStorage {
   /** Throws SchemaOutdatedError, naming the fix, when migrations are missing. */
   checkSchema(): Promise<void>;
 
@@ -149,5 +150,5 @@ export interface StorageAdapter {
   getIssue(id: string): Promise<Issue | null>;
   listEvents(issueId: string, page: PageRequest): Promise<Page<StoredEvent>>;
   /** Event IDs come from clients, so a lookup is always limited to the caller's projects. */
-  getEvent(id: string, projectIds: readonly string[]): Promise<StoredEvent | null>;
+  getEvent(id: string, projectIds: readonly string[] | 'all'): Promise<StoredEvent | null>;
 }

@@ -4,6 +4,7 @@ import type {
   Project,
   RecordEventInput,
   StorageAdapter,
+  User,
 } from 'bugtrail-core';
 import { beforeAll, describe, expect, it } from 'vitest';
 
@@ -236,6 +237,7 @@ export function runStorageAdapterTests({ name, createStorage }: StorageAdapterTe
       expect((await storage.getEvent(inA.event.id, [a.id]))?.projectId).toBe(a.id);
       expect((await storage.getEvent(inA.event.id, [b.id]))?.projectId).toBe(b.id);
       expect(await storage.getEvent(inA.event.id, [])).toBeNull();
+      expect(await storage.getEvent(inA.event.id, 'all')).not.toBeNull();
     });
 
     it('pages issues by last seen, newest first, without gaps on equal times', async () => {
@@ -394,6 +396,128 @@ export function runStorageAdapterTests({ name, createStorage }: StorageAdapterTe
       const left = (await storage.listIssues(project.id, { limit: 10 })).items.map((i) => i.id);
       expect(new Set(left)).toEqual(new Set([recent.issue.id, late.issue.id]));
       expect(await storage.getEvent(late.event.id, [project.id])).not.toBeNull();
+    });
+
+    describe('people', () => {
+      const newUser = (overrides: Partial<User> = {}): User => ({
+        id: crypto.randomUUID(),
+        email: `${hexId()}@example.com`,
+        name: 'Sam',
+        isOwner: false,
+        createdAt: T0,
+        passwordHash: null,
+        failedLogins: 0,
+        lockedUntil: null,
+        inviteHash: hexId(),
+        inviteExpiresAt: T0 + 1,
+        ...overrides,
+      });
+
+      it('keeps the first value of a setting', async () => {
+        const key = hexId();
+        expect(await storage.ensureMeta(key, 'first')).toBe('first');
+        expect(await storage.ensureMeta(key, 'second')).toBe('first');
+      });
+
+      it('stores, finds, changes and deletes people', async () => {
+        const project = await newProject();
+        const user = newUser();
+        await storage.createUser(user);
+        await expect(storage.createUser(newUser({ email: user.email }))).rejects.toThrow();
+        expect(await storage.getUser(user.id)).toEqual(user);
+        expect(await storage.findUserByEmail(user.email)).toEqual(user);
+        expect(await storage.findUserByInvite(user.inviteHash ?? '')).toEqual(user);
+        expect(await storage.listUsers()).toContainEqual(user);
+
+        const changed: User = {
+          ...user,
+          name: 'Alex',
+          isOwner: true,
+          passwordHash: 'hash',
+          failedLogins: 2,
+          lockedUntil: T0,
+          inviteHash: null,
+          inviteExpiresAt: null,
+        };
+        await storage.updateUser(changed);
+        expect(await storage.getUser(user.id)).toEqual(changed);
+
+        const session = { tokenHash: hexId(), userId: user.id, createdAt: T0, expiresAt: T0 + 9 };
+        await storage.createSession(session);
+        await storage.setRole(project.id, user.id, 'member');
+        await storage.deleteUser(user.id);
+        expect(await storage.getUser(user.id)).toBeNull();
+        expect(await storage.findSession(session.tokenHash)).toBeNull();
+        expect(await storage.listMemberships({ projectId: project.id })).toEqual([]);
+      });
+
+      it('locks an account after parallel wrong passwords', async () => {
+        const user = newUser();
+        await storage.createUser(user);
+        const fail = () => storage.countFailedLogin(user.id, 3, T0 + 99);
+        await Promise.all([fail(), fail()]);
+        expect(await storage.getUser(user.id)).toMatchObject({
+          failedLogins: 2,
+          lockedUntil: null,
+        });
+        await fail();
+        expect(await storage.getUser(user.id)).toMatchObject({
+          failedLogins: 0,
+          lockedUntil: T0 + 99,
+        });
+      });
+
+      it('gives one role per project', async () => {
+        const [a, b] = [await newProject('A'), await newProject('B')];
+        const user = newUser();
+        await storage.createUser(user);
+        await storage.setRole(a.id, user.id, 'viewer');
+        await storage.setRole(a.id, user.id, 'admin');
+        await storage.setRole(b.id, user.id, 'member');
+        const inA = { projectId: a.id, userId: user.id, role: 'admin' };
+        expect(await storage.listMemberships({ projectId: a.id })).toEqual([inA]);
+        expect(await storage.listMemberships({ userId: user.id })).toHaveLength(2);
+        await storage.setRole(b.id, user.id, null);
+        expect(await storage.listMemberships({ userId: user.id })).toEqual([inA]);
+      });
+
+      it('ends sessions', async () => {
+        const userId = crypto.randomUUID();
+        const newSession = (createdAt: number) => ({
+          tokenHash: hexId(),
+          userId,
+          createdAt,
+          expiresAt: createdAt + 10,
+        });
+        const [old, one, two] = [newSession(T0), newSession(T0 + 10), newSession(T0 + 11)];
+        for (const session of [old, one, two]) await storage.createSession(session);
+        expect(await storage.findSession(old.tokenHash)).toBeNull();
+        expect(await storage.findSession(one.tokenHash)).toEqual(one);
+        await storage.deleteSession(one.tokenHash);
+        expect(await storage.findSession(one.tokenHash)).toBeNull();
+        await storage.deleteSessions(userId);
+        expect(await storage.findSession(two.tokenHash)).toBeNull();
+      });
+
+      it('renames a project and keeps an audit log for each', async () => {
+        const [a, b] = [await newProject('A'), await newProject('B')];
+        await storage.renameProject(a.id, 'Renamed');
+        expect((await storage.listProjects([a.id]))[0]?.name).toBe('Renamed');
+        const entry = (projectId: string | null, detail: string) => ({
+          at: T0,
+          actor: 'Sam',
+          action: 'key.create',
+          projectId,
+          detail,
+        });
+        await storage.addAudit(entry(a.id, 'one'));
+        await storage.addAudit(entry(b.id, 'elsewhere'));
+        await storage.addAudit(entry(null, 'everywhere'));
+        await storage.addAudit(entry(a.id, 'two'));
+        const log = await storage.listAudit(a.id, 10);
+        expect(log).toEqual([entry(a.id, 'two'), entry(a.id, 'one')]);
+        expect(await storage.listAudit(a.id, 1)).toHaveLength(1);
+      });
     });
 
     it('returns null for an unknown issue', async () => {

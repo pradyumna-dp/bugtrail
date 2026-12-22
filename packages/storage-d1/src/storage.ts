@@ -13,6 +13,7 @@ import {
   type StoredEvent,
   type Usage,
 } from 'bugtrail-core';
+import { accountStorage } from './accounts.js';
 import { missingMigrations } from './migrate.js';
 
 const DAY_MS = 86_400_000;
@@ -135,6 +136,8 @@ export function d1Storage(db: D1Database): StorageAdapter {
   }
 
   return {
+    ...accountStorage(db),
+
     async checkSchema() {
       const missing = await missingMigrations(db);
       if (missing.length > 0) {
@@ -374,9 +377,12 @@ export function d1Storage(db: D1Database): StorageAdapter {
       const row = await db
         .prepare(
           `SELECT * FROM bugtrail_events
-           WHERE project_id IN (SELECT value FROM json_each(?)) AND id = ? LIMIT 1`,
+           WHERE id = ?2 AND project_id IN (
+             SELECT value FROM json_each(?1)
+             UNION ALL SELECT id FROM bugtrail_projects WHERE ?1 IS NULL)
+           LIMIT 1`,
         )
-        .bind(JSON.stringify(projectIds), id)
+        .bind(projectIds === 'all' ? null : JSON.stringify(projectIds), id)
         .first<EventRow>();
       return row && toEvent(row);
     },
