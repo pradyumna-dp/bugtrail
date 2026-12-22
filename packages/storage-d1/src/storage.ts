@@ -181,71 +181,97 @@ export function d1Storage(db: D1Database): StorageAdapter {
       return row && toKey(row);
     },
 
-    async recordEvent({ issue, event, maxEventsPerDay }) {
+    async recordEvent({ issue, event, contentHash, repeatWindowMs, maxEventsPerDay }) {
       const { projectId, id, occurredAt, receivedAt, payload } = event;
-      const release = payload.release ?? null;
       const day = Math.floor(receivedAt / DAY_MS);
-      const exists = 'SELECT 1 FROM bugtrail_events WHERE project_id = ?1 AND id = ?2';
-      // True once the usage statement below has given this new event a place in the quota.
-      const admitted = `NOT EXISTS (${exists}) AND EXISTS (
-        SELECT 1 FROM bugtrail_usage WHERE project_id = ?1 AND day = ?3 AND last_event_id = ?2)`;
+      // Every statement below starts with these parameters, as ?1 to ?6.
+      const common = [
+        projectId,
+        id,
+        day,
+        contentHash,
+        receivedAt - repeatWindowMs,
+        receivedAt + repeatWindowMs,
+      ];
+      const known = `(
+        EXISTS (SELECT 1 FROM bugtrail_events WHERE project_id = ?1 AND id = ?2) OR
+        EXISTS (SELECT 1 FROM bugtrail_repeats
+          WHERE day IN (?3, ?3 - 1) AND project_id = ?1 AND event_id = ?2))`;
+      const repeat = `EXISTS (SELECT 1 FROM bugtrail_events
+        WHERE project_id = ?1 AND content_hash = ?4 AND received_at BETWEEN ?5 AND ?6)`;
+      // True once a usage statement below has given this new event a place in the quota.
+      const admitted = `NOT ${known} AND EXISTS (SELECT 1 FROM bugtrail_usage
+        WHERE project_id = ?1 AND day = ?3 AND last_event_id = ?2)`;
 
-      // D1 runs a batch as one transaction, so counts and quota always match the stored events.
-      const [existing, usage] = await db.batch([
-        db.prepare(exists).bind(projectId, id),
+      const claim = (column: 'stored' | 'repeated', condition: string) =>
         db
           .prepare(
-            `INSERT INTO bugtrail_usage (project_id, day, stored, last_event_id)
-             SELECT ?1, ?3, 1, ?2 WHERE NOT EXISTS (${exists})
+            `INSERT INTO bugtrail_usage (project_id, day, ${column}, last_event_id)
+             SELECT ?1, ?3, 1, ?2 WHERE NOT ${known} AND ${condition}
              ON CONFLICT (project_id, day) DO UPDATE
-               SET stored = stored + 1, last_event_id = excluded.last_event_id
-               WHERE stored < ?4`,
+               SET ${column} = ${column} + 1, last_event_id = excluded.last_event_id
+               WHERE ${column} < ?7`,
           )
-          .bind(projectId, id, day, maxEventsPerDay),
+          .bind(...common, maxEventsPerDay);
+
+      // D1 runs a batch as one transaction, so counts and quota always match the stored events.
+      const [before, stored, repeated] = await db.batch<{ known: number; repeat: number }>([
+        db.prepare(`SELECT ${known} AS known, ${repeat} AS repeat`).bind(...common),
+        claim('stored', `NOT ${repeat}`),
+        claim('repeated', repeat),
         db
           .prepare(
             `INSERT INTO bugtrail_issues
                (id, project_id, fingerprint, type, message, culprit, platform,
                 first_release, last_release, first_seen, last_seen)
-             SELECT ?4, ?1, ?5, ?6, ?7, ?8, ?9, ?10, ?10, ?11, ?11 WHERE ${admitted}
+             SELECT ?7, ?1, ?8, ?9, ?10, ?11, ?12, ?13, ?13, ?14, ?14 WHERE ${admitted}
              ON CONFLICT (project_id, fingerprint) DO NOTHING`,
           )
           .bind(
-            projectId,
-            id,
-            day,
+            ...common,
             issue.id,
             issue.fingerprint,
             issue.type,
             issue.message,
             issue.culprit,
             payload.platform,
-            release,
+            payload.release ?? null,
             occurredAt,
           ),
         db
           .prepare(
             `UPDATE bugtrail_issues SET
                event_count = event_count + 1,
-               first_release = CASE WHEN ?6 < first_seen THEN coalesce(?5, first_release)
-                 ELSE coalesce(first_release, ?5) END,
-               last_release = CASE WHEN ?6 >= last_seen THEN coalesce(?5, last_release)
-                 ELSE coalesce(last_release, ?5) END,
-               first_seen = min(first_seen, ?6),
-               last_seen = max(last_seen, ?6)
-             WHERE id = ?4 AND ${admitted}`,
+               first_release = CASE WHEN ?9 < first_seen THEN coalesce(?8, first_release)
+                 ELSE coalesce(first_release, ?8) END,
+               last_release = CASE WHEN ?9 >= last_seen THEN coalesce(?8, last_release)
+                 ELSE coalesce(last_release, ?8) END,
+               first_seen = min(first_seen, ?9),
+               last_seen = max(last_seen, ?9)
+             WHERE id = ?7 AND ${admitted}`,
           )
-          .bind(projectId, id, day, issue.id, release, occurredAt),
+          .bind(...common, issue.id, payload.release ?? null, occurredAt),
+        // Before the event itself is stored, because it would then count as its own repeat.
+        db
+          .prepare(
+            `INSERT INTO bugtrail_repeats (day, project_id, event_id)
+             SELECT ?3, ?1, ?2 WHERE ${admitted} AND ${repeat}`,
+          )
+          .bind(...common),
+        // A repeat is known by now, so this stores only events that are not.
         db
           .prepare(
             `INSERT INTO bugtrail_events
-               (project_id, id, issue_id, occurred_at, received_at, payload)
-             SELECT ?1, ?2, ?4, ?5, ?6, ?7 WHERE ${admitted}`,
+               (project_id, id, issue_id, occurred_at, received_at, payload, content_hash)
+             SELECT ?1, ?2, ?7, ?8, ?9, ?10, ?4 WHERE ${admitted}`,
           )
-          .bind(projectId, id, day, issue.id, occurredAt, receivedAt, JSON.stringify(payload)),
+          .bind(...common, issue.id, occurredAt, receivedAt, JSON.stringify(payload)),
       ]);
-      if (existing?.results.length) return 'duplicate';
-      return usage?.meta.changes ? 'stored' : 'over_quota';
+
+      if (before?.results[0]?.known) return 'duplicate';
+      if (stored?.meta.changes) return 'stored';
+      if (repeated?.meta.changes) return 'repeated';
+      return before?.results[0]?.repeat ? 'over_repeat_quota' : 'over_quota';
     },
 
     async addDropped(projectId, day, count) {
@@ -260,10 +286,12 @@ export function d1Storage(db: D1Database): StorageAdapter {
 
     async getUsage(projectId, day) {
       const row = await db
-        .prepare('SELECT stored, dropped FROM bugtrail_usage WHERE project_id = ? AND day = ?')
+        .prepare(
+          'SELECT stored, repeated, dropped FROM bugtrail_usage WHERE project_id = ? AND day = ?',
+        )
         .bind(projectId, day)
         .first<Usage>();
-      return row ?? { stored: 0, dropped: 0 };
+      return row ?? { stored: 0, repeated: 0, dropped: 0 };
     },
 
     async deleteExpired({ eventsBefore, issuesBefore, limit }) {
@@ -284,6 +312,9 @@ export function d1Storage(db: D1Database): StorageAdapter {
                LIMIT ?)`,
           )
           .bind(issuesBefore, limit),
+        db
+          .prepare('DELETE FROM bugtrail_repeats WHERE day < ?')
+          .bind(Math.floor(eventsBefore / DAY_MS)),
         db
           .prepare('DELETE FROM bugtrail_usage WHERE day < ?')
           .bind(Math.floor(issuesBefore / DAY_MS)),

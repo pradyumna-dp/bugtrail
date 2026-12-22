@@ -1,10 +1,13 @@
 import { authenticate, cachedKeyLookup } from './auth.js';
 import type { Limits, ResolvedConfig } from './config.js';
 import { createDropCounter, DAY_MS } from './drops.js';
-import { type ParsedBatch, parseBatch } from './event.js';
+import { type BugtrailEvent, type ParsedBatch, parseBatch } from './event.js';
 import type { HandlerContext } from './handler.js';
 import { HttpError, json, readTextWithLimit } from './http.js';
-import { processAll } from './process.js';
+import { isEventJob, processEvent } from './process.js';
+import type { EventJob } from './queue.js';
+import { createQuotaGate } from './quota.js';
+import { scrubEvent } from './scrub.js';
 
 export const INGEST_KEY_HEADER = 'x-bugtrail-key';
 
@@ -29,17 +32,34 @@ export function ingestPreflight(): Response {
   });
 }
 
-type Ingest = (request: Request, context: HandlerContext) => Promise<Response>;
+export interface Pipeline {
+  ingest(request: Request, context: HandlerContext): Promise<Response>;
+  /** Processes one queued job. Rejects when it should be tried again. */
+  processJob(job: unknown): Promise<void>;
+}
 
-/** Creates the ingest endpoint, together with the state it keeps between requests. */
-export function createIngest(config: ResolvedConfig): Ingest {
-  const { limits, rateLimiter, storage } = config;
-  const findKey = cachedKeyLookup(storage);
+/** Creates the way from ingest to storage, with the state it keeps between requests. */
+export function createPipeline(config: ResolvedConfig): Pipeline {
+  const { limits, onError, queue, rateLimiter, storage } = config;
+  const findKey = cachedKeyLookup(storage, onError);
   const countDropped = createDropCounter(storage);
-  /** Projects known to be over quota, with the UTC day that was used up. */
-  const fullDays = new Map<string, number>();
+  const quota = createQuotaGate(storage, limits.maxEventsPerDay, onError);
 
-  return async (request, context) => {
+  async function process(job: EventJob): Promise<void> {
+    const result = await processEvent(job, config);
+    if (result === 'over_quota') quota.markFull(job.projectId, Math.floor(job.receivedAt / DAY_MS));
+    if (result === 'over_quota' || result === 'over_repeat_quota') {
+      // Only a statistic: failing to save it must not send the job round again.
+      await countDropped(job.projectId, 1).catch(onError);
+    }
+  }
+
+  /** One failure does not stop the rest. */
+  async function processInline(jobs: EventJob[]): Promise<void> {
+    for (const job of jobs) await process(job).catch(onError);
+  }
+
+  async function ingest(request: Request, context: HandlerContext): Promise<Response> {
     const key = await authenticate(findKey, request.headers.get(INGEST_KEY_HEADER), 'ingest');
     const [projectId] = key.projectIds;
     if (!projectId) throw new HttpError(401, 'invalid_key', 'A valid ingest key is required');
@@ -50,7 +70,7 @@ export function createIngest(config: ResolvedConfig): Ingest {
 
     /** Runs work after the response where the runtime can, and before it elsewhere. */
     const inBackground = async (work: Promise<unknown>) => {
-      const safe = work.catch(config.onError);
+      const safe = work.catch(onError);
       if (context.waitUntil) context.waitUntil(safe);
       else await safe;
     };
@@ -64,38 +84,72 @@ export function createIngest(config: ResolvedConfig): Ingest {
         allowed = await rateLimiter.take(key.id, events);
       } catch (error) {
         // Without its limiter the service still has the daily quota, so keep accepting errors.
-        config.onError(error);
+        onError(error);
       }
       if (!allowed) throw await drop(events, 'rate_limited', 'Too many events; slow down', 60);
     };
 
     // The first event is counted before the body is read, so a flood costs as little as possible.
     await checkRate(1);
-    const now = Date.now();
-    const today = Math.floor(now / DAY_MS);
-    if (fullDays.get(projectId) === today) {
-      const untilTomorrow = Math.ceil(((today + 1) * DAY_MS - now) / 1000);
+    const receivedAt = Date.now();
+    if (await quota.isFull(projectId, receivedAt)) {
+      const untilTomorrow = Math.ceil((DAY_MS - (receivedAt % DAY_MS)) / 1000);
       throw await drop(1, 'quota_exceeded', 'The daily event quota is used up', untilTomorrow);
     }
 
-    const batch = await readBatch(request, limits);
-    const total = batch.events.length + batch.rejected.length;
+    const { events, rejected } = await readBatch(request, limits);
+    const total = events.length + rejected.length;
     if (total > 1) await checkRate(total - 1);
 
-    const process = async () => {
-      const jobs = batch.events.map((event) => ({ projectId, receivedAt: now, event }));
-      const overQuota = await processAll(jobs, config);
-      if (overQuota === 0) return;
-      fullDays.set(projectId, today);
-      await countDropped(projectId, overQuota);
-    };
-    await inBackground(process());
+    const jobs: EventJob[] = [];
+    for (const { index, event } of events) {
+      const result = prepare(event);
+      if (typeof result === 'string') rejected.push({ index, problems: [result] });
+      else jobs.push({ version: 1, projectId, receivedAt, event: result });
+    }
+    if (jobs.length > 0 && !(await enqueue(jobs))) await inBackground(processInline(jobs));
 
-    return json(
-      { accepted: batch.events.length, rejected: batch.rejected },
-      batch.events.length > 0 ? 202 : 400,
-      INGEST_CORS,
-    );
+    return json({ accepted: jobs.length, rejected }, jobs.length > 0 ? 202 : 400, INGEST_CORS);
+  }
+
+  /**
+   * Scrubs an event before it is queued, so private data never waits in a queue. Returns a problem
+   * instead when the event cannot be accepted.
+   */
+  function prepare(event: BugtrailEvent): BugtrailEvent | string {
+    let scrubbed: BugtrailEvent;
+    try {
+      scrubbed = scrubEvent(event, limits, config.scrubRules);
+    } catch (error) {
+      // A broken team rule must not let an unscrubbed event through.
+      onError(error);
+      return 'could not be scrubbed; see the server log';
+    }
+    const bytes = new TextEncoder().encode(JSON.stringify(scrubbed)).byteLength;
+    return bytes > limits.maxEventBytes
+      ? `is ${bytes} bytes; the limit is ${limits.maxEventBytes}`
+      : scrubbed;
+  }
+
+  /** Returns false when the jobs should be processed inline instead. */
+  async function enqueue(jobs: EventJob[]): Promise<boolean> {
+    if (!queue) return false;
+    try {
+      await queue.send(jobs);
+      return true;
+    } catch (error) {
+      onError(error);
+      return false;
+    }
+  }
+
+  return {
+    ingest,
+    async processJob(job) {
+      if (!isEventJob(job))
+        throw new Error('This is not a Bugtrail job, or it is from a newer version');
+      await process(job);
+    },
   };
 }
 

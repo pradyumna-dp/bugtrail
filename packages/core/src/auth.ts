@@ -19,19 +19,36 @@ export async function authenticate(
 }
 
 const CACHE_MS = 60_000;
+/** How long a known key is trusted while the database cannot be asked about it. */
+const STALE_MS = 3_600_000;
+const RETRY_MS = 10_000;
 
 /**
  * Remembers known keys for a minute, so a flood on one key does not become a flood of database
- * reads. A revoked key can therefore keep working for up to a minute. Unknown keys are not
- * remembered: an attacker could send endless different ones and fill the memory.
+ * reads. A revoked key can therefore keep working for up to a minute, or an hour while the database
+ * is down. Unknown keys are not remembered: an attacker could send endless different ones and fill
+ * the memory.
  */
-export function cachedKeyLookup(storage: StorageAdapter): FindKey {
-  const cache = new Map<string, { record: KeyRecord; until: number }>();
+export function cachedKeyLookup(
+  storage: StorageAdapter,
+  onError: (error: unknown) => void,
+): FindKey {
+  const cache = new Map<string, { record: KeyRecord; until: number; confirmedAt: number }>();
   return async (hash) => {
     const cached = cache.get(hash);
     if (cached && cached.until > Date.now()) return cached.record;
-    const record = await storage.findKeyByHash(hash);
-    if (record) cache.set(hash, { record, until: Date.now() + CACHE_MS });
+    let record: KeyRecord | null;
+    try {
+      record = await storage.findKeyByHash(hash);
+    } catch (error) {
+      const now = Date.now();
+      if (!cached || now - cached.confirmedAt > STALE_MS) throw error;
+      onError(error);
+      cached.until = now + RETRY_MS;
+      return cached.record;
+    }
+    const now = Date.now();
+    if (record) cache.set(hash, { record, until: now + CACHE_MS, confirmedAt: now });
     else cache.delete(hash);
     return record;
   };

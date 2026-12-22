@@ -8,6 +8,7 @@ export type { FingerprintRule } from './fingerprint.js';
 export type { Bugtrail, HandlerContext } from './handler.js';
 export { createBugtrail } from './handler.js';
 export type { MaintenanceResult } from './maintenance.js';
+export type { EventJob, QueueAdapter } from './queue.js';
 export type { RateLimiter } from './rate-limit.js';
 export { memoryRateLimiter } from './rate-limit.js';
 export type { ScrubRule } from './scrub.js';

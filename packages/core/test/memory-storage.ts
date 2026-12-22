@@ -14,7 +14,7 @@ export function memoryStorage() {
   const keys: KeyRecord[] = [];
   const issues = new Map<string, Issue>();
   const events: StoredEvent[] = [];
-  const usage: Usage = { stored: 0, dropped: 0 };
+  const usage: Usage = { stored: 0, repeated: 0, dropped: 0 };
   const page = <T>(items: T[]): Page<T> => ({ items, next: null });
 
   const storage: StorageAdapter = {

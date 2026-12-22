@@ -1,6 +1,6 @@
 import { type BugtrailConfig, type ResolvedConfig, resolveConfig } from './config.js';
 import { errorResponse, HttpError, json } from './http.js';
-import { createIngest, INGEST_CORS, ingestPreflight } from './ingest.js';
+import { createPipeline, INGEST_CORS, ingestPreflight } from './ingest.js';
 import { deleteExpiredData, type MaintenanceResult } from './maintenance.js';
 import { read } from './read.js';
 import { SchemaOutdatedError } from './storage.js';
@@ -15,6 +15,11 @@ export interface HandlerContext {
 
 export interface Bugtrail {
   fetch(request: Request, context?: HandlerContext): Promise<Response>;
+  /**
+   * Processes one job taken from the queue. Rejects, after calling `onError`, when the job should be
+   * tried again later.
+   */
+  processJob(job: unknown): Promise<void>;
   /** Deletes data past its retention period. Run it on a schedule, such as every hour. */
   runMaintenance(): Promise<MaintenanceResult>;
 }
@@ -24,7 +29,7 @@ const INGEST = `${API}events`;
 
 export function createBugtrail(input: BugtrailConfig): Bugtrail {
   const config = resolveConfig(input);
-  const ingest = createIngest(config);
+  const pipeline = createPipeline(config);
   let schemaReady = false;
 
   async function requireSchema() {
@@ -35,6 +40,16 @@ export function createBugtrail(input: BugtrailConfig): Bugtrail {
   }
 
   return {
+    async processJob(job) {
+      try {
+        await requireSchema();
+        await pipeline.processJob(job);
+      } catch (error) {
+        config.onError(error);
+        throw error;
+      }
+    },
+
     async runMaintenance() {
       await requireSchema();
       return deleteExpiredData(config);
@@ -49,7 +64,7 @@ export function createBugtrail(input: BugtrailConfig): Bugtrail {
         await requireSchema();
         if (path === INGEST) {
           if (request.method !== 'POST') throw new HttpError(405, 'method_not_allowed', 'Use POST');
-          return await ingest(request, context);
+          return await pipeline.ingest(request, context);
         }
         return await route(request, path, config);
       } catch (error) {

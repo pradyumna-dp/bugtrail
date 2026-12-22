@@ -2,27 +2,19 @@ import type { ResolvedConfig } from './config.js';
 import { sha256Hex } from './crypto.js';
 import type { BugtrailEvent } from './event.js';
 import { culprit, fingerprint } from './fingerprint.js';
-import { scrubEvent } from './scrub.js';
+import type { EventJob } from './queue.js';
 import type { RecordEventResult } from './storage.js';
 
-/** An accepted event on its way to storage. A queue will carry this same shape. */
-export interface EventJob {
-  projectId: string;
-  receivedAt: number;
-  event: BugtrailEvent;
-}
-
-/** Scrubs, groups and stores one event. Safe to repeat: storage ignores a known event ID. */
+/** Groups and stores one scrubbed event. Safe to repeat: storage ignores a known event ID. */
 export async function processEvent(
   job: EventJob,
   config: ResolvedConfig,
 ): Promise<RecordEventResult> {
-  const { projectId, receivedAt } = job;
-  const event = scrubEvent(job.event, config.limits, config.scrubRules);
+  const { projectId, receivedAt, event } = job;
+  const { maxEventsPerDay, repeatWindowSeconds } = config.limits;
   const hash = await fingerprint(event, config.fingerprintRules);
 
   return config.storage.recordEvent({
-    maxEventsPerDay: config.limits.maxEventsPerDay,
     issue: {
       // Derived rather than random, so concurrent first events agree on the ID.
       id: (await sha256Hex(`${projectId}\n${hash}`)).slice(0, 32),
@@ -39,18 +31,24 @@ export async function processEvent(
       receivedAt,
       payload: event,
     },
+    contentHash: repeatWindowSeconds > 0 ? await contentHash(event) : null,
+    repeatWindowMs: repeatWindowSeconds * 1000,
+    maxEventsPerDay,
   });
 }
 
-/** Processes every job; one failure does not stop the rest. Returns how many were over quota. */
-export async function processAll(jobs: EventJob[], config: ResolvedConfig): Promise<number> {
-  let overQuota = 0;
-  for (const job of jobs) {
-    try {
-      if ((await processEvent(job, config)) === 'over_quota') overQuota += 1;
-    } catch (error) {
-      config.onError(error);
-    }
-  }
-  return overQuota;
+/** Equal for events that differ only in their ID and time. */
+function contentHash({ eventId: _id, timestamp: _time, ...content }: BugtrailEvent) {
+  return sha256Hex(JSON.stringify(content));
+}
+
+export function isEventJob(value: unknown): value is EventJob {
+  const job = value as Partial<EventJob> | null;
+  return (
+    typeof job === 'object' &&
+    job?.version === 1 &&
+    typeof job.projectId === 'string' &&
+    typeof job.receivedAt === 'number' &&
+    typeof job.event?.eventId === 'string'
+  );
 }

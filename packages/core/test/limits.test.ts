@@ -127,6 +127,7 @@ describe('daily quota', () => {
     expect(await usage.json()).toEqual({
       date: '2026-01-01',
       stored: 2,
+      repeated: 0,
       dropped: 1,
       maxEventsPerDay: 2,
     });
