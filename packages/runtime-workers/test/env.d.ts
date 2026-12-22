@@ -1,4 +1,6 @@
-type TestEnv = Record<'DB' | 'EMPTY_DB', import('@cloudflare/workers-types').D1Database>;
+type TestEnv = Record<'DB' | 'EMPTY_DB', import('@cloudflare/workers-types').D1Database> & {
+  LIMITER: import('@cloudflare/workers-types').RateLimit;
+};
 
 declare module 'cloudflare:workers' {
   export const env: TestEnv;
