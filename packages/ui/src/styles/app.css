@@ -1,0 +1,264 @@
+/* Page layout. Components keep to components.css, which comes from the design system. */
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 14px / 20px var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+a {
+  color: var(--brand);
+}
+code {
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+/* The navigation stays in view while a long list scrolls. */
+.bt-nav {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  box-sizing: border-box;
+}
+.bt-nav a.app-home {
+  height: auto;
+  padding: 0 var(--space-2);
+  background: none;
+}
+.app-foot {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0 var(--space-2);
+}
+.app-foot > span {
+  overflow: hidden;
+  color: var(--ink-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app-foot > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.app-phonebar {
+  display: none;
+}
+
+.app-stack {
+  display: grid;
+  gap: var(--space-4);
+}
+.app-gap {
+  margin-top: var(--space-4);
+}
+.app-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: flex-start;
+}
+.app-row > .bt-field,
+.app-row > .bt-input {
+  flex: 1 1 200px;
+}
+/* Lines the button up with the input, below the field's label. */
+.app-row > .bt-field ~ .bt-btn {
+  margin-top: 24px;
+}
+.app-center {
+  display: grid;
+  justify-items: center;
+}
+.app-small {
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+}
+.app-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: var(--space-4);
+}
+.app-tiles strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: var(--space-4);
+}
+.app-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.app-back {
+  justify-self: start;
+  text-decoration: none;
+}
+.app-back:hover,
+.app-project:hover {
+  text-decoration: underline;
+}
+a.app-project {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 26px;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+.app-eventnav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+.app-eventnav > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+}
+.app-eventnav b {
+  font-weight: 600;
+}
+.app-message {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.app-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+}
+
+.app-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.app-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  min-height: 40px;
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--border);
+}
+.app-list > li:first-child {
+  border: 0;
+}
+.app-list > li > div:first-child {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.app-list b {
+  font-weight: 550;
+}
+.app-list form {
+  flex: 1;
+}
+.app-faded b {
+  color: var(--ink-muted);
+  text-decoration: line-through;
+}
+.app-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.app-login {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: var(--space-6);
+  min-height: 100%;
+  padding: var(--space-6) var(--space-4);
+  box-sizing: border-box;
+}
+.app-login > .bt-card {
+  width: min(100%, 380px);
+}
+.app-login h1 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 26px;
+}
+.app-login .bt-cardbody {
+  padding: var(--space-6);
+}
+
+.app-notices {
+  position: fixed;
+  z-index: 30;
+  right: var(--space-6);
+  bottom: var(--space-6);
+  display: grid;
+  justify-items: end;
+  gap: var(--space-2);
+}
+
+@media (max-width: 760px) {
+  .bt-nav {
+    top: auto;
+    height: auto;
+  }
+  .bt-nav > .app-home,
+  .app-picker,
+  .app-foot {
+    display: none;
+  }
+  .app-phonebar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  .app-phonebar > div {
+    flex: 1;
+    min-width: 0;
+  }
+  .app-tiles strong {
+    font-size: 20px;
+    line-height: 28px;
+  }
+  /* The status sits on the left here, so its menu has to open to the right. */
+  .bt-ihdract .bt-menu-r {
+    right: auto;
+    left: 0;
+  }
+  .app-notices {
+    right: var(--space-4);
+    bottom: 72px;
+    left: var(--space-4);
+    justify-items: center;
+  }
+}
+
+/* The tabs scroll sideways only; their underline would otherwise cause a second scrollbar. */
+.bt-tabs {
+  overflow-y: hidden;
+}
+
+/* A table that is the whole page needs no scroll area of its own. */
+.bt-flush .bt-tablewrap {
+  max-height: none;
+  border: 0;
+  border-radius: var(--radius-lg);
+}

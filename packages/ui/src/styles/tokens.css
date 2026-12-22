@@ -1,0 +1,141 @@
+/* Generated from design/tokens.json by scripts/generate-tokens.mjs. Do not edit. */
+@font-face {
+  font-family: "Geist";
+  src: url("../fonts/Geist-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Geist Mono";
+  src: url("../fonts/GeistMono-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  --font-sans: "Geist", system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, monospace;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --control: 32px;
+  --row-comfortable: 52px;
+  --row-compact: 36px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+}
+
+:root,
+[data-theme="light"] {
+  --bg: #f6f8fa;
+  --surface: #ffffff;
+  --surface-hover: #f1f4f8;
+  --sunken: #eef1f5;
+  --border: #dce2e9;
+  --border-strong: #7b8794;
+  --ink: #17202b;
+  --ink-muted: #55616f;
+  --brand: #1d63c9;
+  --brand-hover: #1854ad;
+  --on-brand: #ffffff;
+  --brand-tint: #e5eefb;
+  --danger: #b3261e;
+  --danger-tint: #fdeceb;
+  --on-danger: #ffffff;
+  --warning: #855000;
+  --warning-tint: #fbf0d9;
+  --success: #13703a;
+  --success-tint: #e4f4ea;
+  --info: #1d63c9;
+  --info-tint: #e5eefb;
+  --status-open: #b3261e;
+  --status-open-tint: #fdeceb;
+  --status-progress: #855000;
+  --status-progress-tint: #fbf0d9;
+  --status-resolved: #13703a;
+  --status-resolved-tint: #e4f4ea;
+  --status-ignored: #5b6470;
+  --status-ignored-tint: #eceff2;
+  --status-regressed: #a3176b;
+  --status-regressed-tint: #fbe8f3;
+  --status-spare-1: #6941c6;
+  --status-spare-1-tint: #efeafb;
+  --status-spare-2: #1f5fbf;
+  --status-spare-2-tint: #e8f0fc;
+  --status-spare-3: #0b6b78;
+  --status-spare-3-tint: #e0f3f5;
+  --status-spare-4: #5a6700;
+  --status-spare-4-tint: #f1f4d9;
+  --chart-volume: #257de0;
+  --chart-1: #257de0;
+  --chart-2: #f47230;
+  --chart-3: #00b894;
+  --chart-4: #f2a600;
+  --chart-5: #ee7fac;
+  --chart-seq-1: #dbe8fb;
+  --chart-seq-2: #a9c8f6;
+  --chart-seq-3: #6ea3ee;
+  --chart-seq-4: #2f78d6;
+  --chart-seq-5: #174f9c;
+  --shadow-pop: 0 8px 24px rgba(23, 32, 43, 0.14);
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --bg: #0f141a;
+  --surface: #161c24;
+  --surface-hover: #1d2530;
+  --sunken: #0b0f14;
+  --border: #29323d;
+  --border-strong: #6b7887;
+  --ink: #e6ebf1;
+  --ink-muted: #9aa6b4;
+  --brand: #6ea8ff;
+  --brand-hover: #8cbaff;
+  --on-brand: #0b1a30;
+  --brand-tint: #19304f;
+  --danger: #ff8f87;
+  --danger-tint: #3d1b1a;
+  --on-danger: #3a0d0a;
+  --warning: #e8b45a;
+  --warning-tint: #38290f;
+  --success: #5fcf8e;
+  --success-tint: #14331f;
+  --info: #6ea8ff;
+  --info-tint: #19304f;
+  --status-open: #ff8f87;
+  --status-open-tint: #3d1b1a;
+  --status-progress: #e8b45a;
+  --status-progress-tint: #38290f;
+  --status-resolved: #5fcf8e;
+  --status-resolved-tint: #14331f;
+  --status-ignored: #a7b0bc;
+  --status-ignored-tint: #2a3038;
+  --status-regressed: #f58ac4;
+  --status-regressed-tint: #3e1a30;
+  --status-spare-1: #b9a3f7;
+  --status-spare-1-tint: #2b2347;
+  --status-spare-2: #82b1ff;
+  --status-spare-2-tint: #192c4a;
+  --status-spare-3: #5cc7d4;
+  --status-spare-3-tint: #0f3237;
+  --status-spare-4: #b9c75a;
+  --status-spare-4-tint: #2b300f;
+  --chart-volume: #338ced;
+  --chart-1: #338ced;
+  --chart-2: #e76624;
+  --chart-3: #00a888;
+  --chart-4: #d28e05;
+  --chart-5: #e24d8b;
+  --chart-seq-1: #1b3250;
+  --chart-seq-2: #24508a;
+  --chart-seq-3: #2f70c4;
+  --chart-seq-4: #5a9cf0;
+  --chart-seq-5: #a5ccff;
+  --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+}
