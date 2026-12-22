@@ -3,7 +3,7 @@ import { PLACEHOLDER_ID, type ProjectConfig, writeDatabaseId, writeServiceUrl } 
 import { CliError } from './error.js';
 import type { Context } from './run.js';
 
-const HEALTH_TRIES = 15;
+const HEALTH_TRIES = 60;
 
 interface Account {
   name: string;
@@ -110,26 +110,40 @@ async function createDatabase(name: string, context: Context): Promise<string> {
   return id;
 }
 
-/** A new workers.dev address can take a while to answer. */
+/**
+ * Until a new workers.dev address is ready, Cloudflare answers it with a page of its own. Only
+ * Bugtrail answers with JSON, so anything else means waiting longer.
+ */
 async function waitUntilHealthy(
   url: string,
   { terminal, fetch = globalThis.fetch, wait }: Context,
 ) {
-  let problem = '';
   for (let i = 0; i < HEALTH_TRIES; i++) {
-    try {
-      const response = await fetch(`${url}/healthz`, { signal: AbortSignal.timeout(10_000) });
-      if (response.ok) {
-        terminal.print('The health check passed.');
-        return;
-      }
-      problem = `it answered ${response.status}: ${(await response.text()).slice(0, 300)}`;
-    } catch (error) {
-      problem = String(error);
+    const answer = await askHealth(url, fetch);
+    if (answer?.ok) {
+      terminal.print('The health check passed.');
+      return;
     }
+    if (answer) {
+      throw new CliError(`Deployed to ${url}, but Bugtrail reports a problem: ${answer.text}`);
+    }
+    if (i === 0) terminal.print('Waiting for the address to answer. A new one can take a minute.');
     await (wait ?? sleep)(2000);
   }
-  throw new CliError(`Deployed to ${url}, but the health check failed: ${problem}`);
+  throw new CliError(
+    `Deployed, but ${url} does not answer yet. Open ${url}/healthz in a few minutes; it should show {"status":"ok"}.`,
+  );
+}
+
+/** Returns null when the answer did not come from Bugtrail. */
+async function askHealth(url: string, fetch: typeof globalThis.fetch) {
+  try {
+    const response = await fetch(`${url}/healthz`, { signal: AbortSignal.timeout(10_000) });
+    const fromBugtrail = response.headers.get('content-type')?.startsWith('application/json');
+    return fromBugtrail ? { ok: response.ok, text: await response.text() } : null;
+  } catch {
+    return null;
+  }
 }
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));

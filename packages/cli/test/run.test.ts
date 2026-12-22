@@ -86,7 +86,7 @@ function start(overrides: Partial<Context> = {}) {
     terminal: { print: (text) => void printed.push(text), confirm },
     wrangler: cloudflare().wrangler,
     openDatabase: openLocal,
-    fetch: async () => new Response('{"status":"ok"}'),
+    fetch: async () => Response.json({ status: 'ok' }),
     wait: async () => {},
     ...overrides,
   };
@@ -160,11 +160,33 @@ describe('deploy', () => {
     vi.unstubAllEnvs();
   });
 
-  it('reports a deployment that does not become healthy', async () => {
-    const { wrangler, changes } = cloudflare();
-    const fetch = async () => new Response('schema_outdated', { status: 503 });
-    const deploy = start({ wrangler, openDatabase: remote(changes), fetch });
-    await expect(deploy('deploy', '--yes')).rejects.toThrow('503: schema_outdated');
+  describe('the health check', () => {
+    const placeholder = () => new Response('<!DOCTYPE html>', { status: 404 });
+    const deployWith = (fetch: () => Promise<Response>) => {
+      const { wrangler, changes } = cloudflare();
+      return start({ wrangler, openDatabase: remote(changes), fetch })('deploy', '--yes');
+    };
+
+    it("waits while Cloudflare's placeholder page answers", async () => {
+      const fetch = vi.fn(async () => Response.json({ status: 'ok' }));
+      for (let i = 0; i < 20; i++) fetch.mockImplementationOnce(async () => placeholder());
+      fetch.mockRejectedValueOnce(new TypeError('fetch failed'));
+      await deployWith(fetch);
+      expect(fetch).toHaveBeenCalledTimes(22);
+      expect(printed.join('\n')).toContain('Bugtrail is running at');
+    });
+
+    it('fails at once when Bugtrail itself reports a problem', async () => {
+      const fetch = vi.fn(async () =>
+        Response.json({ error: { code: 'schema_outdated' } }, { status: 503 }),
+      );
+      await expect(deployWith(fetch)).rejects.toThrow('schema_outdated');
+      expect(fetch).toHaveBeenCalledOnce();
+    });
+
+    it('says what to do when the address never answers', async () => {
+      await expect(deployWith(async () => placeholder())).rejects.toThrow('in a few minutes');
+    });
   });
 
   it('reads the address from the file wrangler writes', () => {
