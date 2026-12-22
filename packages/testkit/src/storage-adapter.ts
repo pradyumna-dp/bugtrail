@@ -38,6 +38,7 @@ export function runStorageAdapterTests({ name, createStorage }: StorageAdapterTe
       receivedAt?: number;
       release?: string;
       maxEventsPerDay?: number;
+      contentHash?: string;
     }
 
     function occurrence(projectId: string, overrides: Overrides = {}): RecordEventInput {
@@ -67,6 +68,8 @@ export function runStorageAdapterTests({ name, createStorage }: StorageAdapterTe
           },
         },
         maxEventsPerDay: overrides.maxEventsPerDay ?? 1000,
+        contentHash: overrides.contentHash ?? null,
+        repeatWindowMs: 60_000,
       };
     }
 
@@ -252,7 +255,7 @@ export function runStorageAdapterTests({ name, createStorage }: StorageAdapterTe
       expect(await storage.getIssue(first.issue.id)).toMatchObject({ eventCount: 1 });
 
       expect(await storage.recordEvent(first)).toBe('duplicate');
-      expect(await storage.getUsage(a.id, today)).toEqual({ stored: 2, dropped: 0 });
+      expect(await storage.getUsage(a.id, today)).toEqual({ stored: 2, repeated: 0, dropped: 0 });
       expect(await storage.recordEvent(occurrence(b.id, quota))).toBe('stored');
       const tomorrow = occurrence(a.id, { ...quota, occurredAt: T0 + DAY_MS });
       expect(await storage.recordEvent(tomorrow)).toBe('stored');
@@ -271,11 +274,72 @@ export function runStorageAdapterTests({ name, createStorage }: StorageAdapterTe
     it('counts dropped events next to stored ones', async () => {
       const project = await newProject();
       const today = Math.floor(T0 / DAY_MS);
-      expect(await storage.getUsage(project.id, today)).toEqual({ stored: 0, dropped: 0 });
+      expect(await storage.getUsage(project.id, today)).toEqual({
+        stored: 0,
+        repeated: 0,
+        dropped: 0,
+      });
       await storage.addDropped(project.id, today, 3);
       await storage.recordEvent(occurrence(project.id));
       await storage.addDropped(project.id, today, 4);
-      expect(await storage.getUsage(project.id, today)).toEqual({ stored: 1, dropped: 7 });
+      expect(await storage.getUsage(project.id, today)).toEqual({
+        stored: 1,
+        repeated: 0,
+        dropped: 7,
+      });
+    });
+
+    it('counts an identical recent event without storing it again', async () => {
+      const [a, b] = [await newProject('A'), await newProject('B')];
+      const same = { issueId: hexId(), contentHash: 'same' };
+      const at = (offset: number) => occurrence(a.id, { ...same, occurredAt: T0 + offset });
+      expect(await storage.recordEvent(at(0))).toBe('stored');
+      const repeat = at(60_000);
+      expect(await storage.recordEvent(repeat)).toBe('repeated');
+      expect(await storage.recordEvent(repeat)).toBe('duplicate');
+      expect(await storage.getEvent(repeat.event.id, [a.id])).toBeNull();
+      expect(await storage.getIssue(same.issueId)).toMatchObject({
+        eventCount: 2,
+        lastSeen: T0 + 60_000,
+      });
+
+      // Outside the window of the last stored event, the next one is stored again.
+      expect(await storage.recordEvent(at(60_001))).toBe('stored');
+      const other = occurrence(a.id, { ...same, contentHash: 'other', occurredAt: T0 });
+      expect(await storage.recordEvent(other)).toBe('stored');
+      const elsewhere = occurrence(b.id, { contentHash: 'same', occurredAt: T0 });
+      expect(await storage.recordEvent(elsewhere)).toBe('stored');
+      expect(await storage.getUsage(a.id, Math.floor(T0 / DAY_MS))).toEqual({
+        stored: 3,
+        repeated: 1,
+        dropped: 0,
+      });
+    });
+
+    it('gives repeats a daily quota of their own', async () => {
+      const project = await newProject();
+      const loop = { issueId: hexId(), contentHash: 'loop', maxEventsPerDay: 2 };
+      const results = [];
+      for (let i = 0; i < 4; i++) {
+        results.push(await storage.recordEvent(occurrence(project.id, loop)));
+      }
+      expect(results).toEqual(['stored', 'repeated', 'repeated', 'over_repeat_quota']);
+      expect(await storage.getIssue(loop.issueId)).toMatchObject({ eventCount: 3 });
+
+      const real = occurrence(project.id, { contentHash: 'real', maxEventsPerDay: 2 });
+      expect(await storage.recordEvent(real)).toBe('stored');
+      const extra = occurrence(project.id, { contentHash: 'extra', maxEventsPerDay: 2 });
+      expect(await storage.recordEvent(extra)).toBe('over_quota');
+    });
+
+    it('stores one of several identical events that arrive together', async () => {
+      const project = await newProject();
+      const loop = { issueId: hexId(), contentHash: 'together' };
+      const inputs = Array.from({ length: 8 }, () => occurrence(project.id, loop));
+      const results = await Promise.all([...inputs, ...inputs].map((i) => storage.recordEvent(i)));
+      const count = (result: string) => results.filter((r) => r === result).length;
+      expect([count('stored'), count('repeated'), count('duplicate')]).toEqual([1, 7, 8]);
+      expect(await storage.getIssue(loop.issueId)).toMatchObject({ eventCount: 8 });
     });
 
     it('deletes old events in batches, then the issues they leave empty', async () => {

@@ -67,7 +67,7 @@ export interface RejectedEvent {
 }
 
 export interface ParsedBatch {
-  events: BugtrailEvent[];
+  events: { index: number; event: BugtrailEvent }[];
   rejected: RejectedEvent[];
 }
 
@@ -76,12 +76,12 @@ export function parseBatch(body: unknown): ParsedBatch | null {
   const batch = batchSchema.safeParse(body);
   if (!batch.success) return null;
 
-  const events: BugtrailEvent[] = [];
+  const events: ParsedBatch['events'] = [];
   const rejected: RejectedEvent[] = [];
   batch.data.events.forEach((candidate, index) => {
     const result = eventSchema.safeParse(candidate);
     if (result.success) {
-      events.push(result.data);
+      events.push({ index, event: result.data });
     } else {
       const problems = result.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`);
       rejected.push({ index, problems });

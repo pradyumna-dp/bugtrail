@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { FingerprintRule } from './fingerprint.js';
+import type { QueueAdapter } from './queue.js';
 import { memoryRateLimiter, type RateLimiter } from './rate-limit.js';
 import type { ScrubRule } from './scrub.js';
 import type { StorageAdapter } from './storage.js';
@@ -10,8 +11,15 @@ const limitsSchema = z.strictObject({
   /** Largest accepted request body. */
   maxBodyBytes: positive.default(256 * 1024),
   maxEventsPerBatch: positive.default(20),
+  /** Largest single event after scrubbing. Cloudflare Queues allows 128 KB per message. */
+  maxEventBytes: positive.max(120 * 1024).default(100 * 1024),
   /** Events each project may store per UTC day. More are dropped and counted. */
   maxEventsPerDay: positive.default(5000),
+  /**
+   * An event that matches a stored one from the last this many seconds, in everything but its ID
+   * and time, is counted without storing it again. 0 stores every event.
+   */
+  repeatWindowSeconds: z.int().min(0).max(3600).default(60),
   /** Deeper stacks are cut, keeping the frames nearest the error. */
   maxStackFrames: positive.default(50),
   /** Longer messages and attribute values are cut. */
@@ -36,8 +44,13 @@ const configSchema = z.strictObject({
     (value) => typeof (value as StorageAdapter | undefined)?.recordEvent === 'function',
     'must be a storage adapter, such as d1Storage(env.DB)',
   ),
-  /** Only inline processing exists so far; queues come later. */
-  dispatcher: z.literal('inline').default('inline'),
+  /** Without a queue, events are processed inline: by the same request, after its response. */
+  queue: z
+    .custom<QueueAdapter>(
+      (value) => typeof (value as QueueAdapter | undefined)?.send === 'function',
+      'must be a queue adapter, such as cloudflareQueue(env.EVENTS)',
+    )
+    .optional(),
   /** The path Bugtrail is mounted on in library mode, such as "/bugtrail". */
   basePath: z
     .string()

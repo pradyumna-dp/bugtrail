@@ -59,17 +59,31 @@ export interface StoredEvent {
 export interface RecordEventInput {
   issue: NewIssue;
   event: Omit<StoredEvent, 'issueId'>;
-  /** Events the project may store on the UTC day the event arrived. */
+  /**
+   * Identifies the event's content, without its ID and time. An event is a repeat when the project
+   * stored one with the same hash within the window. Null turns repeats off for this event.
+   */
+  contentHash: string | null;
+  repeatWindowMs: number;
+  /** Events, and separately repeats, the project may record on the UTC day the event arrived. */
   maxEventsPerDay: number;
 }
 
-export type RecordEventResult = 'stored' | 'duplicate' | 'over_quota';
+/**
+ * - `stored`: the event was stored and counted.
+ * - `repeated`: it was counted on its issue, but only its ID was kept.
+ * - `duplicate`: this event ID was recorded before, so nothing changed.
+ * - `over_quota`, `over_repeat_quota`: the day's limit was reached, so nothing changed.
+ */
+export type RecordEventResult =
+  'stored' | 'repeated' | 'duplicate' | 'over_quota' | 'over_repeat_quota';
 
 /** Days since the Unix epoch, in UTC. */
 export type Day = number;
 
 export interface Usage {
   stored: number;
+  repeated: number;
   /** Approximate: drops are counted in groups, to keep a flood from causing database writes. */
   dropped: number;
 }
@@ -117,8 +131,7 @@ export interface StorageAdapter {
   findKeyByHash(hash: string): Promise<KeyRecord | null>;
 
   /**
-   * Stores an event and adds it to its issue, creating the issue if needed, in one transaction.
-   * Nothing changes when the project already has the event ID, or has used up its daily quota.
+   * Records an event and adds it to its issue, creating the issue if needed, in one transaction.
    */
   recordEvent(input: RecordEventInput): Promise<RecordEventResult>;
   addDropped(projectId: string, day: Day, count: number): Promise<void>;

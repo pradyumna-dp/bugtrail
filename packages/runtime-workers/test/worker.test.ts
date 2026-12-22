@@ -1,4 +1,9 @@
-import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
+import {
+  createExecutionContext,
+  createMessageBatch,
+  getQueueResult,
+  waitOnExecutionContext,
+} from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { createKey, createProject } from 'bugtrail-core';
 import { d1Storage, migrate } from 'bugtrail-storage-d1';
@@ -64,6 +69,8 @@ it('deletes expired data on its schedule', async () => {
   const eventId = crypto.randomUUID();
   const error = { type: 'Error', message: 'old' };
   await storage.recordEvent({
+    contentHash: null,
+    repeatWindowMs: 0,
     issue: { id: 'old-issue', fingerprint: 'old', culprit: null, ...error },
     event: {
       id: eventId,
@@ -92,4 +99,79 @@ it('refuses to run on a database without migrations', async () => {
   const response = await worker.fetch(request, env, createExecutionContext());
   expect(response.status).toBe(503);
   expect(await response.text()).toContain('Run migrate()');
+});
+
+it('stores queued events, and retries only the ones that fail', async () => {
+  await migrate(env.DB);
+  const storage = d1Storage(env.DB);
+  const { id: projectId } = await createProject(storage, { name: 'Queue shop' });
+  const job = (message: string) => ({
+    version: 1,
+    projectId,
+    receivedAt: Date.now(),
+    event: {
+      eventId: crypto.randomUUID(),
+      timestamp: new Date().toISOString(),
+      platform: 'web',
+      error: { type: 'QueueError', message },
+    },
+  });
+
+  let databaseUp = false;
+  const worker = createWorker(({ DB }: typeof env) => {
+    const real = d1Storage(DB);
+    return {
+      storage: {
+        ...real,
+        recordEvent: (input) =>
+          input.issue.message === 'unlucky' && !databaseUp
+            ? Promise.reject(new Error('db down'))
+            : real.recordEvent(input),
+      },
+      onError: () => {},
+    };
+  });
+  const deliver = async (...deliveries: [id: string, body: unknown, attempts: number][]) => {
+    const batch = createMessageBatch(
+      'events',
+      deliveries.map(([id, body, attempts]) => ({ id, body, attempts, timestamp: new Date() })),
+    );
+    const delays: number[] = [];
+    // The test helper does not report delays, so they are noted on the way through.
+    const messages = batch.messages.map((message) => ({
+      body: message.body,
+      attempts: message.attempts,
+      ack: () => message.ack(),
+      retry: (options: { delaySeconds: number }) => {
+        delays.push(options.delaySeconds);
+        message.retry(options);
+      },
+    }));
+    await worker.queue({ messages }, env);
+    return { ...(await getQueueResult(batch, createExecutionContext())), delays };
+  };
+  const counts = async () =>
+    (await storage.listIssues(projectId, { limit: 10 })).items.map((i) => [
+      i.message,
+      i.eventCount,
+    ]);
+
+  const [first, unlucky, last] = [job('first'), job('unlucky'), job('last')];
+  const failing = await deliver(
+    ['1', first, 1],
+    ['2', unlucky, 1],
+    ['3', { nonsense: true }, 4],
+    ['4', unlucky, 20],
+    ['5', last, 1],
+  );
+  expect(failing.explicitAcks).toEqual(['1', '5']);
+  expect(failing.retryMessages.map((message) => message.msgId)).toEqual(['2', '3', '4']);
+  expect(failing.delays).toEqual([30, 240, 3600]);
+  expect(Object.fromEntries(await counts())).toEqual({ first: 1, last: 1 });
+
+  // The database recovers, and the queue delivers one finished event a second time.
+  databaseUp = true;
+  const recovered = await deliver(['2', unlucky, 2], ['1', first, 2]);
+  expect(recovered.explicitAcks).toEqual(['2', '1']);
+  expect(Object.fromEntries(await counts())).toEqual({ first: 1, last: 1, unlucky: 1 });
 });

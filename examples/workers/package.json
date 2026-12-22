@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "bugtrail-core": "workspace:*",
+    "bugtrail-queue-cloudflare": "workspace:*",
     "bugtrail-runtime-workers": "workspace:*",
     "bugtrail-storage-d1": "workspace:*"
   },

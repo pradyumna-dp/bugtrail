@@ -27,6 +27,10 @@ async function read<T>(path: string, key = readKey): Promise<{ status: number; b
   const [response] = (await once(request, 'response')) as [IncomingMessage];
   return { status: response.statusCode ?? 0, body: (await json(response)) as T };
 }
+/** Events are stored when the queue delivers them, about two seconds after they are sent. */
+const eventually = (check: () => Promise<void>) =>
+  vi.waitFor(check, { timeout: 10_000, interval: 100 });
+
 const issues = async () =>
   (await read<{ items: IssueView[] }>(`projects/${projectId}/issues`)).body.items;
 
@@ -46,8 +50,7 @@ it('carries browser errors through the Worker and D1 into grouped issues', async
   client.captureException(openCart());
   await client.flush();
 
-  // Processing finishes after the response, so the issues appear a moment later.
-  await vi.waitFor(async () => {
+  await eventually(async () => {
     const counts = (await issues()).map((issue) => [issue.type, issue.eventCount]);
     expect(Object.fromEntries(counts)).toEqual({ TypeError: 2, RangeError: 1 });
   });
@@ -87,9 +90,28 @@ it('counts an event once, however often it is sent', async () => {
   for (let i = 0; i < 3; i++) expect((await post({ events: [event] })).status).toBe(202);
   await post({ events: [{ ...event, eventId: crypto.randomUUID() }] });
   const count = async () => (await issues()).find((i) => i.type === 'ResentError')?.eventCount;
-  await vi.waitFor(async () => expect(await count()).toBe(2));
-  await new Promise((resolve) => setTimeout(resolve, 300));
+  await eventually(async () => expect(await count()).toBe(2));
+  // Resends that were wrongly counted would show up with the next batch from the queue.
+  await new Promise((resolve) => setTimeout(resolve, 2500));
   expect(await count()).toBe(2);
+});
+
+it('counts an error loop without storing every copy', async () => {
+  const usage = async () =>
+    (await read<{ stored: number; repeated: number }>(`projects/${projectId}/usage`)).body;
+  const before = await usage();
+  function render() {
+    return new Error('Render loop');
+  }
+  for (let i = 0; i < 15; i++) client.captureException(render());
+  await client.flush();
+
+  const loop = async () => (await issues()).find((issue) => issue.message === 'Render loop');
+  await eventually(async () => expect((await loop())?.eventCount).toBe(15));
+  const after = await usage();
+  expect([after.stored - before.stored, after.repeated - before.repeated]).toEqual([1, 14]);
+  const { body } = await read<{ items: unknown[] }>(`issues/${(await loop())?.id}/events`);
+  expect(body.items).toHaveLength(1);
 });
 
 it('keeps sending and reading apart', async () => {
@@ -116,7 +138,7 @@ it('refuses a flood, and shows what was dropped', async () => {
     if (response.status === 429) refused = response;
   }
   expect(refused?.headers.get('retry-after')).toBe('60');
-  await vi.waitFor(async () => {
+  await eventually(async () => {
     const { body } = await read<{ dropped: number }>(`projects/${projectId}/usage`);
     expect(body.dropped).toBeGreaterThan(0);
   });

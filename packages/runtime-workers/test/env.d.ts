@@ -8,5 +8,16 @@ declare module 'cloudflare:workers' {
 
 declare module 'cloudflare:test' {
   export function createExecutionContext(): { waitUntil(promise: Promise<unknown>): void };
+  export function createMessageBatch(
+    queue: string,
+    messages: { id: string; timestamp: Date; attempts: number; body: unknown }[],
+  ): { messages: import('../src/index.js').WorkerMessage[] };
+  export function getQueueResult(
+    batch: object,
+    context: object,
+  ): Promise<{
+    explicitAcks: string[];
+    retryMessages: { msgId: string }[];
+  }>;
   export function waitOnExecutionContext(context: unknown): Promise<void>;
 }
