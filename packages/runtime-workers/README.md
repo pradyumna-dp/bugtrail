@@ -6,7 +6,7 @@ import { d1Storage } from 'bugtrail-storage-d1';
 
 export default createWorker((env: Env) => ({
   storage: d1Storage(env.DB),
-  rateLimiter: workersRateLimiter(env.INGEST_LIMITER),
+  rateLimiter: workersRateLimiter(env.INGEST_LIMITER, { eventsPerMinute: 100 }),
 }));
 ```
 
@@ -23,7 +23,9 @@ simple = { limit = 100, period = 60 }
 crons = ["17 * * * *"]
 ```
 
-Cloudflare counts the rate limit approximately, and separately in each of its locations.
+Keep `eventsPerMinute` the same as `limit`. The rate limit is approximate: each server process stops
+at the limit exactly, but Cloudflare adds the processes together with some delay, and separately in
+each of its locations. The daily quota is the exact limit.
 
 Requests with made-up keys are refused, but each one still costs a database read. If someone floods
 your service that way, add a Cloudflare WAF rate limiting rule for `/api/v1/events`.

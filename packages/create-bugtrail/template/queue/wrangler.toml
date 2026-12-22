@@ -9,7 +9,7 @@ database_name = "{{name}}"
 database_id = "00000000-0000-0000-0000-000000000000"
 
 # Events a minute for each ingest key, in each Cloudflare location. The namespace ID must be unique
-# in your Cloudflare account.
+# in your Cloudflare account. If you change the limit, change it in bugtrail.config.ts too.
 [[ratelimits]]
 name = "INGEST_LIMITER"
 namespace_id = "{{namespaceId}}"

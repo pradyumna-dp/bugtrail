@@ -14,8 +14,8 @@ interface Env {
 export const config = (env: Env): BugtrailConfig => ({
   storage: d1Storage(env.DB),
   queue: cloudflareQueue(env.EVENTS),
-  // The limit itself is in wrangler.toml.
-  rateLimiter: workersRateLimiter(env.INGEST_LIMITER),
+  // Keep this the same as the limit in wrangler.toml.
+  rateLimiter: workersRateLimiter(env.INGEST_LIMITER, { eventsPerMinute: 100 }),
   limits: { maxEventsPerDay: 5000 },
   retention: { eventDays: 30, issueDays: 90 },
 });
