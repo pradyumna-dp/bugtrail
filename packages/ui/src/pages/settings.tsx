@@ -1,0 +1,595 @@
+import { type FormEvent, useState } from 'react';
+import {
+  type AuditEntry,
+  call,
+  type Key,
+  type Member,
+  type Person,
+  type Project,
+  post,
+  type Role,
+  type Status,
+} from '../api';
+import {
+  Avatar,
+  Banner,
+  Button,
+  Card,
+  CopyField,
+  DataTable,
+  Dialog,
+  EmptyState,
+  Field,
+  Icon,
+  IconButton,
+  Input,
+  LoadingCard,
+  PageHeader,
+  Select,
+  StatusChip,
+  Tabs,
+} from '../components';
+import { useAction, useGet } from '../hooks';
+import { href, navigate } from '../router';
+import { useNotify, useSession } from '../session';
+import { exactTime, timeAgo } from '../time';
+
+const TABS = [
+  { id: 'keys', label: 'Keys' },
+  { id: 'statuses', label: 'Statuses' },
+  { id: 'people', label: 'People' },
+  { id: 'general', label: 'General' },
+  { id: 'activity', label: 'Activity' },
+] as const;
+type Tab = (typeof TABS)[number]['id'];
+
+export function SettingsPage({ project, tab }: { project: Project; tab: string | undefined }) {
+  const current = TABS.find(({ id }) => id === tab)?.id ?? 'keys';
+  if (project.role !== 'admin') {
+    return (
+      <>
+        <PageHeader title="Settings" />
+        <div className="bt-card">
+          <EmptyState icon="settings" title="Only admins can change this project">
+            You are a {project.role} of {project.name}.
+          </EmptyState>
+        </div>
+      </>
+    );
+  }
+  return (
+    <div className="app-stack app-narrow">
+      <PageHeader title="Settings" note={`For ${project.name}`} />
+      <Tabs<Tab>
+        label="Settings"
+        tabs={TABS}
+        value={current}
+        onChange={(id) => navigate(href(['p', project.id, 'settings', id]))}
+      />
+      {current === 'keys' && <Keys project={project} />}
+      {current === 'statuses' && <Statuses project={project} />}
+      {current === 'people' && <People project={project} />}
+      {current === 'general' && <General project={project} />}
+      {current === 'activity' && <Activity project={project} />}
+    </div>
+  );
+}
+
+function Keys({ project }: { project: Project }) {
+  const path = `projects/${project.id}/keys`;
+  const keys = useGet<{ items: Key[] }>(path);
+  const notify = useNotify();
+  const adding = useAction();
+  const revoking = useAction();
+  const [type, setType] = useState<Key['type']>('ingest');
+  const [name, setName] = useState('');
+  const [origins, setOrigins] = useState('');
+  const [created, setCreated] = useState<(Key & { key: string }) | null>(null);
+  const [leaving, setLeaving] = useState<Key | null>(null);
+
+  function create(event: FormEvent) {
+    event.preventDefault();
+    void adding.run(async () => {
+      const allowedOrigins = origins.split(/[\s,]+/).filter(Boolean);
+      setCreated(await post(path, { type, name, ...(type === 'ingest' && { allowedOrigins }) }));
+      setName('');
+      setOrigins('');
+      keys.reload();
+    });
+  }
+  async function revoke(key: Key) {
+    if (await revoking.run(() => post(`${path}/${key.id}/revoke`))) {
+      setLeaving(null);
+      notify(`“${key.name}” no longer works`);
+      keys.reload();
+    }
+  }
+
+  return (
+    <>
+      {created && (
+        <Card title={`“${created.name}” is ready`}>
+          <div className="app-stack">
+            <CopyField
+              label={
+                created.type === 'read'
+                  ? 'Read key. Keep it secret: it can read every error of this project.'
+                  : 'Ingest key. It is public, so it may ship in your app.'
+              }
+              value={created.key}
+              secret={created.type === 'read'}
+            />
+            <span className="bt-muted">Copy it now. It is not shown again.</span>
+          </div>
+        </Card>
+      )}
+      <Card title="New key">
+        <form className="app-stack" onSubmit={create}>
+          <div className="app-row">
+            <Field label="Kind">
+              <Select
+                value={type}
+                onChange={(event) => setType(event.target.value as Key['type'])}
+                options={[
+                  { value: 'ingest', label: 'Ingest: apps send errors' },
+                  { value: 'read', label: 'Read: scripts read errors' },
+                ]}
+              />
+            </Field>
+            <Field label="Name">
+              <Input
+                required
+                maxLength={100}
+                placeholder={type === 'ingest' ? 'web' : 'weekly report'}
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+              />
+            </Field>
+          </div>
+          {type === 'ingest' && (
+            <Field
+              label="Web addresses that may use it"
+              help="Such as https://shop.example.com. Separate several with commas. Empty means anywhere."
+            >
+              <Input value={origins} onChange={(event) => setOrigins(event.target.value)} />
+            </Field>
+          )}
+          {adding.error && <Banner tone="danger" title={adding.error} />}
+          <div>
+            <Button type="submit" variant="primary" busy={adding.busy}>
+              Create key
+            </Button>
+          </div>
+        </form>
+      </Card>
+      {!keys.data ? (
+        <LoadingCard />
+      ) : (
+        <Card title="Keys">
+          <ul className="app-list">
+            {keys.data.items.map((key) => (
+              <li key={key.id} className={key.revokedAt ? 'app-faded' : undefined}>
+                <div className="app-item">
+                  <Icon name={key.type === 'ingest' ? 'zap' : 'key'} />
+                  <div>
+                    <b>{key.name}</b>
+                    <span className="bt-muted">
+                      {key.type === 'ingest' ? 'Ingest' : 'Read'} · created {timeAgo(key.createdAt)}
+                      {key.type === 'ingest' &&
+                        ` · ${key.allowedOrigins?.join(', ') ?? 'usable from anywhere'}`}
+                    </span>
+                  </div>
+                </div>
+                {key.revokedAt ? (
+                  <span className="bt-muted">Revoked {timeAgo(key.revokedAt)}</span>
+                ) : (
+                  <Button size="sm" onClick={() => setLeaving(key)}>
+                    Revoke
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+      {leaving && (
+        <Dialog
+          title={`Revoke “${leaving.name}”?`}
+          confirmLabel="Revoke key"
+          tone="danger"
+          busy={revoking.busy}
+          onConfirm={() => revoke(leaving)}
+          onClose={() => setLeaving(null)}
+        >
+          <p>
+            Whatever uses this key stops working within a minute. This cannot be undone; you would
+            have to create a new key.
+          </p>
+          {revoking.error && <Banner tone="danger" title={revoking.error} />}
+        </Dialog>
+      )}
+    </>
+  );
+}
+
+function Statuses({ project }: { project: Project }) {
+  const path = `projects/${project.id}/statuses`;
+  const statuses = useGet<{ items: Status[] }>(path);
+  const { busy, error, run } = useAction();
+  const [label, setLabel] = useState('');
+  const [editing, setEditing] = useState<{ id: string; label: string } | null>(null);
+
+  const change = (action: () => Promise<unknown>) =>
+    run(async () => {
+      await action();
+      statuses.reload();
+    });
+
+  if (!statuses.data) return <LoadingCard />;
+  return (
+    <Card title="Statuses">
+      <div className="app-stack">
+        <span className="bt-muted">
+          Rename any of them, or add your own, such as “Waiting on vendor”. Bugtrail itself sets
+          Regressed when a resolved issue comes back in a newer release.
+        </span>
+        {error && <Banner tone="danger" title={error} />}
+        <ul className="app-list">
+          {statuses.data.items.map((status) => (
+            <li key={status.id}>
+              {editing?.id === status.id ? (
+                <form
+                  className="app-row"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void change(() =>
+                      call('PATCH', `${path}/${status.id}`, { label: editing.label }),
+                    ).then((saved) => saved && setEditing(null));
+                  }}
+                >
+                  <Input
+                    aria-label={`New name for ${status.label}`}
+                    autoFocus
+                    required
+                    maxLength={18}
+                    value={editing.label}
+                    onChange={(event) => setEditing({ id: status.id, label: event.target.value })}
+                  />
+                  <Button type="submit" variant="primary" busy={busy}>
+                    Save
+                  </Button>
+                  <Button onClick={() => setEditing(null)}>Cancel</Button>
+                </form>
+              ) : (
+                <>
+                  <StatusChip status={status} />
+                  <span className="app-actions">
+                    <IconButton
+                      icon="pencil"
+                      label={`Rename ${status.label}`}
+                      onClick={() => setEditing(status)}
+                    />
+                    {!status.isBuiltIn && (
+                      <IconButton
+                        icon="trash-2"
+                        label={`Delete ${status.label}`}
+                        disabled={busy}
+                        onClick={() => change(() => call('DELETE', `${path}/${status.id}`))}
+                      />
+                    )}
+                  </span>
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+        <form
+          className="app-row"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void change(() => post(path, { label })).then((saved) => saved && setLabel(''));
+          }}
+        >
+          <Input
+            aria-label="Name of a new status"
+            placeholder="Waiting on vendor"
+            required
+            maxLength={18}
+            value={label}
+            onChange={(event) => setLabel(event.target.value)}
+          />
+          <Button type="submit" icon="plus" busy={busy}>
+            Add status
+          </Button>
+        </form>
+      </div>
+    </Card>
+  );
+}
+
+const ROLE_OPTIONS = [
+  { value: 'viewer', label: 'Viewer: can look' },
+  { value: 'member', label: 'Member: can change statuses' },
+  { value: 'admin', label: 'Admin: can change settings' },
+];
+const inviteLink = (token: string) =>
+  `${document.baseURI.replace(/[?#].*$/, '')}${href(['invite', token])}`;
+
+function People({ project }: { project: Project }) {
+  const { me } = useSession();
+  const notify = useNotify();
+  const path = `projects/${project.id}/members`;
+  const members = useGet<{ items: Member[] }>(path);
+  const everyone = useGet<{ items: Person[] }>(me.isOwner ? 'users' : null);
+  const { busy, error, run } = useAction();
+  const [email, setEmail] = useState('');
+  const [role, setRole] = useState<Role>('member');
+  const [link, setLink] = useState<{ email: string; url: string } | null>(null);
+  const [leaving, setLeaving] = useState<Person | null>(null);
+
+  function reload() {
+    members.reload();
+    everyone.reload();
+  }
+  function invite(event: FormEvent) {
+    event.preventDefault();
+    void run(async () => {
+      const added = await post<Member & { inviteToken: string | null }>(path, { email, role });
+      if (added.inviteToken) setLink({ email: added.email, url: inviteLink(added.inviteToken) });
+      else {
+        setLink(null);
+        notify(`${added.name} now has access`);
+      }
+      setEmail('');
+      reload();
+    });
+  }
+  const reset = (person: Person) =>
+    run(async () => {
+      const { inviteToken } = await post<{ inviteToken: string }>(`users/${person.id}/reset`);
+      setLink({ email: person.email, url: inviteLink(inviteToken) });
+    });
+
+  return (
+    <>
+      <Card title="Add someone">
+        <form className="app-stack" onSubmit={invite}>
+          <div className="app-row">
+            <Field label="Email">
+              <Input
+                type="email"
+                required
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+              />
+            </Field>
+            <Field label="Role">
+              <Select
+                value={role}
+                onChange={(event) => setRole(event.target.value as Role)}
+                options={ROLE_OPTIONS}
+              />
+            </Field>
+            <Button type="submit" variant="primary" busy={busy}>
+              Add
+            </Button>
+          </div>
+          {error && <Banner tone="danger" title={error} />}
+        </form>
+        {link && (
+          <div className="app-stack app-gap">
+            <CopyField label={`Link for ${link.email}`} value={link.url} />
+            <span className="bt-muted">
+              Bugtrail sends no email, so pass this on yourself. Whoever opens it chooses the
+              password. It works once, for 7 days.
+            </span>
+          </div>
+        )}
+      </Card>
+      {!members.data ? (
+        <LoadingCard />
+      ) : (
+        <Card title={`People in ${project.name}`}>
+          <ul className="app-list">
+            {members.data.items.map((member) => (
+              <li key={member.id}>
+                <PersonName person={member} me={me.id} />
+                {member.isOwner ? (
+                  <span className="bt-muted">Owner</span>
+                ) : (
+                  <span className="app-actions">
+                    <Select
+                      aria-label={`Role of ${member.name}`}
+                      value={member.role}
+                      disabled={busy}
+                      onChange={(event) =>
+                        run(async () => {
+                          await call('PUT', `${path}/${member.id}`, { role: event.target.value });
+                          reload();
+                        })
+                      }
+                      options={ROLE_OPTIONS.map(({ value, label }) => ({
+                        value,
+                        label: label.replace(/:.*/, ''),
+                      }))}
+                    />
+                    <IconButton
+                      icon="x"
+                      label={`Remove ${member.name} from this project`}
+                      disabled={busy}
+                      onClick={() =>
+                        run(async () => {
+                          await call('DELETE', `${path}/${member.id}`);
+                          notify(`${member.name} no longer has access to ${project.name}`);
+                          reload();
+                        })
+                      }
+                    />
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+      {everyone.data && (
+        <Card title="Everyone with an account">
+          <ul className="app-list">
+            {everyone.data.items.map((person) => (
+              <li key={person.id}>
+                <PersonName person={person} me={me.id} />
+                <span className="app-actions">
+                  <Button size="sm" disabled={busy} onClick={() => reset(person)}>
+                    {person.isPending ? 'New invitation' : 'Reset password'}
+                  </Button>
+                  {person.id !== me.id && (
+                    <IconButton
+                      icon="trash-2"
+                      label={`Delete the account of ${person.name}`}
+                      onClick={() => setLeaving(person)}
+                    />
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+      {leaving && (
+        <Dialog
+          title={`Delete the account of ${leaving.name}?`}
+          confirmLabel="Delete account"
+          tone="danger"
+          busy={busy}
+          onConfirm={() =>
+            run(async () => {
+              await call('DELETE', `users/${leaving.id}`);
+              setLeaving(null);
+              reload();
+            })
+          }
+          onClose={() => setLeaving(null)}
+        >
+          <p>
+            {leaving.email} is logged out and loses access to every project. Status changes they
+            made keep their name.
+          </p>
+        </Dialog>
+      )}
+    </>
+  );
+}
+
+function PersonName({ person, me }: { person: Person; me: string }) {
+  return (
+    <div className="app-item">
+      <Avatar name={person.name} round />
+      <div>
+        <b>
+          {person.name}
+          {person.id === me && ' (you)'}
+        </b>
+        <span className="bt-muted">
+          {person.email}
+          {person.isPending && ' · invited, has not joined yet'}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function General({ project }: { project: Project }) {
+  const { reloadProjects } = useSession();
+  const notify = useNotify();
+  const [name, setName] = useState(project.name);
+  const { busy, error, run } = useAction();
+  return (
+    <>
+      <Card title="Name">
+        <form
+          className="app-row"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void run(async () => {
+              await call('PATCH', `projects/${project.id}`, { name });
+              reloadProjects();
+              notify('Name saved');
+            });
+          }}
+        >
+          <Input
+            aria-label="Project name"
+            required
+            maxLength={100}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
+          <Button type="submit" variant="primary" busy={busy} disabled={name === project.name}>
+            Save
+          </Button>
+        </form>
+        {error && <Banner tone="danger" title={error} />}
+      </Card>
+      <Card title="Connect an app">
+        <div className="app-stack">
+          <span className="bt-muted">Create a key and get the code to paste into your app.</span>
+          <div>
+            <Button onClick={() => navigate(href(['p', project.id, 'setup']))}>Open setup</Button>
+          </div>
+        </div>
+      </Card>
+      <Card title="Limits and retention">
+        <span className="bt-muted">
+          These apply to every project and are set in <code>bugtrail.config.ts</code>. Deploy after
+          changing them.
+        </span>
+      </Card>
+    </>
+  );
+}
+
+const ACTIONS: Record<string, string> = {
+  'project.create': 'Created the project',
+  'project.rename': 'Renamed the project',
+  'key.create': 'Created a key',
+  'key.revoke': 'Revoked a key',
+  'member.add': 'Added someone',
+  'member.role': 'Changed a role',
+  'member.remove': 'Removed someone',
+  'status.create': 'Added a status',
+  'status.rename': 'Renamed a status',
+  'status.delete': 'Deleted a status',
+  'status.undo': 'Undid a status change',
+};
+
+function Activity({ project }: { project: Project }) {
+  const audit = useGet<{ items: AuditEntry[] }>(`projects/${project.id}/audit`);
+  if (!audit.data) return <LoadingCard />;
+  if (audit.data.items.length === 0) {
+    return (
+      <div className="bt-card">
+        <EmptyState icon="clock" title="Nothing has been changed yet" />
+      </div>
+    );
+  }
+  return (
+    <Card flush>
+      <DataTable
+        caption="Changes to this project, newest first"
+        columns={[
+          { key: 'at', label: 'When' },
+          { key: 'actor', label: 'Who' },
+          { key: 'action', label: 'What' },
+          { key: 'detail', label: 'Detail' },
+        ]}
+        rows={audit.data.items.map((entry, i) => ({
+          id: String(i),
+          at: exactTime(entry.at),
+          actor: entry.actor,
+          action: ACTIONS[entry.action] ?? entry.action,
+          detail: entry.detail,
+        }))}
+      />
+    </Card>
+  );
+}

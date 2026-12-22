@@ -17,16 +17,16 @@ export function memoryStorage() {
   const usage: Usage = { stored: 0, repeated: 0, dropped: 0 };
   const page = <T>(items: T[]): Page<T> => ({ items, next: null });
 
-  const storage: StorageAdapter = {
+  const parts: Partial<StorageAdapter> = {
     checkSchema: async () => {},
     createProject: async (project) => void projects.push(project),
     createKey: async (key) => void keys.push(key),
     findKeyByHash: async (hash) => keys.find((k) => k.hash === hash) ?? null,
     async recordEvent({ issue, event, maxEventsPerDay }) {
       if (events.some((e) => e.id === event.id && e.projectId === event.projectId)) {
-        return 'duplicate';
+        return { result: 'duplicate', issue: null };
       }
-      if (usage.stored >= maxEventsPerDay) return 'over_quota';
+      if (usage.stored >= maxEventsPerDay) return { result: 'over_quota', issue: null };
       const release = event.payload.release ?? null;
       const known = issues.get(issue.id);
       issues.set(issue.id, {
@@ -42,12 +42,18 @@ export function memoryStorage() {
       });
       events.push({ ...event, issueId: issue.id });
       usage.stored += 1;
-      return 'stored';
+      return { result: 'stored', issue: null };
     },
     addDropped: async (_project, _day, count) => {
       usage.dropped += count;
     },
     getUsage: async () => usage,
+    listUsage: async () => projects.map((project) => ({ ...usage, projectId: project.id })),
+    countByStatus: async () => [],
+    getIssueTrends: async () => [],
+    listIssueFacets: async () => ({ releases: [], environments: [] }),
+    addFailures: async () => {},
+    setMeta: async () => {},
     deleteExpired: async () => ({ events: 0, issues: 0 }),
     listKeys: async () => keys,
     revokeKey: async () => false,
@@ -56,7 +62,9 @@ export function memoryStorage() {
     getIssue: async (id) => issues.get(id) ?? null,
     listEvents: async (id) => page(events.filter((e) => e.issueId === id)),
     getEvent: async (id, ids) =>
-      events.find((e) => e.id === id && ids.includes(e.projectId)) ?? null,
+      events.find((e) => e.id === id && (ids === 'all' || ids.includes(e.projectId))) ?? null,
   };
+  // The rest is only used by the API for people, which is tested against a real database.
+  const storage = parts as StorageAdapter;
   return { storage, keys, events, issues, usage };
 }

@@ -2,9 +2,11 @@ import { parseArgs } from 'node:util';
 import {
   createKey,
   createProject,
+  inviteUser,
   isOrigin,
   type KeyRecord,
   type Project,
+  renewInvitation,
   SchemaOutdatedError,
   type StorageAdapter,
 } from 'bugtrail-core';
@@ -37,6 +39,8 @@ const HELP = `Usage: bugtrail <command>
   key create --project <id>      Create one more key
   key list
   key revoke <key id>
+  user invite <email>            Print a link to create or reset a login
+  user list
   issues [project id]            List a project's issues, last seen first
 
 Options
@@ -44,6 +48,7 @@ Options
   --origin <origin>  Web origin that may use the ingest key; repeat it for several
   --type <type>      ingest (default) or read, for key create
   --name <name>      A name to recognise the key by
+  --owner            Let the invited person manage everything, for user invite
   --json             Print JSON, for scripts
   --yes              Do not ask before making changes`;
 
@@ -53,6 +58,7 @@ interface Options {
   remote: boolean;
   json: boolean;
   yes: boolean;
+  owner: boolean;
   origin: string[];
   project?: string | undefined;
   type?: string | undefined;
@@ -66,7 +72,9 @@ export async function run(args: string[], context: Context): Promise<void> {
   if (values.help || !first) return terminal.print(HELP);
 
   const options: Options = values;
-  const command = ['project', 'key'].includes(first) ? `${first} ${second ?? ''}`.trim() : first;
+  const command = ['project', 'key', 'user'].includes(first)
+    ? `${first} ${second ?? ''}`.trim()
+    : first;
   const operands = command === first ? positionals.slice(1) : rest;
   const limit = OPERANDS[command];
   if (limit === undefined) throw new CliError(`Unknown command "${command}".\n\n${HELP}`);
@@ -106,6 +114,8 @@ const OPERANDS: Record<string, number> = {
   'key create': 0,
   'key list': 0,
   'key revoke': 1,
+  'user invite': 1,
+  'user list': 0,
   issues: 1,
 };
 
@@ -119,6 +129,7 @@ function parse(args: string[]) {
         remote: { type: 'boolean', default: false },
         json: { type: 'boolean', default: false },
         yes: { type: 'boolean', short: 'y', default: false },
+        owner: { type: 'boolean', default: false },
         origin: { type: 'string', multiple: true, default: [] },
         project: { type: 'string' },
         type: { type: 'string' },
@@ -224,6 +235,45 @@ async function manage(
       return output({ id: key.id, revoked: true }, [
         key.type === 'ingest' ? 'Revoked. It stops working within a minute.' : 'Revoked.',
       ]);
+    }
+    case 'user invite': {
+      if (!operand)
+        throw new CliError('Give an email: bugtrail user invite you@example.com --owner');
+      const known = await storage.findUserByEmail(operand.trim().toLowerCase());
+      const { user, token } = known
+        ? await renewInvitation(storage, { ...known, isOwner: known.isOwner || options.owner })
+        : await inviteUser(storage, { email: operand, isOwner: options.owner }).catch((error) => {
+            throw new CliError((error as Error).message);
+          });
+      const link = `${url ?? 'https://your-bugtrail-address'}/#/invite/${token}`;
+      return output({ id: user.id, email: user.email, isOwner: user.isOwner, link }, [
+        `${known ? 'New link' : 'Invited'} for ${printable(user.email)}${user.isOwner ? ', an owner' : ''}:`,
+        '',
+        `  ${link}`,
+        '',
+        'Whoever opens this link chooses the password, so send it privately. It works once, for 7 days.',
+        ...(user.isOwner ? [] : ['They see no project until an admin adds them to one.']),
+      ]);
+    }
+    case 'user list': {
+      const users = (await storage.listUsers()).map(
+        ({ id, email, name, isOwner, passwordHash }) => ({
+          id,
+          email,
+          name,
+          isOwner,
+          isPending: passwordHash === null,
+        }),
+      );
+      return output(
+        users,
+        users.length
+          ? users.map((user) => {
+              const notes = [user.isOwner && 'owner', user.isPending && 'invited'].filter(Boolean);
+              return `${printable(user.email)}  ${printable(user.name)}${notes.length ? `  (${notes.join(', ')})` : ''}`;
+            })
+          : ['Nobody yet. Start with: bugtrail user invite you@example.com --owner'],
+      );
     }
     case 'issues': {
       const project = await findProject(storage, operand);

@@ -2,6 +2,10 @@ name = "bugtrail-example"
 main = "src/index.ts"
 compatibility_date = "2026-12-01"
 
+# The web interface. Every other address goes to the Worker.
+[assets]
+directory = "./node_modules/bugtrail-ui/dist"
+
 # Local development only: replace the ID with that of a real D1 database before deploying.
 [[d1_databases]]
 binding = "DB"

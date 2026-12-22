@@ -121,6 +121,7 @@ describe('deploy', () => {
       url: 'https://my-errors.me.workers.dev',
     });
     expect(printed.join('\n')).toContain('On the Cloudflare account Mine');
+    expect(printed.at(-1)).toContain('bugtrail user invite');
 
     // An upgrade finds everything in place.
     changes.length = 0;
@@ -241,6 +242,22 @@ describe('projects and keys', () => {
     await expect(create).rejects.toThrow('not an origin');
     await bugtrail('project', 'list', '--json');
     expect(lastJson()).toEqual([]);
+  });
+
+  it('invites an owner, and gives the same person a new link', async () => {
+    const bugtrail = start();
+    await bugtrail('migrate');
+    await bugtrail('user', 'invite', 'Me@Example.com', '--owner', '--json');
+    const first = lastJson<{ email: string; isOwner: boolean; link: string }>();
+    expect(first).toMatchObject({ email: 'me@example.com', isOwner: true });
+    expect(first.link).toMatch(/^http:\/\/localhost:8787\/#\/invite\/[\w-]{43}$/);
+    await bugtrail('user', 'invite', 'me@example.com', '--json');
+    const second = lastJson<{ isOwner: boolean; link: string }>();
+    expect(second.isOwner).toBe(true);
+    expect(second.link).not.toBe(first.link);
+    await bugtrail('user', 'list');
+    expect(printed.at(-1)).toBe('me@example.com  me  (owner, invited)');
+    await expect(bugtrail('user', 'invite', 'nobody')).rejects.toThrow('not an email');
   });
 
   it('prints issues without the control characters an event may carry', async () => {

@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "wrangler dev --port 8787",
     "seed": "node scripts/seed.ts",
+    "demo": "node scripts/demo.ts",
     "show-issues": "node --env-file=keys.local scripts/issues.ts",
     "typecheck": "tsc -p tsconfig.json"
   },
@@ -12,7 +13,8 @@
     "bugtrail-core": "workspace:*",
     "bugtrail-queue-cloudflare": "workspace:*",
     "bugtrail-runtime-workers": "workspace:*",
-    "bugtrail-storage-d1": "workspace:*"
+    "bugtrail-storage-d1": "workspace:*",
+    "bugtrail-ui": "workspace:*"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "catalog:",

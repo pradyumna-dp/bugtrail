@@ -220,7 +220,8 @@ describe('read', () => {
     expect(await list('/api/v1/projects')).toMatchObject([{ id: project.id, name: 'Shop' }]);
     const [issue] = await list(`/api/v1/projects/${project.id}/issues`);
     expect(issue).toMatchObject({ type: 'Error', firstSeen: event.timestamp, eventCount: 1 });
-    expect(await (await get(`/api/v1/issues/${issue?.id}`)).json()).toEqual(issue);
+    const { trend: _trend, ...sameIssue } = issue as { id: string; trend?: number[] };
+    expect(await (await get(`/api/v1/issues/${issue?.id}`)).json()).toMatchObject(sameIssue);
     const [occurrence] = await list(`/api/v1/issues/${issue?.id}/events`);
     expect(occurrence).toMatchObject({ id: event.eventId, issueId: issue?.id, platform: 'web' });
     expect(await (await get(`/api/v1/events/${event.eventId}`)).json()).toEqual(occurrence);
@@ -289,7 +290,7 @@ describe('handler', () => {
 
   it.each([
     ['GET', '/api/v1/events', 405],
-    ['POST', '/api/v1/projects', 405],
+    ['DELETE', '/api/v1/projects', 405],
     ['GET', '/api/v1/nothing', 404],
     ['GET', '/', 404],
   ])('answers %s %s with %i', async (method, path, status) => {

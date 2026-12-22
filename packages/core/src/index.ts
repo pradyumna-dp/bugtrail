@@ -1,3 +1,14 @@
+export type {
+  AccountStorage,
+  AuditEntry,
+  Membership,
+  Role,
+  Session,
+  User,
+} from './account-storage.js';
+export { ROLES } from './account-storage.js';
+export type { Invitation } from './accounts.js';
+export { derivePasswordProof, inviteUser, renewInvitation } from './accounts.js';
 export type { CreatedKey, CreateKeyInput } from './admin.js';
 export { createKey, createProject, isOrigin } from './admin.js';
 export type { BugtrailConfig, Limits } from './config.js';
@@ -12,14 +23,20 @@ export type { EventJob, QueueAdapter } from './queue.js';
 export type { RateLimiter } from './rate-limit.js';
 export { memoryRateLimiter } from './rate-limit.js';
 export type { ScrubRule } from './scrub.js';
+export type { CustomStatus, IssueState, StatusChange, StatusView } from './status.js';
 export type {
   Cursor,
   Day,
   ExpiryRequest,
+  Facets,
+  Hour,
   Issue,
+  IssueQuery,
+  IssueSort,
   KeyRecord,
   KeyType,
   NewIssue,
+  NewStatusChange,
   Page,
   PageRequest,
   Project,
@@ -27,6 +44,7 @@ export type {
   RecordEventResult,
   StorageAdapter,
   StoredEvent,
+  TrendPoint,
   Usage,
 } from './storage.js';
 export { SchemaOutdatedError } from './storage.js';

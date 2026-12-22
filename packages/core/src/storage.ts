@@ -1,4 +1,6 @@
+import type { AccountStorage } from './account-storage.js';
 import type { BugtrailEvent, Platform } from './event.js';
+import type { CustomStatus, IssueState, StatusChange } from './status.js';
 
 /** All times are Unix milliseconds. */
 
@@ -78,8 +80,16 @@ export interface RecordEventInput {
 export type RecordEventResult =
   'stored' | 'repeated' | 'duplicate' | 'over_quota' | 'over_repeat_quota';
 
+export type NewStatusChange = Omit<StatusChange, 'from'> & {
+  /** Change the issue only while it has this status. */
+  onlyFrom?: string;
+};
+
 /** Days since the Unix epoch, in UTC. */
 export type Day = number;
+
+/** Hours since the Unix epoch, in UTC. */
+export type Hour = number;
 
 export interface Usage {
   stored: number;
@@ -97,15 +107,40 @@ export interface ExpiryRequest {
   limit: number;
 }
 
-/** Position after the last item of a page. Lists are ordered by time, then ID, newest first. */
+/** Position after the last item of a page: what the list is sorted by, then the ID, highest first. */
 export interface Cursor {
-  time: number;
+  value: number;
   id: string;
 }
 
 export interface PageRequest {
   limit: number;
   after?: Cursor;
+}
+
+export type IssueSort = 'lastSeen' | 'firstSeen' | 'eventCount';
+
+/** Every filter that is given has to match. */
+export interface IssueQuery extends PageRequest {
+  sort?: IssueSort;
+  statuses?: readonly string[];
+  platform?: string;
+  release?: string;
+  environment?: string;
+  /** Part of the type, message or culprit, in any case. */
+  text?: string;
+}
+
+/** Newest first. */
+export interface Facets {
+  releases: string[];
+  environments: string[];
+}
+
+export interface TrendPoint {
+  /** Which time slot, counting from the first. */
+  bucket: number;
+  count: number;
 }
 
 export interface Page<T> {
@@ -122,7 +157,7 @@ export class SchemaOutdatedError extends Error {
  * The contract every database adapter implements.
  * Check an implementation with runStorageAdapterTests() from bugtrail-testkit.
  */
-export interface StorageAdapter {
+export interface StorageAdapter extends AccountStorage {
   /** Throws SchemaOutdatedError, naming the fix, when migrations are missing. */
   checkSchema(): Promise<void>;
 
@@ -137,17 +172,65 @@ export interface StorageAdapter {
   /**
    * Records an event and adds it to its issue, creating the issue if needed, in one transaction.
    */
-  recordEvent(input: RecordEventInput): Promise<RecordEventResult>;
+  recordEvent(
+    input: RecordEventInput,
+  ): Promise<{ result: RecordEventResult; issue: IssueState | null }>;
   addDropped(projectId: string, day: Day, count: number): Promise<void>;
   getUsage(projectId: string, day: Day): Promise<Usage>;
   /** Deletes one batch of old data. The caller repeats it until less than `limit` is deleted. */
   deleteExpired(request: ExpiryRequest): Promise<{ events: number; issues: number }>;
 
   /** 'all' is for administration; a request from outside must name the projects its key covers. */
+  /**
+   * Changes the status of issues in one project, and records when an issue was resolved and in which
+   * release. Skips an issue that has the status already, or that `onlyFrom` rules out. Returns the
+   * IDs of the changes that were made.
+   */
+  changeStatuses(projectId: string, changes: readonly NewStatusChange[]): Promise<string[]>;
+  /** Newest first, without changes that were undone. */
+  listStatusChanges(issueId: string): Promise<StatusChange[]>;
+  /** Puts the issue back to its previous status. Returns false unless it is the latest change. */
+  undoStatusChange(issueId: string, changeId: string, at: number): Promise<boolean>;
+
+  /** Events of each issue in slots of `bucketHours`, leaving out empty slots. */
+  getIssueTrends(
+    issueIds: readonly string[],
+    fromHour: Hour,
+    bucketHours: number,
+  ): Promise<(TrendPoint & { issueId: string })[]>;
+  getProjectTrend(
+    projectId: string,
+    fromHour: Hour,
+    bucketHours: number,
+  ): Promise<(TrendPoint & { platform: Platform })[]>;
+  listFacets(projectId: string): Promise<Facets>;
+  listIssueFacets(issueId: string): Promise<Facets>;
+  countByStatus(
+    projectIds: readonly string[] | 'all',
+  ): Promise<{ projectId: string; status: string; count: number }[]>;
+  /** Usage of every project that received something that day. */
+  listUsage(day: Day): Promise<(Usage & { projectId: string })[]>;
+
+  /** Counts events that could not be stored. */
+  addFailures(hour: Hour, count: number): Promise<void>;
+  /** Oldest first. */
+  listFailures(fromHour: Hour): Promise<{ hour: Hour; count: number }[]>;
+  /** Deletes chart data and failure counts. This reads all of them, so call it once a day. */
+  deleteOldCounts(beforeHour: Hour): Promise<void>;
+  getMeta(key: string): Promise<string | null>;
+  setMeta(key: string, value: string): Promise<void>;
+
+  /** By position. */
+  listStatuses(projectId: string): Promise<CustomStatus[]>;
+  /** Creates or replaces. */
+  saveStatus(status: CustomStatus): Promise<void>;
+  /** Returns false when an issue still has the status. */
+  deleteStatus(projectId: string, id: string): Promise<boolean>;
+
   listProjects(ids: readonly string[] | 'all'): Promise<Project[]>;
-  listIssues(projectId: string, page: PageRequest): Promise<Page<Issue>>;
+  listIssues(projectId: string, query: IssueQuery): Promise<Page<Issue>>;
   getIssue(id: string): Promise<Issue | null>;
   listEvents(issueId: string, page: PageRequest): Promise<Page<StoredEvent>>;
   /** Event IDs come from clients, so a lookup is always limited to the caller's projects. */
-  getEvent(id: string, projectIds: readonly string[]): Promise<StoredEvent | null>;
+  getEvent(id: string, projectIds: readonly string[] | 'all'): Promise<StoredEvent | null>;
 }

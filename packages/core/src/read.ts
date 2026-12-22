@@ -1,9 +1,19 @@
-import { authenticate } from './auth.js';
-import type { ResolvedConfig } from './config.js';
+import { ROLES } from './account-storage.js';
 import { DAY_MS } from './drops.js';
 import { HttpError, json } from './http.js';
-import type { Cursor, Issue, Page, PageRequest, StoredEvent } from './storage.js';
+import { chartRange, fill } from './insight-api.js';
+import { type Call, notFound, type Route, requireRole } from './router.js';
+import type {
+  Cursor,
+  Issue,
+  IssueQuery,
+  IssueSort,
+  Page,
+  PageRequest,
+  StoredEvent,
+} from './storage.js';
 
+const DONE = ['resolved', 'ignored'];
 const DEFAULT_PAGE = 50;
 const MAX_PAGE = 100;
 
@@ -28,7 +38,7 @@ const eventView = ({ payload, ...event }: StoredEvent) => {
 function pageView<T>(page: Page<T>, view: (item: T) => unknown) {
   return {
     items: page.items.map(view),
-    nextCursor: page.next && `${page.next.time}_${page.next.id}`,
+    nextCursor: page.next && `${page.next.value}_${page.next.id}`,
   };
 }
 
@@ -44,57 +54,121 @@ function parsePage(params: URLSearchParams): PageRequest {
 function parseCursor(cursor: string): Cursor {
   const match = /^(\d{1,15})_([\w-]{1,64})$/.exec(cursor);
   if (!match?.[1] || !match[2]) throw new HttpError(400, 'invalid_cursor', 'Unknown cursor');
-  return { time: Number(match[1]), id: match[2] };
+  return { value: Number(match[1]), id: match[2] };
 }
 
-/** `path` is the part after /api/v1/. Returns null when no read route matches. */
-export async function read(
-  request: Request,
-  path: string,
-  config: ResolvedConfig,
-): Promise<Response | null> {
-  const [collection, id, child, ...extra] = path.split('/');
-  const route = [collection, id === undefined ? null : ':id', child].filter(Boolean).join('/');
-  const known = [
+export const readRoutes: Route[] = [
+  [
+    'GET',
     'projects',
+    async ({ config, who }) => {
+      const { limits, storage } = config;
+      const [projects, statuses, usage] = await Promise.all([
+        storage.listProjects(who.projects),
+        storage.countByStatus(who.projects),
+        storage.listUsage(Math.floor(Date.now() / DAY_MS)),
+      ]);
+      const items = projects.map((project) => {
+        const today = usage.find((row) => row.projectId === project.id);
+        return {
+          ...project,
+          createdAt: iso(project.createdAt),
+          role: [...ROLES].reverse().find((role) => who.can(project.id, role)),
+          // Everything that may still need work: not resolved, and not ignored on purpose.
+          activeIssues: statuses
+            .filter((row) => row.projectId === project.id && !DONE.includes(row.status))
+            .reduce((sum, row) => sum + row.count, 0),
+          eventsToday: today?.stored ?? 0,
+          droppedToday: today?.dropped ?? 0,
+          maxEventsPerDay: limits.maxEventsPerDay,
+        };
+      });
+      return json({ items });
+    },
+  ],
+  [
+    'GET',
     'projects/:id/issues',
+    async (call) => {
+      const [id = ''] = call.params;
+      requireRole(call, id, 'viewer');
+      const { storage } = call.config;
+      const page = await storage.listIssues(id, parseIssueQuery(call.query));
+      const { buckets, bucketHours, fromHour } = chartRange(TREND_DAYS, 24);
+      const ids = page.items.map((issue) => issue.id);
+      const trends = await storage.getIssueTrends(ids, fromHour, bucketHours);
+      const trendOf = (issueId: string) =>
+        fill(
+          buckets,
+          trends.filter((row) => row.issueId === issueId),
+        );
+      return json(pageView(page, (issue) => ({ ...issueView(issue), trend: trendOf(issue.id) })));
+    },
+  ],
+  [
+    'GET',
     'projects/:id/usage',
+    async (call) => {
+      const [id = ''] = call.params;
+      requireRole(call, id, 'viewer');
+      const { limits, storage } = call.config;
+      const day = Math.floor(Date.now() / DAY_MS);
+      const usage = await storage.getUsage(id, day);
+      const date = iso(day * DAY_MS).slice(0, 10);
+      return json({ date, ...usage, maxEventsPerDay: limits.maxEventsPerDay });
+    },
+  ],
+  [
+    'GET',
     'issues/:id',
+    async (call) => {
+      const issue = await findIssue(call);
+      const facets = await call.config.storage.listIssueFacets(issue.id);
+      return json({ ...issueView(issue), ...facets });
+    },
+  ],
+  [
+    'GET',
     'issues/:id/events',
+    async (call) => {
+      const issue = await findIssue(call);
+      const page = await call.config.storage.listEvents(issue.id, parsePage(call.query));
+      return json(pageView(page, eventView));
+    },
+  ],
+  [
+    'GET',
     'events/:id',
-  ];
-  if (extra.length > 0 || !known.includes(route)) return null;
+    async ({ config, params, who }) => {
+      const event = await config.storage.getEvent((params[0] ?? '').toLowerCase(), who.projects);
+      if (!event) throw notFound();
+      return json(eventView(event));
+    },
+  ],
+];
 
-  const { storage } = config;
-  const bearer = /^Bearer (\S+)$/i.exec(request.headers.get('authorization') ?? '')?.[1];
-  const { projectIds } = await authenticate((hash) => storage.findKeyByHash(hash), bearer, 'read');
-  const params = new URL(request.url).searchParams;
+const SORTS: IssueSort[] = ['lastSeen', 'firstSeen', 'eventCount'];
+const TREND_DAYS = 14;
 
-  // Another project's data answers exactly like data that does not exist.
-  const notFound = () => new HttpError(404, 'not_found', 'Not found');
+function parseIssueQuery(params: URLSearchParams): IssueQuery {
+  const sort = params.get('sort') ?? 'lastSeen';
+  if (!SORTS.includes(sort as IssueSort)) {
+    throw new HttpError(400, 'invalid_sort', `sort must be one of ${SORTS.join(', ')}`);
+  }
+  const query: IssueQuery = { ...parsePage(params), sort: sort as IssueSort };
+  const statuses = params.getAll('status').slice(0, 30);
+  if (statuses.length > 0) query.statuses = statuses;
+  for (const name of ['platform', 'release', 'environment', 'text'] as const) {
+    const value = params.get(name)?.trim();
+    if (value) query[name] = value.slice(0, 200);
+  }
+  return query;
+}
 
-  if (id === undefined) {
-    const projects = await storage.listProjects(projectIds);
-    return json({ items: projects.map((p) => ({ ...p, createdAt: iso(p.createdAt) })) });
-  }
-  if (route === 'projects/:id/issues') {
-    if (!projectIds.includes(id)) throw notFound();
-    return json(pageView(await storage.listIssues(id, parsePage(params)), issueView));
-  }
-  if (route === 'projects/:id/usage') {
-    if (!projectIds.includes(id)) throw notFound();
-    const day = Math.floor(Date.now() / DAY_MS);
-    const usage = await storage.getUsage(id, day);
-    const date = iso(day * DAY_MS).slice(0, 10);
-    return json({ date, ...usage, maxEventsPerDay: config.limits.maxEventsPerDay });
-  }
-  if (route === 'events/:id') {
-    const event = await storage.getEvent(id.toLowerCase(), projectIds);
-    if (!event) throw notFound();
-    return json(eventView(event));
-  }
-  const issue = await storage.getIssue(id);
-  if (!issue || !projectIds.includes(issue.projectId)) throw notFound();
-  if (route === 'issues/:id') return json(issueView(issue));
-  return json(pageView(await storage.listEvents(issue.id, parsePage(params)), eventView));
+/** The issue in the path, if the caller may see it. */
+export async function findIssue(call: Call): Promise<Issue> {
+  const issue = await call.config.storage.getIssue(call.params[0] ?? '');
+  if (!issue) throw notFound();
+  requireRole(call, issue.projectId, 'viewer');
+  return issue;
 }

@@ -1,0 +1,152 @@
+/* Generated from design/tokens.json by scripts/generate-tokens.mjs. Do not edit. */
+@font-face {
+  font-family: "Geist";
+  src: url("../fonts/Geist-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Geist Mono";
+  src: url("../fonts/GeistMono-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  --font-sans: "Geist", system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, monospace;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --control: 34px;
+  --row-comfortable: 64px;
+  --row-compact: 42px;
+  --radius-sm: 6px;
+  --radius-md: 9px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+}
+
+:root,
+[data-theme="light"] {
+  --bg: #eff1f5;
+  --surface: #ffffff;
+  --surface-hover: #f3f5f9;
+  --sunken: #f4f6f9;
+  --border: #e4e7ed;
+  --border-strong: #868d9b;
+  --ink: #0f1320;
+  --ink-muted: #586073;
+  --brand: #2450e0;
+  --brand-hover: #1c41bd;
+  --on-brand: #ffffff;
+  --brand-tint: #e9eeff;
+  --panel: #fafbfc;
+  --border-soft: #d3d8e1;
+  --brand-solid: #2c5bf2;
+  --danger: #c2261c;
+  --danger-tint: #feeceb;
+  --on-danger: #ffffff;
+  --warning: #8a5200;
+  --warning-tint: #fdf1d8;
+  --success: #0b7240;
+  --success-tint: #e0f6ea;
+  --info: #2450e0;
+  --info-tint: #e9eeff;
+  --status-open: #c2261c;
+  --status-open-tint: #feeceb;
+  --status-progress: #8a5200;
+  --status-progress-tint: #fdf1d8;
+  --status-resolved: #0b7240;
+  --status-resolved-tint: #e0f6ea;
+  --status-ignored: #586073;
+  --status-ignored-tint: #eceff4;
+  --status-regressed: #ab1470;
+  --status-regressed-tint: #fde8f4;
+  --status-spare-1: #6941c6;
+  --status-spare-1-tint: #efeafb;
+  --status-spare-2: #1f5fbf;
+  --status-spare-2-tint: #e8f0fc;
+  --status-spare-3: #0b6b78;
+  --status-spare-3-tint: #e0f3f5;
+  --status-spare-4: #5a6700;
+  --status-spare-4-tint: #f1f4d9;
+  --chart-volume: #3d6bff;
+  --chart-1: #3d6bff;
+  --chart-2: #f47230;
+  --chart-3: #00b894;
+  --chart-4: #f2a600;
+  --chart-5: #ee7fac;
+  --chart-seq-1: #dfe7ff;
+  --chart-seq-2: #b0c4ff;
+  --chart-seq-3: #7c9cff;
+  --chart-seq-4: #3d6bff;
+  --chart-seq-5: #2242ad;
+  --shadow-card: 0 1px 2px rgba(15, 19, 32, 0.05);
+  --shadow-panel: 0 1px 3px rgba(15, 19, 32, 0.06), 0 12px 32px -16px rgba(15, 19, 32, 0.12);
+  --shadow-pop: 0 2px 6px rgba(15, 19, 32, 0.06), 0 16px 40px -8px rgba(15, 19, 32, 0.2);
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --bg: #07080b;
+  --surface: #16181e;
+  --surface-hover: #1e2129;
+  --sunken: #0b0d11;
+  --border: #252932;
+  --border-strong: #6b7282;
+  --ink: #f0f2f6;
+  --ink-muted: #9da4b3;
+  --brand: #8eabff;
+  --brand-hover: #2f58de;
+  --on-brand: #ffffff;
+  --brand-tint: #1a2446;
+  --panel: #0e1014;
+  --border-soft: #343945;
+  --brand-solid: #3b66f3;
+  --danger: #ff8d83;
+  --danger-tint: #3a1816;
+  --on-danger: #2b0705;
+  --warning: #f2b84f;
+  --warning-tint: #34260c;
+  --success: #4fd690;
+  --success-tint: #0f3020;
+  --info: #8eabff;
+  --info-tint: #1a2446;
+  --status-open: #ff8d83;
+  --status-open-tint: #3a1816;
+  --status-progress: #f2b84f;
+  --status-progress-tint: #34260c;
+  --status-resolved: #4fd690;
+  --status-resolved-tint: #0f3020;
+  --status-ignored: #a7aebc;
+  --status-ignored-tint: #262a33;
+  --status-regressed: #ff8ccb;
+  --status-regressed-tint: #3b152c;
+  --status-spare-1: #b9a3f7;
+  --status-spare-1-tint: #2b2347;
+  --status-spare-2: #82b1ff;
+  --status-spare-2-tint: #192c4a;
+  --status-spare-3: #5cc7d4;
+  --status-spare-3-tint: #0f3237;
+  --status-spare-4: #b9c75a;
+  --status-spare-4-tint: #2b300f;
+  --chart-volume: #4f7dff;
+  --chart-1: #4f7dff;
+  --chart-2: #e76624;
+  --chart-3: #00a888;
+  --chart-4: #d28e05;
+  --chart-5: #e24d8b;
+  --chart-seq-1: #1a2750;
+  --chart-seq-2: #26408c;
+  --chart-seq-3: #3459c4;
+  --chart-seq-4: #5f88ff;
+  --chart-seq-5: #b3c6ff;
+  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  --shadow-panel: 0 0 0 1px rgba(0, 0, 0, 0.4);
+  --shadow-pop: 0 16px 48px rgba(0, 0, 0, 0.65);
+  color-scheme: dark;
+}

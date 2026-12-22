@@ -8,6 +8,7 @@ import { isEventJob, processEvent } from './process.js';
 import type { EventJob } from './queue.js';
 import { createQuotaGate } from './quota.js';
 import { scrubEvent } from './scrub.js';
+import type { RecordEventResult } from './storage.js';
 
 export const INGEST_KEY_HEADER = 'x-bugtrail-key';
 
@@ -45,8 +46,22 @@ export function createPipeline(config: ResolvedConfig): Pipeline {
   const countDropped = createDropCounter(storage);
   const quota = createQuotaGate(storage, limits.maxEventsPerDay, onError);
 
+  /** Failures not saved yet. They can only be saved once the database works again. */
+  let failures = 0;
+
   async function process(job: EventJob): Promise<void> {
-    const result = await processEvent(job, config);
+    let result: RecordEventResult;
+    try {
+      result = await processEvent(job, config);
+    } catch (error) {
+      failures += 1;
+      throw error;
+    }
+    if (failures > 0) {
+      const count = failures;
+      failures = 0;
+      await storage.addFailures(Math.floor(Date.now() / 3_600_000), count).catch(onError);
+    }
     if (result === 'over_quota') quota.markFull(job.projectId, Math.floor(job.receivedAt / DAY_MS));
     if (result === 'over_quota' || result === 'over_repeat_quota') {
       // Only a statistic: failing to save it must not send the job round again.

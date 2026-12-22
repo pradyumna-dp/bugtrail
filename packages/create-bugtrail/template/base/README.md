@@ -9,15 +9,18 @@ account.
 npm install
 npx wrangler login
 npx bugtrail deploy
-npx bugtrail project create "My app" --origin https://app.example.com --remote
+npx bugtrail user invite you@example.com --owner --remote
 ```
 
-`deploy` lists what it will create and asks first. The last command prints the keys and the code to
-add to your app. Commit `wrangler.toml` and `bugtrail.json` afterwards; neither holds a secret.
+`deploy` lists what it will create and asks first. The last command prints a link. Open it to choose a
+password, then create your first project in the browser.
 
-## Look at your issues
+Forgot the password? Run the same `user invite` command again for a new link. Commit `wrangler.toml` and `bugtrail.json` afterwards; neither holds a secret.
+
+## From the command line
 
 ```sh
+npx bugtrail project create "My app" --origin https://app.example.com --remote
 npx bugtrail issues --remote
 ```
 
@@ -25,7 +28,7 @@ npx bugtrail issues --remote
 
 ```sh
 npx bugtrail migrate
-npx bugtrail project create "Test"
+npx bugtrail user invite you@example.com --owner
 npm run dev
 ```
 

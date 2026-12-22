@@ -5,6 +5,7 @@ made by `create-bugtrail`.
 
 ```sh
 npx bugtrail deploy
+npx bugtrail user invite you@example.com --owner --remote
 npx bugtrail project create "My app" --origin https://app.example.com --remote
 npx bugtrail issues --remote
 ```

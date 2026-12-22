@@ -1,0 +1,232 @@
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { App } from '../src/app';
+
+/** Answers by path, such as "GET projects". A function sees the body. */
+type Answers = Record<string, unknown | ((body: unknown) => unknown)>;
+
+const project = {
+  id: 'p1',
+  name: 'Shop',
+  role: 'admin',
+  activeIssues: 1,
+  eventsToday: 3,
+  droppedToday: 0,
+  maxEventsPerDay: 5000,
+};
+const issue = {
+  id: 'i1',
+  projectId: 'p1',
+  type: 'TypeError',
+  message: '<img src=x onerror=alert(1)>',
+  culprit: 'submit (cart.js)',
+  status: 'open',
+  platform: 'web',
+  firstRelease: null,
+  lastRelease: null,
+  firstSeen: '2026-01-01T00:00:00Z',
+  lastSeen: '2026-01-01T00:00:00Z',
+  eventCount: 1284903,
+  trend: Array(14).fill(1),
+};
+const status = (id: string, label: string) => ({
+  id,
+  label,
+  isBuiltIn: true,
+  style: id,
+  canBeSet: id !== 'regressed',
+});
+const DEFAULTS: Answers = {
+  'GET auth/me': { id: 'u1', email: 'sam@example.com', name: 'Sam', isOwner: true },
+  'GET projects': { items: [project] },
+  'GET projects/p1/statuses': {
+    items: [
+      status('open', 'Open'),
+      status('resolved', 'Resolved'),
+      status('regressed', 'Regressed'),
+    ],
+  },
+  'GET projects/p1/facets': { releases: ['1.0.0'], environments: [], statusCounts: { open: 1 } },
+  'GET projects/p1/stats': {
+    from: '2026-01-01T00:00:00Z',
+    bucketHours: 6,
+    buckets: 28,
+    series: [{ platform: 'web', data: Array(28).fill(1) }],
+  },
+  'GET projects/p1/issues': { items: [issue], nextCursor: null },
+};
+
+let root: Root;
+let container: HTMLElement;
+let requests: { method: string; url: URL; body: unknown }[];
+
+async function open(hash: string, answers: Answers = {}) {
+  const all = { ...DEFAULTS, ...answers };
+  requests = [];
+  vi.stubGlobal('fetch', async (input: string, init: RequestInit = {}) => {
+    const url = new URL(input);
+    const method = init.method ?? 'GET';
+    const body = init.body ? JSON.parse(String(init.body)) : undefined;
+    requests.push({ method, url, body });
+    const answer = all[`${method} ${url.pathname.replace('/api/v1/', '')}`];
+    if (answer === undefined)
+      return Response.json({ error: { code: 'x', message: 'No' } }, { status: 404 });
+    const value = typeof answer === 'function' ? answer(body) : answer;
+    return value instanceof Response ? value : Response.json(value);
+  });
+  window.location.hash = hash;
+  await act(async () => root.render(<App />));
+  await settle();
+}
+/** Lets answers arrive and React show them. */
+const settle = (ms = 20) => act(() => new Promise((resolve) => setTimeout(resolve, ms)));
+const button = (text: string) => {
+  const found = [...container.querySelectorAll('button')].find((b) => b.textContent === text);
+  if (!found) throw new Error(`No button "${text}" in: ${container.textContent}`);
+  return found;
+};
+const click = async (element: HTMLElement) => {
+  await act(async () => element.click());
+  await settle();
+};
+
+beforeEach(() => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  localStorage.clear();
+  container = document.body.appendChild(document.createElement('div'));
+  root = createRoot(container);
+});
+afterEach(async () => {
+  await act(async () => root.unmount());
+  container.remove();
+  vi.unstubAllGlobals();
+});
+
+it('shows the login page to someone who is not logged in', async () => {
+  const denied = () =>
+    Response.json({ error: { code: 'not_logged_in', message: '' } }, { status: 401 });
+  await open('', { 'GET auth/me': denied });
+  expect(container.querySelector('h1')?.textContent).toBe('Log in');
+});
+
+it('returns to the login page when the session ends', async () => {
+  const denied = () =>
+    Response.json({ error: { code: 'not_logged_in', message: '' } }, { status: 401 });
+  await open('#/health', { 'GET health': denied });
+  expect(container.querySelector('h1')?.textContent).toBe('Log in');
+});
+
+it('opens on the issues of the first project, showing only active ones', async () => {
+  await open('');
+  expect(window.location.hash).toBe('#/p/p1/issues');
+  expect(container.textContent).toContain('1,284,903');
+  const list = requests.filter(({ url }) => url.pathname.endsWith('/issues')).at(-1);
+  expect(list?.url.searchParams.getAll('status')).toEqual(['open', 'regressed']);
+});
+
+it('shows text from events as text', async () => {
+  await open('#/p/p1/issues');
+  expect(container.querySelector('img')).toBeNull();
+  expect(container.textContent).toContain('<img src=x onerror=alert(1)>');
+});
+
+it('changes a status and offers to undo it', async () => {
+  const change = vi.fn(() => ({ changed: [{ issueId: 'i1', changeId: 'c1' }] }));
+  const undo = vi.fn(() => ({ status: 'open' }));
+  await open('#/p/p1/issues', {
+    'POST projects/p1/issues/status': change,
+    'DELETE issues/i1/history/c1': undo,
+  });
+  await click(container.querySelector('.bt-irow .bt-chipbtn') as HTMLElement);
+  expect(container.querySelector('[role=menu]')?.textContent).toBe('OpenResolved');
+  await click(button('Resolved'));
+  expect(change).toHaveBeenCalledWith({ issueIds: ['i1'], status: 'resolved' });
+  expect(container.textContent).toContain('Issue set to Resolved');
+  await click(button('Undo'));
+  expect(undo).toHaveBeenCalledOnce();
+});
+
+it('gives a viewer nothing to change', async () => {
+  await open('#/p/p1/issues', { 'GET projects': { items: [{ ...project, role: 'viewer' }] } });
+  expect(container.querySelector('.bt-irow')).not.toBeNull();
+  expect(container.querySelector('.bt-irow button')).toBeNull();
+  expect(container.querySelector('.bt-irow input')).toBeNull();
+});
+
+it('keeps filters in the address and sends them', async () => {
+  await open('#/p/p1/issues?view=all&release=1.0.0&sort=eventCount&text=total');
+  const list = requests.filter(({ url }) => url.pathname.endsWith('/issues')).at(-1);
+  expect(list?.url.search).toBe('?sort=eventCount&text=total&release=1.0.0');
+  await click(button('Clear all'));
+  expect(window.location.hash).toBe('#/p/p1/issues?view=all&sort=eventCount');
+});
+
+it('says when the database cannot be reached', async () => {
+  const broken = () =>
+    Response.json({ error: { code: 'internal_error', message: 'No' } }, { status: 500 });
+  await open('#/p/p1/issues', { 'GET projects/p1/issues': broken });
+  expect(container.textContent).toContain('Couldn’t load issues');
+});
+
+const press = async (target: EventTarget, key: string, options: KeyboardEventInit = {}) => {
+  await act(async () => {
+    target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, ...options }));
+  });
+  await settle();
+};
+
+it('goes to a page from the keyboard', async () => {
+  await open('#/p/p1/issues');
+  await press(document, 'k', { ctrlKey: true });
+  const search = container.querySelector('[role=combobox]') as HTMLInputElement;
+  const chosen = () => container.querySelector('[role=option][aria-selected=true]')?.textContent;
+  expect(chosen()).toContain('Issues');
+  await press(search, 'ArrowDown');
+  expect(chosen()).toContain('Settings');
+  await press(search, 'Enter');
+  expect(window.location.hash).toBe('#/p/p1/settings');
+  expect(container.querySelector('[role=combobox]')).toBeNull();
+});
+
+it('finds issues by their text from any page', async () => {
+  await open('#/p/p1/settings');
+  await press(document, 'k', { ctrlKey: true });
+  const search = container.querySelector('[role=combobox]') as HTMLInputElement;
+  await act(async () => {
+    // React only notices a value set the way the browser sets it.
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(search, 'img');
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await settle(260);
+  const asked = requests.filter(({ url }) => url.pathname.endsWith('/issues')).at(-1);
+  expect(asked?.url.search).toBe('?text=img&limit=6');
+  await press(search, 'Enter');
+  expect(window.location.hash).toBe('#/p/p1/issues/i1');
+});
+
+it('switches between projects', async () => {
+  await open('#/p/p1/issues', {
+    'GET projects': { items: [project, { ...project, id: 'p2', name: 'Blog' }] },
+  });
+  await click(container.querySelector('.app-nav .app-switch') as HTMLElement);
+  await click(
+    [...container.querySelectorAll<HTMLElement>('[role=menuitemradio]')].find((item) =>
+      item.textContent?.includes('Blog'),
+    ) as HTMLElement,
+  );
+  expect(window.location.hash).toBe('#/p/p2/issues');
+});
+
+it('starts each page at its top, also where scrollTo returns a promise', async () => {
+  const scrollTo = vi.fn(async () => {});
+  vi.stubGlobal('scrollTo', scrollTo);
+  await open('#/p/p1/issues');
+  scrollTo.mockClear();
+  await act(async () => {
+    window.location.hash = '#/projects';
+  });
+  await settle();
+  expect(container.querySelector('h1')?.textContent).toBe('Projects');
+  expect(scrollTo).toHaveBeenCalledWith(0, 0);
+});
