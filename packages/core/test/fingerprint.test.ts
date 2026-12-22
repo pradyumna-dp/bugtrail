@@ -1,0 +1,83 @@
+import { describe, expect, it } from 'vitest';
+import { culprit, fingerprint, messagePattern, stableFile } from '../src/fingerprint.js';
+import type { BugtrailEvent, StackFrame } from '../src/index.js';
+
+const frame: StackFrame = {
+  function: 'applyCoupon',
+  file: 'https://shop.example.com/assets/checkout-4f2a91bc.js',
+  line: 42,
+  column: 17,
+};
+
+function event(error: Partial<BugtrailEvent['error']> = {}): BugtrailEvent {
+  return {
+    eventId: '3f0c9a52-7d0e-4f0e-9a51-0d6c1b8f2a11',
+    timestamp: '2026-12-22T10:00:00Z',
+    platform: 'web',
+    error: { type: 'TypeError', message: 'Order 17 failed', frames: [frame], ...error },
+  };
+}
+
+describe('fingerprint', () => {
+  it.each<[string, Partial<BugtrailEvent['error']>]>([
+    ['another number in the message', { message: 'Order 98231 failed' }],
+    ['the line moved', { frames: [{ ...frame, line: 57, column: 3 }] }],
+    [
+      'a new build hash and host',
+      { frames: [{ ...frame, file: 'https://cdn.example.com/assets/checkout-99aa01ff.js?v=2' }] },
+    ],
+  ])('stays the same with %s', async (_, change) => {
+    expect(await fingerprint(event(change))).toBe(await fingerprint(event()));
+  });
+
+  it.each<[string, Partial<BugtrailEvent['error']>]>([
+    ['another error type', { type: 'RangeError' }],
+    ['another message', { message: 'Order 17 expired' }],
+    ['another function', { frames: [{ ...frame, function: 'removeCoupon' }] }],
+    ['another file', { frames: [{ ...frame, file: '/assets/cart.js' }] }],
+    ['no stack', { frames: [] }],
+  ])('changes with %s', async (_, change) => {
+    expect(await fingerprint(event(change))).not.toBe(await fingerprint(event()));
+  });
+
+  it('lets the first matching team rule decide', async () => {
+    const rules = [
+      () => undefined,
+      (e: BugtrailEvent) => (e.error.type === 'NetworkError' ? 'network' : undefined),
+    ];
+    const a = event({ type: 'NetworkError', message: 'timeout' });
+    const b = event({ type: 'NetworkError', message: 'refused' });
+    expect(await fingerprint(a, rules)).toBe(await fingerprint(b, rules));
+    expect(await fingerprint(event(), rules)).toBe(await fingerprint(event()));
+  });
+});
+
+describe('messagePattern', () => {
+  it.each([
+    ['User 3f0c9a52-7d0e-4f0e-9a51-0d6c1b8f2a11 gone', 'User <id> gone'],
+    ['commit 4f2a91bcdd missing', 'commit <id> missing'],
+    ['GET https://a.co/x/1?y=2 failed with 503', 'GET <url> failed with <n>'],
+    ["undefined (reading 'total')", "undefined (reading 'total')"],
+  ])('%s', (message, pattern) => {
+    expect(messagePattern(message)).toBe(pattern);
+  });
+});
+
+describe('stableFile', () => {
+  it.each([
+    ['https://a.co/assets/index-BkH3xQ2a.js', '/assets/index.js'],
+    ['https://a.co/assets/index-BkHxQmZa.js', '/assets/index.js'],
+    ['https://a.co/main.4f2a91bc.chunk.js#x', '/main.chunk.js'],
+    ['https://a.co/checkout-controller.js', '/checkout-controller.js'],
+    ['webpack-internal:///./src/cart.ts', '/./src/cart.ts'],
+    ['Cart.kt', 'Cart.kt'],
+  ])('%s', (file, expected) => {
+    expect(stableFile(file)).toBe(expected);
+  });
+});
+
+it('names the place an error was thrown', () => {
+  expect(culprit(event())).toBe('applyCoupon (checkout.js)');
+  expect(culprit(event({ frames: [{ file: '/a/b.js' }] }))).toBe('b.js');
+  expect(culprit(event({ frames: [] }))).toBeNull();
+});
