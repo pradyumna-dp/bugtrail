@@ -8,6 +8,7 @@ import { deleteExpiredData, type MaintenanceResult } from './maintenance.js';
 import { readRoutes } from './read.js';
 import { match, type Route } from './router.js';
 import { settingsRoutes } from './settings-api.js';
+import { statusRoutes } from './status-api.js';
 import { SchemaOutdatedError } from './storage.js';
 
 export interface HandlerContext {
@@ -32,7 +33,7 @@ export interface Bugtrail {
 const API = '/api/v1/';
 const INGEST = `${API}events`;
 const AUTH = `${API}auth/`;
-const ROUTES: Route[] = [...readRoutes, ...settingsRoutes];
+const ROUTES: Route[] = [...readRoutes, ...statusRoutes, ...settingsRoutes];
 
 export function createBugtrail(input: BugtrailConfig): Bugtrail {
   const config = resolveConfig(input);

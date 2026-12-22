@@ -18,17 +18,20 @@ it('upgrades a database that already holds data', async () => {
   await old
     .prepare(
       `INSERT INTO bugtrail_events (project_id, id, issue_id, occurred_at, received_at, payload)
-       VALUES ('p', 'e', 'i', 1, 2, '{"error":{}}')`,
+       VALUES ('p', 'e', 'i', 1, 2, '{"error":{},"release":"1.2.0"}')`,
     )
     .run();
   const storage = d1Storage(old);
   await expect(storage.checkSchema()).rejects.toThrow(
-    '0002_usage_and_retention.sql, 0003_repeats.sql, 0004_accounts.sql',
+    '0002_usage_and_retention.sql, 0003_repeats.sql, 0004_accounts.sql, 0005_statuses.sql',
   );
 
   expect(await migrate(old)).toEqual({ applied: MIGRATIONS.slice(1).map((m) => m.name) });
   await expect(storage.checkSchema()).resolves.toBeUndefined();
   expect(await storage.getEvent('e', ['p'])).toMatchObject({ issueId: 'i', receivedAt: 2 });
+  // What newer versions keep separately is filled in from the events already there.
+  const facets = await old.prepare('SELECT * FROM bugtrail_issue_facets').all();
+  expect(facets.results).toMatchObject([{ issue_id: 'i', kind: 'release', value: '1.2.0' }]);
 });
 
 it('refuses an empty database, migrates it once, and never touches other tables', async () => {

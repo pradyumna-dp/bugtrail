@@ -136,7 +136,10 @@ describe('processJob', () => {
 
   it('keeps accepting new errors while an error loop is over its own limit', async () => {
     const { send, drain } = start();
-    vi.spyOn(memory.storage, 'recordEvent').mockResolvedValueOnce('over_repeat_quota');
+    vi.spyOn(memory.storage, 'recordEvent').mockResolvedValueOnce({
+      result: 'over_repeat_quota',
+      issue: null,
+    });
     await send(newEvent());
     await drain();
     expect(memory.usage.dropped).toBe(1);

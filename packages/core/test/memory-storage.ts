@@ -24,9 +24,9 @@ export function memoryStorage() {
     findKeyByHash: async (hash) => keys.find((k) => k.hash === hash) ?? null,
     async recordEvent({ issue, event, maxEventsPerDay }) {
       if (events.some((e) => e.id === event.id && e.projectId === event.projectId)) {
-        return 'duplicate';
+        return { result: 'duplicate', issue: null };
       }
-      if (usage.stored >= maxEventsPerDay) return 'over_quota';
+      if (usage.stored >= maxEventsPerDay) return { result: 'over_quota', issue: null };
       const release = event.payload.release ?? null;
       const known = issues.get(issue.id);
       issues.set(issue.id, {
@@ -42,7 +42,7 @@ export function memoryStorage() {
       });
       events.push({ ...event, issueId: issue.id });
       usage.stored += 1;
-      return 'stored';
+      return { result: 'stored', issue: null };
     },
     addDropped: async (_project, _day, count) => {
       usage.dropped += count;

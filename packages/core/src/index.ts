@@ -23,6 +23,7 @@ export type { EventJob, QueueAdapter } from './queue.js';
 export type { RateLimiter } from './rate-limit.js';
 export { memoryRateLimiter } from './rate-limit.js';
 export type { ScrubRule } from './scrub.js';
+export type { CustomStatus, IssueState, StatusChange, StatusView } from './status.js';
 export type {
   Cursor,
   Day,
@@ -31,6 +32,7 @@ export type {
   KeyRecord,
   KeyType,
   NewIssue,
+  NewStatusChange,
   Page,
   PageRequest,
   Project,

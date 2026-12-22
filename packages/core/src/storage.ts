@@ -1,5 +1,6 @@
 import type { AccountStorage } from './account-storage.js';
 import type { BugtrailEvent, Platform } from './event.js';
+import type { CustomStatus, IssueState, StatusChange } from './status.js';
 
 /** All times are Unix milliseconds. */
 
@@ -79,6 +80,11 @@ export interface RecordEventInput {
 export type RecordEventResult =
   'stored' | 'repeated' | 'duplicate' | 'over_quota' | 'over_repeat_quota';
 
+export type NewStatusChange = Omit<StatusChange, 'from'> & {
+  /** Change the issue only while it has this status. */
+  onlyFrom?: string;
+};
+
 /** Days since the Unix epoch, in UTC. */
 export type Day = number;
 
@@ -138,13 +144,33 @@ export interface StorageAdapter extends AccountStorage {
   /**
    * Records an event and adds it to its issue, creating the issue if needed, in one transaction.
    */
-  recordEvent(input: RecordEventInput): Promise<RecordEventResult>;
+  recordEvent(
+    input: RecordEventInput,
+  ): Promise<{ result: RecordEventResult; issue: IssueState | null }>;
   addDropped(projectId: string, day: Day, count: number): Promise<void>;
   getUsage(projectId: string, day: Day): Promise<Usage>;
   /** Deletes one batch of old data. The caller repeats it until less than `limit` is deleted. */
   deleteExpired(request: ExpiryRequest): Promise<{ events: number; issues: number }>;
 
   /** 'all' is for administration; a request from outside must name the projects its key covers. */
+  /**
+   * Changes the status of issues in one project, and records when an issue was resolved and in which
+   * release. Skips an issue that has the status already, or that `onlyFrom` rules out. Returns the
+   * IDs of the changes that were made.
+   */
+  changeStatuses(projectId: string, changes: readonly NewStatusChange[]): Promise<string[]>;
+  /** Newest first, without changes that were undone. */
+  listStatusChanges(issueId: string): Promise<StatusChange[]>;
+  /** Puts the issue back to its previous status. Returns false unless it is the latest change. */
+  undoStatusChange(issueId: string, changeId: string, at: number): Promise<boolean>;
+
+  /** By position. */
+  listStatuses(projectId: string): Promise<CustomStatus[]>;
+  /** Creates or replaces. */
+  saveStatus(status: CustomStatus): Promise<void>;
+  /** Returns false when an issue still has the status. */
+  deleteStatus(projectId: string, id: string): Promise<boolean>;
+
   listProjects(ids: readonly string[] | 'all'): Promise<Project[]>;
   listIssues(projectId: string, page: PageRequest): Promise<Page<Issue>>;
   getIssue(id: string): Promise<Issue | null>;

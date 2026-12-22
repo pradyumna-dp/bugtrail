@@ -99,7 +99,8 @@ export const readRoutes: Route[] = [
   ],
 ];
 
-async function findIssue(call: Call): Promise<Issue> {
+/** The issue in the path, if the caller may see it. */
+export async function findIssue(call: Call): Promise<Issue> {
   const issue = await call.config.storage.getIssue(call.params[0] ?? '');
   if (!issue) throw notFound();
   requireRole(call, issue.projectId, 'viewer');
