@@ -23,8 +23,11 @@ export interface BugtrailClient {
   /** Reports an error you caught yourself. Never throws. */
   captureException(error: unknown, options?: CaptureOptions): void;
   setUser(userId: string | null): void;
-  /** Resolves once every captured event was sent or dropped. */
-  flush(): Promise<void>;
+  /**
+   * Resolves once every captured event was sent or dropped, or after the timeout, which is five
+   * seconds by default. Events still waiting are sent later if the page stays open.
+   */
+  flush(timeoutMs?: number): Promise<void>;
   /** Stops listening for uncaught errors. */
   close(): void;
 }
@@ -86,7 +89,7 @@ export function init(options: BugtrailOptions): BugtrailClient {
     setUser(id) {
       userId = id ?? undefined;
     },
-    flush: () => transport.idle(),
+    flush: (timeoutMs = 5000) => transport.idle(timeoutMs),
     close() {
       window.removeEventListener('error', onError);
       window.removeEventListener('unhandledrejection', onRejection);

@@ -3,14 +3,16 @@ import type { WebEvent } from './event.js';
 const MAX_QUEUED = 30;
 const RETRY_DELAYS_MS = [1000, 3000, 9000];
 const PAUSE_MS = 60_000;
+/** A used-up daily quota can ask for hours; look again sooner in case the limit was raised. */
+const MAX_WAIT_MS = 3_600_000;
 const REQUEST_TIMEOUT_MS = 10_000;
 /** Browsers refuse keepalive requests above 64 KB. */
 const MAX_KEEPALIVE_BYTES = 60_000;
 
 export interface Transport {
   send(event: WebEvent): void;
-  /** Resolves once nothing is waiting to be sent. */
-  idle(): Promise<void>;
+  /** Resolves once nothing is waiting to be sent, or after the timeout. */
+  idle(timeoutMs: number): Promise<void>;
 }
 
 /**
@@ -32,21 +34,24 @@ export function createTransport(endpoint: string, key: string): Transport {
   async function deliver(event: WebEvent): Promise<boolean> {
     const body = JSON.stringify({ events: [event] });
     for (let attempt = 0; ; attempt++) {
-      const status = await post(body);
+      const response = await post(body);
+      const status = response?.status ?? 0;
       // A refusal such as 401 will not change on a retry, so the event is dropped.
-      if (status !== null && status < 500 && status !== 429) return true;
+      if (status > 0 && status < 500 && status !== 429) return true;
       const delay = RETRY_DELAYS_MS[attempt];
       if (delay === undefined) return false;
       // Spread out, so many browsers do not all return at the same moment.
-      await sleep(delay * (0.5 + Math.random() / 2));
+      if (response && status === 429)
+        await sleep(requestedWait(response) * (1 + Math.random() / 5));
+      else await sleep(delay * (0.5 + Math.random() / 2));
     }
   }
 
-  async function post(body: string): Promise<number | null> {
+  async function post(body: string): Promise<Response | null> {
     const abort = new AbortController();
     const timer = setTimeout(() => abort.abort(), REQUEST_TIMEOUT_MS);
     try {
-      const response = await fetch(endpoint, {
+      return await fetch(endpoint, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-bugtrail-key': key },
         body,
@@ -55,7 +60,6 @@ export function createTransport(endpoint: string, key: string): Transport {
         keepalive: new Blob([body]).size < MAX_KEEPALIVE_BYTES,
         signal: abort.signal,
       });
-      return response.status;
     } catch {
       return null;
     } finally {
@@ -71,10 +75,16 @@ export function createTransport(endpoint: string, key: string): Transport {
         running = null;
       });
     },
-    async idle() {
-      while (running) await running;
+    async idle(timeoutMs) {
+      if (running) await Promise.race([running, sleep(timeoutMs)]);
     },
   };
+}
+
+/** The wait a 429 response asks for, in milliseconds. */
+function requestedWait(response: Response): number {
+  const seconds = Number(response.headers.get('retry-after'));
+  return seconds > 0 ? Math.min(seconds * 1000, MAX_WAIT_MS) : PAUSE_MS;
 }
 
 function sleep(ms: number): Promise<void> {
