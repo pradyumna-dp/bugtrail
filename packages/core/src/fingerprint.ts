@@ -36,6 +36,15 @@ export function stableFile(file: string): string {
   return path.slice(0, slash) + first + kept.join('');
 }
 
+// Console input, injected scripts and browser extensions. They differ from one visitor to the next.
+const injectedFile = /^(?:<anonymous>$|debugger eval code$|[a-z-]+-extension:)/i;
+
+/** The frames that identify an error: the app's own, or all of them when none are. */
+function groupingFrames(frames: StackFrame[]): StackFrame[] {
+  const own = frames.filter((frame) => !injectedFile.test(frame.file ?? ''));
+  return (own.length > 0 ? own : frames).slice(0, TOP_FRAMES);
+}
+
 function stableFrame(frame: StackFrame): string {
   // Line numbers are left out: they move with every release and would split the issue.
   return `${frame.function ?? '?'}@${frame.file ? stableFile(frame.file) : '?'}`;
@@ -55,7 +64,7 @@ export async function fingerprint(
       'default-1',
       type,
       messagePattern(message),
-      ...frames.slice(0, TOP_FRAMES).map(stableFrame),
+      ...groupingFrames(frames).map(stableFrame),
     ]),
   );
 }

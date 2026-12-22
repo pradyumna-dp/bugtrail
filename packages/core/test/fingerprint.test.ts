@@ -26,6 +26,20 @@ describe('fingerprint', () => {
       'a new build hash and host',
       { frames: [{ ...frame, file: 'https://cdn.example.com/assets/checkout-99aa01ff.js?v=2' }] },
     ],
+    [
+      'a script frame below the app',
+      { frames: [frame, { file: '<anonymous>', line: 1, column: 85 }] },
+    ],
+    [
+      'browser extension frames around the app',
+      {
+        frames: [
+          { function: 'wrapped', file: 'chrome-extension://abcdef/inject.js', line: 1 },
+          frame,
+          { function: 'hook', file: 'moz-extension://abcdef/content.js', line: 9 },
+        ],
+      },
+    ],
   ])('stays the same with %s', async (_, change) => {
     expect(await fingerprint(event(change))).toBe(await fingerprint(event()));
   });
@@ -38,6 +52,12 @@ describe('fingerprint', () => {
     ['no stack', { frames: [] }],
   ])('changes with %s', async (_, change) => {
     expect(await fingerprint(event(change))).not.toBe(await fingerprint(event()));
+  });
+
+  it('still tells injected code apart when the stack holds nothing else', async () => {
+    const injected = (name: string) =>
+      event({ frames: [{ function: name, file: 'chrome-extension://abcdef/inject.js' }] });
+    expect(await fingerprint(injected('a'))).not.toBe(await fingerprint(injected('b')));
   });
 
   it('lets the first matching team rule decide', async () => {
