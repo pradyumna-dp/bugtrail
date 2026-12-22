@@ -88,7 +88,10 @@ const worker = await unstable_startWorker({
   dev: { server: { port: 0 }, inspector: false, persist: '.wrangler/state', logLevel: 'error' },
 });
 await worker.ready;
-const api = (await worker.url).origin + '/api/v1/';
+const { origin } = await worker.url;
+const api = origin + '/api/v1/';
+const page = await fetch(origin + '/');
+const policy = page.headers.get('content-security-policy');
 const event = {
   eventId: crypto.randomUUID(),
   timestamp: new Date().toISOString(),
@@ -109,13 +112,19 @@ for (let i = 0; i < 100 && items.length === 0; i++) {
   ({ items = [] } = await response.json());
 }
 await worker.dispose();
-console.log(JSON.stringify({ status: sent.status, messages: items.map((i) => i.message) }));
+console.log(JSON.stringify({ status: sent.status, messages: items.map((i) => i.message), page: (await page.text()).includes('<title>Bugtrail</title>'), policy: policy?.startsWith("default-src 'self'") }));
 process.exit(0);
 `,
   );
   const result = node('try.mjs', ingestKey, readKey, created.id).trim().split('\n').at(-1);
-  assert.deepEqual(JSON.parse(result), { status: 202, messages: ['from the template'] });
+  assert.deepEqual(JSON.parse(result), {
+    status: 202,
+    messages: ['from the template'],
+    page: true,
+    policy: true,
+  });
   assert.match(bugtrail('issues'), /1x .* TypeError: from the template/);
+  assert.match(bugtrail('user', 'invite', 'me@example.com', '--owner'), /#\/invite\//);
   step('done: the template works');
 } catch (error) {
   console.error(error.stdout ?? '', error.stderr ?? '');

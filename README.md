@@ -2,10 +2,9 @@
 
 Open-source error tracking for serverless. Your errors stay in your own cloud.
 
-> **Early development.** One path works so far, on your own machine: a browser error travels from the
-> web SDK through a Cloudflare Worker into D1, is grouped into an issue, and is read back through the
-> API. Rate limits, a daily quota, retention, a queue and a deployment tool are in place, but there is
-> no UI yet, and the packages are not on npm yet.
+> **Early development.** Bugtrail collects errors from web apps on Cloudflare Workers and D1, groups them
+> into issues and shows them in a web interface with statuses, charts and accounts. Android, source maps
+> and other platforms are still to come, and the packages are not on npm yet.
 
 ## Try it locally
 
@@ -18,6 +17,9 @@ pnpm --dir examples/workers seed   # creates a local database, a project and its
 pnpm --dir examples/workers dev    # Bugtrail on http://localhost:8787
 pnpm --dir examples/web dev        # in a second terminal: http://localhost:5173
 ```
+
+To look at the web interface with two weeks of made-up errors, run `pnpm --dir examples/workers demo` before
+starting the Worker, and open the link it prints.
 
 Press the buttons on the page, then list the grouped issues:
 
@@ -37,6 +39,7 @@ database, keeps its data, and creates a new project and keys.
 | [bugtrail-runtime-workers](packages/runtime-workers)   | Runs the core on Cloudflare Workers            |
 | [bugtrail-queue-cloudflare](packages/queue-cloudflare) | Queues events with Cloudflare Queues           |
 | [bugtrail-sdk-web](packages/sdk-web)                   | Reports errors from web pages                  |
+| [bugtrail-ui](packages/ui)                             | The web interface                              |
 | [bugtrail-cli](packages/cli)                           | Deploys Bugtrail and manages projects and keys |
 | [create-bugtrail](packages/create-bugtrail)            | Creates a project to deploy                    |
 | [bugtrail-testkit](packages/testkit)                   | Contract tests for storage and queue adapters  |

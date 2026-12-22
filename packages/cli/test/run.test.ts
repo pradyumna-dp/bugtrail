@@ -121,6 +121,7 @@ describe('deploy', () => {
       url: 'https://my-errors.me.workers.dev',
     });
     expect(printed.join('\n')).toContain('On the Cloudflare account Mine');
+    expect(printed.at(-1)).toContain('bugtrail user invite');
 
     // An upgrade finds everything in place.
     changes.length = 0;

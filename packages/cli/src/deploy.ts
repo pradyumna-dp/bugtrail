@@ -1,4 +1,4 @@
-import { migrate } from 'bugtrail-storage-d1';
+import { d1Storage, migrate } from 'bugtrail-storage-d1';
 import { PLACEHOLDER_ID, type ProjectConfig, writeDatabaseId, writeServiceUrl } from './config.js';
 import { CliError } from './error.js';
 import type { Context } from './run.js';
@@ -51,12 +51,14 @@ export async function deploy(project: ProjectConfig, context: Context, yes: bool
 
   // Before the new code, which refuses to run on an older schema. The code still running copes,
   // because migrations only ever add.
+  let hasUsers: boolean;
   const { db, close } = await context.openDatabase(project, true);
   try {
     const { applied } = await migrate(db);
     terminal.print(
       applied.length ? `Applied ${applied.join(', ')}` : 'The database is up to date.',
     );
+    hasUsers = (await d1Storage(db).listUsers()).length > 0;
   } finally {
     await close();
   }
@@ -69,9 +71,8 @@ export async function deploy(project: ProjectConfig, context: Context, yes: bool
   writeServiceUrl(context.cwd, url);
   await waitUntilHealthy(url, context);
   terminal.print(`\nBugtrail is running at ${url}`);
-  terminal.print(
-    'Next: bugtrail project create "My app" --origin https://app.example.com --remote',
-  );
+  if (hasUsers) return;
+  terminal.print('Next, create your login: bugtrail user invite you@example.com --owner --remote');
 }
 
 async function expectSuccess(args: string[], problem: string, { wrangler }: Context) {

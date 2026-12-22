@@ -9,15 +9,24 @@ const bugtrail = createBugtrail({ storage, basePath: '/bugtrail' });
 const response = await bugtrail.fetch(request, { waitUntil });
 ```
 
-| Endpoint                                            | Auth                                |
-| --------------------------------------------------- | ----------------------------------- |
-| `POST /api/v1/events`                               | Ingest key in `x-bugtrail-key`      |
-| `GET /api/v1/projects`                              | Read key in `Authorization: Bearer` |
-| `GET /api/v1/projects/{id}/issues`                  | Read key                            |
-| `GET /api/v1/projects/{id}/usage`                   | Read key                            |
-| `GET /api/v1/issues/{id}` and `/issues/{id}/events` | Read key                            |
-| `GET /api/v1/events/{id}`                           | Read key                            |
-| `GET /healthz`                                      | None                                |
+Every address below starts with `/api/v1/`, except `/healthz`.
+
+| Endpoint                                                                                     | Who may use it                  |
+| -------------------------------------------------------------------------------------------- | ------------------------------- |
+| `POST events`                                                                                | Ingest key, in `x-bugtrail-key` |
+| `GET projects`, `projects/{id}/issues`, `stats`, `facets`, `statuses`, `usage`               | Viewer                          |
+| `GET issues/{id}`, `issues/{id}/events`, `stats`, `history`, `GET events/{id}`, `GET health` | Viewer                          |
+| `POST projects/{id}/issues/status`, `DELETE issues/{id}/history/{change}` (undo)             | Member                          |
+| `PATCH projects/{id}`, and `projects/{id}/keys`, `statuses`, `members`, `audit`              | Admin                           |
+| `POST projects`, `users`                                                                     | Owner                           |
+| `auth/login`, `logout`, `me`, `invite`, `accept`, `salt`                                     | Anyone                          |
+| `GET /healthz`                                                                               | Anyone                          |
+
+A person logs in and gets a session cookie. A script sends a read key as `Authorization: Bearer`, which
+gives it the rights of a viewer. A project someone may not see answers `404`.
+
+The issues list takes `status` (repeatable), `platform`, `release`, `environment`, `text` and
+`sort` (`lastSeen`, `firstSeen` or `eventCount`). Charts take `days` (1, 7, 14, 30 or 90).
 
 Lists take `limit` (1 to 100) and `cursor`, and return `nextCursor`.
 
@@ -32,6 +41,14 @@ seen the key answers `500`, and the SDK tries again.
 **Repeats**: an event that matches one stored in the last minute, in everything but its ID and time, is
 counted without storing it again. Set `limits.repeatWindowSeconds` to change that, or to 0 to store
 every event. Repeats have a daily limit of their own, equal to `maxEventsPerDay`.
+
+**Statuses**: an issue is open, in progress, resolved, ignored or regressed, or has one of the project's own
+statuses. A resolved issue becomes Regressed when it is seen in a newer release. Events from the release it
+was resolved in, or from older ones, do not count, because people keep running those for a while. Without
+release names, any later event counts.
+
+**Passwords** never reach the server. The browser stretches them with PBKDF2 (600,000 rounds) and sends
+the result, of which only a hash is stored. An account locks for five minutes after ten wrong passwords.
 
 **Limits** protect a public ingest key from abuse:
 
