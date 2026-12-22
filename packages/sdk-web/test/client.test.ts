@@ -128,7 +128,6 @@ describe('capturing', () => {
 describe('delivery', () => {
   it.each<[string, () => Promise<Response>]>([
     ['a server error', respond(500)],
-    ['a rate limit', respond(429)],
     ['a network failure', () => Promise.reject(new TypeError('Failed to fetch'))],
   ])('retries after %s, keeping the event ID', async (_, failure) => {
     server.mockImplementationOnce(failure);
@@ -138,6 +137,39 @@ describe('delivery', () => {
     await client.flush();
     expect(server).toHaveBeenCalledTimes(2);
     expect(new Set(sent().map((e) => e.eventId)).size).toBe(1);
+  });
+
+  const limit = (retryAfter?: string) => async () =>
+    new Response('{}', {
+      status: 429,
+      headers: retryAfter === undefined ? {} : { 'retry-after': retryAfter },
+    });
+
+  it.each<[string, string | undefined, number]>([
+    ['as long as the server asks', '30', 30_000],
+    ['a minute when the server does not say', undefined, 60_000],
+    ['an hour at most', '43200', 3_600_000],
+  ])('waits %s after a rate limit', async (_, retryAfter, wait) => {
+    server.mockImplementationOnce(limit(retryAfter));
+    start();
+    client.captureException(new Error('first'));
+    client.captureException(new Error('second'));
+    await vi.advanceTimersByTimeAsync(wait - 1);
+    expect(server).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(wait * 0.2 + 1);
+    expect(sent().map((e) => e.error.message)).toEqual(['first', 'first', 'second']);
+  });
+
+  it('does not hold up flush while it waits', async () => {
+    server.mockImplementation(limit('43200'));
+    start();
+    client.captureException(new Error('x'));
+    const flushed = vi.fn();
+    void client.flush().then(flushed);
+    await vi.advanceTimersByTimeAsync(4999);
+    expect(flushed).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(flushed).toHaveBeenCalled();
   });
 
   it('does not retry a refusal', async () => {

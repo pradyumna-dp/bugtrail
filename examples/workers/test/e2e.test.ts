@@ -99,3 +99,25 @@ it('keeps sending and reading apart', async () => {
   expect((await read('projects', ingestKey)).status).toBe(401);
   expect(await issues()).toEqual(before);
 });
+
+// Last, because it uses up this key's events for the current minute.
+it('refuses a flood, and shows what was dropped', async () => {
+  const flood = () => ({
+    events: Array.from({ length: 20 }, () => ({
+      eventId: crypto.randomUUID(),
+      timestamp: new Date().toISOString(),
+      platform: 'web',
+      error: { type: 'FloodError', message: 'flood' },
+    })),
+  });
+  let refused: Response | undefined;
+  for (let i = 0; i < 12 && !refused; i++) {
+    const response = await post(flood());
+    if (response.status === 429) refused = response;
+  }
+  expect(refused?.headers.get('retry-after')).toBe('60');
+  await vi.waitFor(async () => {
+    const { body } = await read<{ dropped: number }>(`projects/${projectId}/usage`);
+    expect(body.dropped).toBeGreaterThan(0);
+  });
+});

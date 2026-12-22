@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { FingerprintRule } from './fingerprint.js';
+import { memoryRateLimiter, type RateLimiter } from './rate-limit.js';
 import type { ScrubRule } from './scrub.js';
 import type { StorageAdapter } from './storage.js';
 
@@ -9,11 +10,24 @@ const limitsSchema = z.strictObject({
   /** Largest accepted request body. */
   maxBodyBytes: positive.default(256 * 1024),
   maxEventsPerBatch: positive.default(20),
+  /** Events each project may store per UTC day. More are dropped and counted. */
+  maxEventsPerDay: positive.default(5000),
   /** Deeper stacks are cut, keeping the frames nearest the error. */
   maxStackFrames: positive.default(50),
   /** Longer messages and attribute values are cut. */
   maxTextLength: positive.max(16_384).default(4096),
 });
+
+const retentionSchema = z
+  .strictObject({
+    /** Events are deleted this many days after they arrived. */
+    eventDays: positive.default(30),
+    /** Issues are deleted this many days after they were last seen. */
+    issueDays: positive.default(90),
+  })
+  .refine((retention) => retention.issueDays >= retention.eventDays, {
+    message: 'issueDays must not be shorter than eventDays',
+  });
 
 const isFunction = (value: unknown) => typeof value === 'function';
 
@@ -30,6 +44,14 @@ const configSchema = z.strictObject({
     .regex(/^(\/[^/?#]+)*$/, 'must be empty, or start with "/" and not end with one')
     .default(''),
   limits: limitsSchema.prefault({}),
+  retention: retentionSchema.prefault({}),
+  /** Defaults to 100 events a minute per ingest key, counted in memory. */
+  rateLimiter: z
+    .custom<RateLimiter>(
+      (value) => typeof (value as RateLimiter | undefined)?.take === 'function',
+      'must be a rate limiter, such as memoryRateLimiter({ eventsPerMinute: 100 })',
+    )
+    .default(() => memoryRateLimiter({ eventsPerMinute: 100 })),
   scrubRules: z.array(z.custom<ScrubRule>(isFunction, 'must be a function')).default([]),
   fingerprintRules: z
     .array(z.custom<FingerprintRule>(isFunction, 'must be a function'))

@@ -1,8 +1,10 @@
 declare module 'cloudflare:workers' {
-  export const env: Record<'DB' | 'EMPTY_DB', import('@cloudflare/workers-types').D1Database>;
+  export const env: Record<
+    'DB' | 'EMPTY_DB' | 'OLD_DB',
+    import('@cloudflare/workers-types').D1Database
+  >;
 }
 
-declare module '*.sql?raw' {
-  const sql: string;
-  export default sql;
+interface ImportMeta {
+  glob<T>(pattern: string, options: object): Record<string, T>;
 }

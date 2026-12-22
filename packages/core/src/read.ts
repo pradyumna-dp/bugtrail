@@ -1,5 +1,6 @@
 import { authenticate } from './auth.js';
 import type { ResolvedConfig } from './config.js';
+import { DAY_MS } from './drops.js';
 import { HttpError, json } from './http.js';
 import type { Cursor, Issue, Page, PageRequest, StoredEvent } from './storage.js';
 
@@ -57,6 +58,7 @@ export async function read(
   const known = [
     'projects',
     'projects/:id/issues',
+    'projects/:id/usage',
     'issues/:id',
     'issues/:id/events',
     'events/:id',
@@ -65,7 +67,7 @@ export async function read(
 
   const { storage } = config;
   const bearer = /^Bearer (\S+)$/i.exec(request.headers.get('authorization') ?? '')?.[1];
-  const { projectIds } = await authenticate(storage, bearer, 'read');
+  const { projectIds } = await authenticate((hash) => storage.findKeyByHash(hash), bearer, 'read');
   const params = new URL(request.url).searchParams;
 
   // Another project's data answers exactly like data that does not exist.
@@ -78,6 +80,13 @@ export async function read(
   if (route === 'projects/:id/issues') {
     if (!projectIds.includes(id)) throw notFound();
     return json(pageView(await storage.listIssues(id, parsePage(params)), issueView));
+  }
+  if (route === 'projects/:id/usage') {
+    if (!projectIds.includes(id)) throw notFound();
+    const day = Math.floor(Date.now() / DAY_MS);
+    const usage = await storage.getUsage(id, day);
+    const date = iso(day * DAY_MS).slice(0, 10);
+    return json({ date, ...usage, maxEventsPerDay: config.limits.maxEventsPerDay });
   }
   if (route === 'events/:id') {
     const event = await storage.getEvent(id.toLowerCase(), projectIds);

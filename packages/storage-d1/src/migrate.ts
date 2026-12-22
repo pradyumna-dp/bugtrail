@@ -10,7 +10,14 @@ export interface MigrateResult {
  * Applies every missing migration. Each one runs in a transaction together with its record in
  * bugtrail_migrations, so a failed migration leaves nothing behind.
  */
-export async function migrate(db: D1Database): Promise<MigrateResult> {
+export function migrate(db: D1Database): Promise<MigrateResult> {
+  return applyMigrations(db, MIGRATIONS);
+}
+
+export async function applyMigrations(
+  db: D1Database,
+  migrations: readonly { name: string; sql: string }[],
+): Promise<MigrateResult> {
   await db
     .prepare(
       `CREATE TABLE IF NOT EXISTS bugtrail_migrations (
@@ -24,7 +31,7 @@ export async function migrate(db: D1Database): Promise<MigrateResult> {
   const recorded = new Map(results.map((row) => [row.name, row.checksum]));
 
   const applied: string[] = [];
-  for (const { name, sql } of MIGRATIONS) {
+  for (const { name, sql } of migrations) {
     const checksum = await sha256Hex(sql);
     const existing = recorded.get(name);
     if (existing === checksum) continue;

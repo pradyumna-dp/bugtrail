@@ -1,6 +1,7 @@
 import { type BugtrailConfig, type ResolvedConfig, resolveConfig } from './config.js';
 import { errorResponse, HttpError, json } from './http.js';
-import { INGEST_CORS, ingestEvents, ingestPreflight } from './ingest.js';
+import { createIngest, INGEST_CORS, ingestPreflight } from './ingest.js';
+import { deleteExpiredData, type MaintenanceResult } from './maintenance.js';
 import { read } from './read.js';
 import { SchemaOutdatedError } from './storage.js';
 
@@ -14,6 +15,8 @@ export interface HandlerContext {
 
 export interface Bugtrail {
   fetch(request: Request, context?: HandlerContext): Promise<Response>;
+  /** Deletes data past its retention period. Run it on a schedule, such as every hour. */
+  runMaintenance(): Promise<MaintenanceResult>;
 }
 
 const API = '/api/v1/';
@@ -21,6 +24,7 @@ const INGEST = `${API}events`;
 
 export function createBugtrail(input: BugtrailConfig): Bugtrail {
   const config = resolveConfig(input);
+  const ingest = createIngest(config);
   let schemaReady = false;
 
   async function requireSchema() {
@@ -31,6 +35,11 @@ export function createBugtrail(input: BugtrailConfig): Bugtrail {
   }
 
   return {
+    async runMaintenance() {
+      await requireSchema();
+      return deleteExpiredData(config);
+    },
+
     async fetch(request, context = {}) {
       const path = routePath(request, config);
       const cors = path === INGEST ? INGEST_CORS : undefined;
@@ -38,7 +47,11 @@ export function createBugtrail(input: BugtrailConfig): Bugtrail {
         if (path === null) throw new HttpError(404, 'not_found', 'Not found');
         if (path === INGEST && request.method === 'OPTIONS') return ingestPreflight();
         await requireSchema();
-        return await route(request, path, config, context);
+        if (path === INGEST) {
+          if (request.method !== 'POST') throw new HttpError(405, 'method_not_allowed', 'Use POST');
+          return await ingest(request, context);
+        }
+        return await route(request, path, config);
       } catch (error) {
         if (error instanceof HttpError) return errorResponse(error, cors);
         config.onError(error);
@@ -57,16 +70,7 @@ function routePath(request: Request, { basePath }: ResolvedConfig): string | nul
   return pathname.startsWith(`${basePath}/`) ? pathname.slice(basePath.length) : null;
 }
 
-async function route(
-  request: Request,
-  path: string,
-  config: ResolvedConfig,
-  context: HandlerContext,
-): Promise<Response> {
-  if (path === INGEST) {
-    if (request.method !== 'POST') throw new HttpError(405, 'method_not_allowed', 'Use POST');
-    return ingestEvents(request, config, context);
-  }
+async function route(request: Request, path: string, config: ResolvedConfig): Promise<Response> {
   if (path === '/healthz') {
     // Read something real, so a database that went away after startup is noticed.
     await config.storage.checkSchema();

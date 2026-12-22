@@ -1,11 +1,20 @@
-import type { Issue, KeyRecord, Page, Project, StorageAdapter, StoredEvent } from '../src/index.js';
+import type {
+  Issue,
+  KeyRecord,
+  Page,
+  Project,
+  StorageAdapter,
+  StoredEvent,
+  Usage,
+} from '../src/index.js';
 
-/** Just enough storage for handler tests. Real adapters are covered by bugtrail-testkit. */
+/** Just enough storage for handler tests; it treats all time as one day. Real adapters are covered by bugtrail-testkit. */
 export function memoryStorage() {
   const projects: Project[] = [];
   const keys: KeyRecord[] = [];
   const issues = new Map<string, Issue>();
   const events: StoredEvent[] = [];
+  const usage: Usage = { stored: 0, dropped: 0 };
   const page = <T>(items: T[]): Page<T> => ({ items, next: null });
 
   const storage: StorageAdapter = {
@@ -13,10 +22,11 @@ export function memoryStorage() {
     createProject: async (project) => void projects.push(project),
     createKey: async (key) => void keys.push(key),
     findKeyByHash: async (hash) => keys.find((k) => k.hash === hash) ?? null,
-    async recordEvent({ issue, event }) {
+    async recordEvent({ issue, event, maxEventsPerDay }) {
       if (events.some((e) => e.id === event.id && e.projectId === event.projectId)) {
-        return { duplicate: true };
+        return 'duplicate';
       }
+      if (usage.stored >= maxEventsPerDay) return 'over_quota';
       const release = event.payload.release ?? null;
       const known = issues.get(issue.id);
       issues.set(issue.id, {
@@ -31,8 +41,14 @@ export function memoryStorage() {
         eventCount: (known?.eventCount ?? 0) + 1,
       });
       events.push({ ...event, issueId: issue.id });
-      return { duplicate: false };
+      usage.stored += 1;
+      return 'stored';
     },
+    addDropped: async (_project, _day, count) => {
+      usage.dropped += count;
+    },
+    getUsage: async () => usage,
+    deleteExpired: async () => ({ events: 0, issues: 0 }),
     listProjects: async (ids) => projects.filter((p) => ids.includes(p.id)),
     listIssues: async (id) => page([...issues.values()].filter((i) => i.projectId === id)),
     getIssue: async (id) => issues.get(id) ?? null,
@@ -40,5 +56,5 @@ export function memoryStorage() {
     getEvent: async (id, ids) =>
       events.find((e) => e.id === id && ids.includes(e.projectId)) ?? null,
   };
-  return { storage, keys, events, issues };
+  return { storage, keys, events, issues, usage };
 }
