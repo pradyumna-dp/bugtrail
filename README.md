@@ -2,9 +2,9 @@
 
 Open-source error tracking for serverless. Your errors stay in your own cloud.
 
-> **Early development.** Bugtrail collects errors from web apps on Cloudflare Workers and D1, groups them
-> into issues and shows them in a web interface with statuses, charts and accounts. Source maps, Android
-> and other platforms are still to come.
+> **Early development.** Bugtrail runs on Cloudflare Workers and D1. It collects errors from web, React, Node,
+> Workers and Android apps, groups them into issues and shows them in a web interface with statuses, charts
+> and accounts. Source maps and other platforms are still to come.
 
 ## Get started
 
@@ -20,7 +20,7 @@ npx bugtrail user invite you@example.com --owner --remote
 ```
 
 The last command prints a link. Open it, choose a password and create your first project. The page then shows
-the code to add to your web app, with [bugtrail-sdk-web](packages/sdk-web).
+the code to add to your app.
 
 ## Try it from this repository
 
@@ -43,6 +43,8 @@ Press the buttons on the page, then list the grouped issues:
 pnpm --dir examples/workers show-issues
 ```
 
+The other apps in [examples](examples) use the same database: `react`, `node`, `shop-worker` and `android`.
+
 After pulling a change that adds a migration, run the seed command again. It upgrades the local
 database, keeps its data, and creates a new project and keys.
 
@@ -55,6 +57,11 @@ database, keeps its data, and creates a new project and keys.
 | [bugtrail-runtime-workers](packages/runtime-workers)   | Runs the core on Cloudflare Workers            |
 | [bugtrail-queue-cloudflare](packages/queue-cloudflare) | Queues events with Cloudflare Queues           |
 | [bugtrail-sdk-web](packages/sdk-web)                   | Reports errors from web pages                  |
+| [bugtrail-sdk-react](packages/sdk-react)               | Reports errors from React apps                 |
+| [bugtrail-sdk-node](packages/sdk-node)                 | Reports errors from Node.js                    |
+| [bugtrail-sdk-workers](packages/sdk-workers)           | Reports errors from Cloudflare Workers         |
+| [bugtrail-sdk-core](packages/sdk-core)                 | What the JavaScript SDKs share                 |
+| [bugtrail-android](jvm/bugtrail-android)               | Reports crashes from Android apps              |
 | [bugtrail-ui](packages/ui)                             | The web interface                              |
 | [bugtrail-cli](packages/cli)                           | Deploys Bugtrail and manages projects and keys |
 | [create-bugtrail](packages/create-bugtrail)            | Creates a project to deploy                    |

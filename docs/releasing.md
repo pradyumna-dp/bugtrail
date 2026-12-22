@@ -30,6 +30,11 @@ npm forgets this permission unless the workflow uses it within two days, so do t
 second release. Afterwards, choose "Require two-factor authentication and disallow tokens" in the publishing
 settings of each package.
 
+## Android
+
+The Android library is not on Maven Central yet. That needs an account with the `io.github.pradyumna-dp` namespace and
+a signing key. Its version is in `jvm/build.gradle.kts`; keep it the same as the npm packages.
+
 ## Every later release
 
 1. On a branch, run `pnpm changeset version`. Check the notes, commit, and merge it into `main`.

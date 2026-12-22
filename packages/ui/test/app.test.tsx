@@ -271,3 +271,16 @@ it('says so when an older version did not keep the key', async () => {
   expect(container.textContent).toContain('cannot be shown again');
   expect(container.textContent).toContain("key: 'YOUR_INGEST_KEY'");
 });
+
+it('has setup code for each platform, and warns when a key cannot work there', async () => {
+  await open('#/p/p1/setup', {
+    ...nothingYet,
+    'GET projects/p1/keys': { items: [{ ...key, allowedOrigins: ['https://a.co'] }] },
+  });
+  expect(container.textContent).toContain('npm install bugtrail-sdk-web');
+  expect(container.textContent).toContain('only works on pages at https://a.co');
+  await click(container.querySelector('input[aria-label=Android]') as HTMLElement);
+  expect(container.textContent).toContain('bugtrail-android');
+  expect(container.textContent).toContain('bt_ingest_abc');
+  expect(container.textContent).toContain('does not work for Android');
+});

@@ -4,7 +4,7 @@ import type { Frame } from './api';
 const LIBRARY_FILE =
   /(?:^|\/)node_modules\/|^node:|^<anonymous>$|-extension:|(?:^|[/_.-])vendor[/_.-]|\/@(?:vite|react-refresh|id)\//;
 const LIBRARY_FUNCTION =
-  /^(?:android|androidx|java|javax|jdk|sun|kotlin|kotlinx|dalvik|org\.springframework|com\.android)\./;
+  /^(?:android|androidx|java|javax|jdk|sun|kotlin|kotlinx|dalvik|org\.springframework|com\.android)\.|\$\$ExternalSynthetic|\$r8\$/;
 
 export function isOwnFrame(frame: Frame): boolean {
   if (!frame.file && !frame.function) return false;
