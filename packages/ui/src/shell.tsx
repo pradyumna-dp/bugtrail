@@ -57,7 +57,7 @@ export function Shell(props: ShellProps) {
       className="app-switch"
       trigger={
         <>
-          {project && <Avatar name={project.name} />}
+          {project && <Avatar name={project.name} id={project.id} />}
           <span>{project?.name ?? 'Choose a project'}</span>
           <Icon name="chevrons-up-down" size={14} />
         </>
@@ -67,7 +67,7 @@ export function Shell(props: ShellProps) {
         <MenuItem
           key={other.id}
           checked={other.id === project?.id}
-          icon={<Avatar name={other.name} />}
+          icon={<Avatar name={other.name} id={other.id} />}
           onSelect={() => navigate(href(['p', other.id, 'issues']))}
         >
           {other.name}
@@ -84,7 +84,7 @@ export function Shell(props: ShellProps) {
       className={cx('app-switch', place === 'top' && 'app-switch-icon')}
       trigger={
         <>
-          <Avatar name={me.name} round />
+          <Avatar name={me.name} id={me.id} round />
           {place === 'foot' && (
             <>
               <span>

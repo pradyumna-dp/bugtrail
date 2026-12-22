@@ -945,7 +945,11 @@
   flex: 0 0 auto;
   max-width: 50%;
 }
+.bt-compact .bt-c-err code {
+  display: none;
+}
 .bt-compact .bt-spark {
+  width: auto;
   height: 18px;
 }
 @container (max-width: 860px) {

@@ -196,8 +196,11 @@ describe('keys', () => {
     },
   );
 
-  it('stores only a hash', () => {
-    expect(JSON.stringify(memory.keys)).not.toContain(ingestKey);
+  it('stores only the hash of a read key, but can show an ingest key again', () => {
+    expect(JSON.stringify(memory.keys)).not.toContain(readKey);
+    const find = (type: string) => memory.keys.find((key) => key.type === type);
+    expect(find('ingest')?.publicKey).toBe(ingestKey);
+    expect(find('read')?.publicKey).toBeNull();
   });
 
   it('checks new keys', async () => {

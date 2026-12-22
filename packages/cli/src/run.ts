@@ -172,7 +172,7 @@ async function manage(
         `Ingest key, public:  ${ingest.key}`,
         `Read key, secret:    ${read.key}`,
         '',
-        'These keys are not shown again, so save the read key now.',
+        'The read key is not shown again, so save it now.',
         ...(options.origin.length === 0
           ? ['Any website can use this ingest key. Limit it by passing --origin.']
           : []),
@@ -211,8 +211,7 @@ async function manage(
         `Created the ${type} key ${record.id} for "${printable(project.name)}":`,
         '',
         `  ${key}`,
-        '',
-        'It is not shown again.',
+        ...(type === 'read' ? ['', 'It is not shown again.'] : []),
       ]);
     }
     case 'key list': {

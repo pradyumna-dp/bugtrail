@@ -12,6 +12,7 @@ const project = {
   role: 'admin',
   activeIssues: 1,
   eventsToday: 3,
+  repeatedToday: 1,
   droppedToday: 0,
   maxEventsPerDay: 5000,
 };
@@ -229,4 +230,44 @@ it('starts each page at its top, also where scrollTo returns a promise', async (
   await settle();
   expect(container.querySelector('h1')?.textContent).toBe('Projects');
   expect(scrollTo).toHaveBeenCalledWith(0, 0);
+});
+
+const key = {
+  id: 'k1',
+  type: 'ingest',
+  name: 'web',
+  publicKey: 'bt_ingest_abc',
+  allowedOrigins: null,
+  createdAt: 0,
+  revokedAt: null,
+};
+const nothingYet: Answers = {
+  'GET projects/p1/facets': { releases: [], environments: [], statusCounts: {} },
+  'GET projects/p1/issues': { items: [], nextCursor: null },
+};
+
+it('offers to connect an app only until there is a key', async () => {
+  await open('#/p/p1/issues', { ...nothingYet, 'GET projects/p1/keys': { items: [] } });
+  expect(container.textContent).toContain('Connect an app');
+  await act(async () => root.unmount());
+  root = createRoot(container);
+  await open('#/p/p1/issues', { ...nothingYet, 'GET projects/p1/keys': { items: [key] } });
+  expect(container.textContent).toContain('Waiting for the first error from Shop');
+  expect(container.textContent).not.toContain('Connect an app');
+});
+
+it('shows the setup code again for a key made earlier', async () => {
+  const revoked = { ...key, id: 'k2', publicKey: 'bt_ingest_old', revokedAt: 1 };
+  await open('#/p/p1/setup', { ...nothingYet, 'GET projects/p1/keys': { items: [key, revoked] } });
+  expect(container.textContent).toContain("key: 'bt_ingest_abc'");
+  expect(container.textContent).not.toContain('bt_ingest_old');
+});
+
+it('says so when an older version did not keep the key', async () => {
+  await open('#/p/p1/setup', {
+    ...nothingYet,
+    'GET projects/p1/keys': { items: [{ ...key, publicKey: null }] },
+  });
+  expect(container.textContent).toContain('cannot be shown again');
+  expect(container.textContent).toContain("key: 'YOUR_INGEST_KEY'");
 });

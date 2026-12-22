@@ -23,7 +23,7 @@ it('upgrades a database that already holds data', async () => {
     .run();
   const storage = d1Storage(old);
   await expect(storage.checkSchema()).rejects.toThrow(
-    '0002_usage_and_retention.sql, 0003_repeats.sql, 0004_accounts.sql, 0005_statuses.sql, 0006_trends.sql',
+    '0002_usage_and_retention.sql, 0003_repeats.sql, 0004_accounts.sql, 0005_statuses.sql, 0006_trends.sql, 0007_public_keys.sql',
   );
 
   expect(await migrate(old)).toEqual({ applied: MIGRATIONS.slice(1).map((m) => m.name) });

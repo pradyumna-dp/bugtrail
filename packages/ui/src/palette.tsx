@@ -174,7 +174,7 @@ export function CommandPalette(props: {
                 onClick={() => choose(entry)}
               >
                 {entry.icon === 'project' ? (
-                  <Avatar name={entry.label} />
+                  <Avatar name={entry.label} id={entry.id} />
                 ) : (
                   <Icon name={entry.icon} />
                 )}

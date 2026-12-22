@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from 'react';
-import { type Key, type Project, post, serviceUrl } from '../api';
+import { canIngest, type Key, type Project, post, serviceUrl } from '../api';
 import {
   Avatar,
   Banner,
@@ -12,7 +12,9 @@ import {
   formatNumber,
   Icon,
   Input,
+  LoadingCard,
   PageHeader,
+  Select,
   UsageMeter,
   WaitingState,
 } from '../components';
@@ -86,7 +88,7 @@ function ProjectCard({ project }: { project: Project }) {
   return (
     <section className="bt-card app-project">
       <div>
-        <Avatar name={project.name} size="lg" />
+        <Avatar name={project.name} id={project.id} size="lg" />
         <div>
           <a href={href(['p', project.id, 'issues'])}>{project.name}</a>
           <p>
@@ -95,30 +97,175 @@ function ProjectCard({ project }: { project: Project }) {
               : project.activeIssues === 1
                 ? '1 active issue'
                 : `${formatNumber(project.activeIssues)} active issues`}
-            {project.droppedToday > 0 &&
-              ` · ${formatNumber(project.droppedToday)} events dropped today`}
           </p>
         </div>
         <Icon name="chevron-right" />
       </div>
-      <UsageMeter label="Events today" used={project.eventsToday} limit={project.maxEventsPerDay} />
+      <div className="app-stack">
+        <span className="bt-muted app-projectnote">
+          {formatNumber(project.eventsToday)} events today
+          {project.droppedToday > 0 && `, ${formatNumber(project.droppedToday)} more dropped`}
+        </span>
+        <UsageMeter
+          label="Daily limit"
+          // New events and repeats each have this limit. The fuller one is what matters.
+          used={Math.max(project.eventsToday - project.repeatedToday, project.repeatedToday)}
+          limit={project.maxEventsPerDay}
+        />
+      </div>
     </section>
   );
 }
 
 const CHECK_MS = 3000;
+const TEST_ERROR = "setTimeout(() => {\n  throw new Error('Hello from Bugtrail');\n}, 0);";
 
-/** Connecting the first app: a key, the code to paste, and proof that it works. */
+/** Connecting an app: a key, the code to paste, and proof that it works. */
 export function SetupPage({ project }: { project: Project }) {
-  const [origin, setOrigin] = useState('');
-  const [key, setKey] = useState<(Key & { key: string }) | null>(null);
-  const { busy, error, run } = useAction();
   const { reloadProjects } = useSession();
-  const issues = useGet<{ items: { id: string }[] }>(
-    key ? `projects/${project.id}/issues?limit=1` : null,
-    { everyMs: CHECK_MS },
+  const keys = useGet<{ items: Key[] }>(
+    project.role === 'admin' ? `projects/${project.id}/keys` : null,
   );
+  const [adding, setAdding] = useState(false);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const issues = useGet<{ items: { id: string }[] }>(`projects/${project.id}/issues?limit=1`, {
+    everyMs: CHECK_MS,
+  });
   const first = issues.data?.items[0];
+
+  const header = (
+    <PageHeader
+      title={`Connect ${project.name}`}
+      note="Add Bugtrail to your app, then check that errors arrive."
+    />
+  );
+  if (project.role !== 'admin') {
+    return (
+      <>
+        {header}
+        <div className="bt-card">
+          <EmptyState icon="key" title="Only admins can connect an app" />
+        </div>
+      </>
+    );
+  }
+  if (keys.error) return <Banner tone="danger" title={keys.error.message} />;
+  if (!keys.data) {
+    return (
+      <div className="app-stack app-narrow">
+        {header}
+        <LoadingCard lines={8} />
+      </div>
+    );
+  }
+
+  const usable = keys.data.items.filter(canIngest);
+  // The newest one, unless someone picks another.
+  const key = usable.find(({ id }) => id === chosen) ?? usable.at(-1);
+  if (!key || adding) {
+    return (
+      <div className="app-stack app-narrow">
+        {header}
+        <NewKey
+          project={project}
+          onCreated={(created) => {
+            keys.update(({ items }) => ({ items: [...items, created] }));
+            setChosen(created.id);
+            setAdding(false);
+          }}
+          onCancel={key && (() => setAdding(false))}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="app-stack app-narrow">
+      {header}
+      <Card
+        title="1. Add this to your web app"
+        action={
+          <Button size="sm" icon="plus" onClick={() => setAdding(true)}>
+            New key
+          </Button>
+        }
+      >
+        <div className="app-stack">
+          {usable.length > 1 && (
+            <Field label="Key">
+              <Select
+                value={key.id}
+                onChange={(event) => setChosen(event.target.value)}
+                options={usable.map(({ id, name, allowedOrigins }) => ({
+                  value: id,
+                  label: `${name}: ${allowedOrigins?.join(', ') ?? 'usable from anywhere'}`,
+                }))}
+              />
+            </Field>
+          )}
+          {key.publicKey ? (
+            <CopyField
+              label="Ingest key. It is public, so it may ship in your app."
+              value={key.publicKey}
+            />
+          ) : (
+            <Banner title={`The key “${key.name}” cannot be shown again`}>
+              It was made by an older version of Bugtrail. It still works. If you do not have it any
+              more, create a new key.
+            </Banner>
+          )}
+          <CodeBlock label="Install" code="npm install bugtrail-sdk-web" />
+          <CodeBlock
+            label="In your app’s first file"
+            code={snippet(key.publicKey ?? 'YOUR_INGEST_KEY')}
+          />
+          {key.allowedOrigins && (
+            <span className="bt-muted">
+              This key only works on pages at {key.allowedOrigins.join(', ')}.
+            </span>
+          )}
+        </div>
+      </Card>
+      <Card title="2. Check that it works">
+        {first ? (
+          <WaitingState
+            received
+            title="Errors are arriving"
+            action={
+              <Button
+                variant="primary"
+                onClick={() => {
+                  reloadProjects();
+                  navigate(href(['p', project.id, 'issues', first.id]));
+                }}
+              >
+                Open the latest issue
+              </Button>
+            }
+          >
+            {project.name} is connected to Bugtrail.
+          </WaitingState>
+        ) : (
+          <div className="app-stack">
+            <CodeBlock label="Below init, to send a test error once" code={TEST_ERROR} />
+            <WaitingState title="Waiting for your first error">
+              Open your app. The error shows up here within a few seconds. Remove the test code
+              afterwards.
+            </WaitingState>
+          </div>
+        )}
+      </Card>
+    </div>
+  );
+}
+
+function NewKey(props: {
+  project: Project;
+  onCreated: (key: Key) => void;
+  onCancel: (() => void) | undefined;
+}) {
+  const [origin, setOrigin] = useState('');
+  const { busy, error, run } = useAction();
 
   function create(event: FormEvent) {
     event.preventDefault();
@@ -127,63 +274,32 @@ export function SetupPage({ project }: { project: Project }) {
         .split(/[\s,]+/)
         .filter(Boolean)
         .map((part) => part.replace(/\/+$/, ''));
-      setKey(
-        await post(`projects/${project.id}/keys`, { type: 'ingest', name: 'web', allowedOrigins }),
-      );
+      const body = { type: 'ingest', name: 'web', allowedOrigins };
+      props.onCreated(await post<Key>(`projects/${props.project.id}/keys`, body));
     });
   }
-
   return (
-    <div className="app-stack app-narrow">
-      <PageHeader
-        title={`Connect ${project.name}`}
-        note="Two steps, and the first error shows up here."
-      />
-      {!key ? (
-        <Card title="1. Create a key">
-          <form className="app-stack" onSubmit={create}>
-            <Field
-              label="Your web app’s address"
-              help="Only pages at this address can send with the key. Separate several with commas. Leave it empty for Android or a server."
-            >
-              <Input
-                placeholder="https://shop.example.com"
-                value={origin}
-                onChange={(event) => setOrigin(event.target.value)}
-              />
-            </Field>
-            {error && <Banner tone="danger" title={error} />}
-            <div>
-              <Button type="submit" variant="primary" busy={busy}>
-                Create key
-              </Button>
-            </div>
-          </form>
-        </Card>
-      ) : (
-        <>
-          <Card title="1. Add this to your web app">
-            <div className="app-stack">
-              <CopyField
-                label="Ingest key. It is public, so it may ship in your app."
-                value={key.key}
-              />
-              <CodeBlock label="Install" code="npm install bugtrail-sdk-web" />
-              <CodeBlock label="In your app’s first file" code={snippet(key.key)} />
-            </div>
-          </Card>
-          <Card title="2. Check that it works">
-            <WaitingState
-              received={first !== undefined}
-              onOpen={() => {
-                reloadProjects();
-                navigate(href(['p', project.id, 'issues', first?.id ?? '']));
-              }}
-            />
-          </Card>
-        </>
-      )}
-    </div>
+    <Card title={props.onCancel ? 'New key' : '1. Create a key'}>
+      <form className="app-stack" onSubmit={create}>
+        <Field
+          label="Your web app’s address"
+          help="Only pages at this address can send with the key. Separate several with commas. Leave it empty for Android or a server."
+        >
+          <Input
+            placeholder="https://shop.example.com"
+            value={origin}
+            onChange={(event) => setOrigin(event.target.value)}
+          />
+        </Field>
+        {error && <Banner tone="danger" title={error} />}
+        <div className="app-actions">
+          <Button type="submit" variant="primary" busy={busy}>
+            Create key
+          </Button>
+          {props.onCancel && <Button onClick={props.onCancel}>Cancel</Button>}
+        </div>
+      </form>
+    </Card>
   );
 }
 

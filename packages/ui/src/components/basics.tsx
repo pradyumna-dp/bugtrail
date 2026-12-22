@@ -44,16 +44,16 @@ export function Logo({
   );
 }
 
-const AVATAR_COLORS = 3;
+const AVATAR_COLORS = ['spare-2', 'spare-1', 'spare-3', 'progress', 'regressed', 'resolved'];
 
-/** The first letter of a name, in a colour that always goes with that name. */
-export function Avatar(props: { name: string; round?: boolean; size?: 'md' | 'lg' }) {
+/** The first letter of a name. The same `id` always gets the same colour. */
+export function Avatar(props: { name: string; id: string; round?: boolean; size?: 'md' | 'lg' }) {
   const { name } = props;
-  const sum = [...name].reduce(
+  const sum = [...props.id].reduce(
     (total, letter) => (total * 31 + (letter.codePointAt(0) ?? 0)) % 9973,
     7,
   );
-  const color = `--status-spare-${(sum % AVATAR_COLORS) + 1}`;
+  const color = `--status-${AVATAR_COLORS[sum % AVATAR_COLORS.length]}`;
   return (
     <span
       aria-hidden="true"
@@ -268,6 +268,15 @@ export function useCopy(text: string) {
     setTimeout(() => setCopied(false), 1600);
   }
   return { copied, copy };
+}
+
+export function CopyButton({ text }: { text: string }) {
+  const { copied, copy } = useCopy(text);
+  return (
+    <Button size="sm" icon={copied ? 'check' : 'copy'} onClick={() => copy().catch(() => {})}>
+      {copied ? 'Copied' : 'Copy key'}
+    </Button>
+  );
 }
 
 export function CopyField(props: { label: string; value: string; secret?: boolean }) {

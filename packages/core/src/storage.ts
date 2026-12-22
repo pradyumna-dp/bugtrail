@@ -16,8 +16,13 @@ export interface KeyRecord {
   id: string;
   type: KeyType;
   name: string;
-  /** SHA-256 of the key, as hex. The key itself is never stored. */
+  /** SHA-256 of the key, as hex. */
   hash: string;
+  /**
+   * The key itself, for ingest keys only: they ship inside apps, so they are no secret. Null for read
+   * keys, which are never stored, and for ingest keys made by older versions.
+   */
+  publicKey: string | null;
   /** The projects the key may touch. An ingest key has exactly one. */
   projectIds: string[];
   /** Web origins allowed to send with this key. Null means no restriction. */
