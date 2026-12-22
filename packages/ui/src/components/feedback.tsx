@@ -1,5 +1,5 @@
 import { type CSSProperties, type ReactNode, useEffect, useId, useRef } from 'react';
-import { Button, Icon } from './basics';
+import { Button, Icon, IconButton } from './basics';
 import type { IconName } from './icons';
 
 type Tone = 'info' | 'success' | 'warning' | 'danger';
@@ -40,13 +40,11 @@ export function Toast(props: {
     <div className="bt-toast" role="status">
       <span>{props.children}</span>
       {props.action && (
-        <button type="button" onClick={props.onAction}>
+        <Button size="sm" onClick={props.onAction}>
           {props.action}
-        </button>
+        </Button>
       )}
-      <button type="button" aria-label="Dismiss" onClick={props.onDismiss}>
-        <Icon name="x" size={14} />
-      </button>
+      <IconButton icon="x" label="Dismiss" onClick={props.onDismiss} />
     </div>
   );
 }

@@ -20,6 +20,6 @@ pnpm --dir examples/workers dev    # serves the built UI on http://localhost:878
 ```
 
 The colours, fonts and components come from the Bugtrail design system. `design/tokens.json` is its export;
-`pnpm build` turns it into `src/styles/tokens.css`. `src/styles/components.css` is copied from it unchanged,
-so put page layout in `src/styles/app.css`. Fonts and icons ship with the app: nothing is loaded from another
+`pnpm build` turns it into `src/styles/tokens.css`, and a test checks that every pair of colours is readable.
+`src/styles/components.css` styles the components, `src/styles/app.css` the frame and the pages. Fonts and icons ship with the app: nothing is loaded from another
 server.

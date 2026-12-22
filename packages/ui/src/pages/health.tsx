@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import type { Health } from '../api';
 import {
   Banner,
@@ -45,9 +46,23 @@ export function HealthPage() {
   const cleanupIsLate =
     cleanup !== null && Date.now() - new Date(cleanup.at).getTime() > CLEANUP_LATE_MS;
 
+  const hasProblem = lost > 0 || cleanupIsLate;
+
   return (
     <>
-      <PageHeader title="Health" />
+      <PageHeader title="Health" note="Whether Bugtrail itself works as it should" />
+      <div className="bt-card">
+        <div
+          className="app-pulse"
+          style={{ '--t': `var(--${hasProblem ? 'warning' : 'success'})` } as CSSProperties}
+        >
+          <i aria-hidden="true" />
+          <div>
+            <h2>{hasProblem ? 'Something needs a look' : 'No problems found'}</h2>
+            <p>Checked just now, and again every {REFRESH_MS / 1000} seconds.</p>
+          </div>
+        </div>
+      </div>
       {lost > 0 && latest && (
         <Banner
           tone={data.usesQueue ? 'warning' : 'danger'}
@@ -72,23 +87,28 @@ export function HealthPage() {
           It should run every hour. Old events stay until it does.
         </Banner>
       )}
-      <div className="app-tiles">
-        <StatTile label="Database" value="Working" note="Checked just now" />
-        <StatTile
-          label="Events today"
-          value={sum((p) => p.stored + p.repeated)}
-          note={`${formatNumber(sum((p) => p.repeated))} were repeats`}
-        />
-        <StatTile
-          label="Dropped today"
-          value={sum((p) => p.dropped)}
-          note="Over a limit. Approximate."
-        />
-        <StatTile
-          label="Last cleanup"
-          value={cleanup ? timeAgo(cleanup.at) : 'Never'}
-          note={cleanup ? `${formatNumber(cleanup.events)} old events deleted` : undefined}
-        />
+      <div className="bt-card">
+        <div className="app-metrics">
+          <StatTile icon="database" label="Database" value="Working" note="It answers" />
+          <StatTile
+            icon="zap"
+            label="Events today"
+            value={sum((p) => p.stored + p.repeated)}
+            note={`${formatNumber(sum((p) => p.repeated))} were repeats`}
+          />
+          <StatTile
+            icon="circle-alert"
+            label="Dropped today"
+            value={sum((p) => p.dropped)}
+            note="Over a limit. Approximate."
+          />
+          <StatTile
+            icon="clock"
+            label="Last cleanup"
+            value={cleanup ? timeAgo(cleanup.at) : 'Never'}
+            note={cleanup ? `${formatNumber(cleanup.events)} old events deleted` : undefined}
+          />
+        </div>
       </div>
       <Card title="Daily limits">
         {data.projects.length === 0 ? (

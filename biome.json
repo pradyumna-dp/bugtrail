@@ -9,7 +9,6 @@
       "**",
       "!**/*.generated.ts",
       "!packages/ui/design",
-      "!packages/ui/src/styles/components.css",
       "!packages/ui/src/styles/tokens.css"
     ]
   },
@@ -34,6 +33,12 @@
           "a11y": {
             "useSemanticElements": "off",
             "noSvgWithoutTitle": "off"
+          },
+          "style": {
+            "noDescendingSpecificity": "off"
+          },
+          "complexity": {
+            "noImportantStyles": "off"
           }
         }
       }

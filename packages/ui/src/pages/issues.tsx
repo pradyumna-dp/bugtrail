@@ -8,12 +8,14 @@ import {
   EventsChart,
   FilterBar,
   findStatus,
+  formatNumber,
   IssueList,
   LoadingCard,
   PageHeader,
   platformName,
   SegmentedControl,
   Select,
+  StatTile,
   Tabs,
 } from '../components';
 import { useAction, useGet, useSaved, useSettled } from '../hooks';
@@ -60,7 +62,7 @@ export function VolumeChart(props: { title: string; stats: ProjectStats; tickEve
       {...slotLabels(stats.from, stats.bucketHours, stats.buckets)}
       series={series.length > 0 ? series : [{ name: 'Events', data: [] }]}
       tickEvery={props.tickEvery}
-      height={150}
+      height={170}
     />
   );
 }
@@ -192,33 +194,60 @@ export function IssuesPage({ project }: { project: Project }) {
 
   return (
     <>
-      <PageHeader title="Issues">
+      <PageHeader title="Issues" note={`Errors from ${project.name}, grouped by cause`}>
         <SegmentedControl label="Chart range" value={days} onChange={setDays} options={RANGES} />
       </PageHeader>
       {stats.data ? (
         <div className="bt-card">
+          <div className="app-metrics">
+            <StatTile
+              icon="zap"
+              label="Events"
+              value={stats.data.series.flatMap(({ data }) => data).reduce((sum, n) => sum + n, 0)}
+              note={days === '1' ? 'In the last 24 hours' : `In the last ${days} days`}
+            />
+            <StatTile
+              icon="circle-alert"
+              label="Active issues"
+              value={active ?? '–'}
+              note={total === undefined ? undefined : `Of ${formatNumber(total)} in all`}
+            />
+            <StatTile
+              icon="undo-2"
+              label="Came back"
+              value={counts ? (counts.regressed ?? 0) : '–'}
+              note="Resolved, then seen again"
+            />
+            <StatTile
+              icon="calendar"
+              label="Today"
+              value={project.eventsToday}
+              note={
+                project.droppedToday > 0
+                  ? `${formatNumber(project.droppedToday)} more were dropped`
+                  : `Of ${formatNumber(project.maxEventsPerDay)} allowed`
+              }
+            />
+          </div>
           <div className="bt-cardbody">
-            <VolumeChart title="Events" stats={stats.data} tickEvery={TICKS[days]} />
+            <VolumeChart title="Events over time" stats={stats.data} tickEvery={TICKS[days]} />
           </div>
         </div>
       ) : (
-        <LoadingCard lines={6} />
+        <LoadingCard lines={9} />
       )}
-      <Tabs<View>
-        label="Issues shown"
-        value={view}
-        onChange={(id) => setQuery({ view: id === 'active' ? null : id })}
-        tabs={[
-          { id: 'active', label: 'Active', count: active },
-          { id: 'resolved', label: 'Resolved', count: counts && (counts.resolved ?? 0) },
-          { id: 'ignored', label: 'Ignored', count: counts && (counts.ignored ?? 0) },
-          { id: 'all', label: 'All', count: total },
-        ]}
-      />
-      <FilterBar query={text} onQuery={setText} filters={filters} onClear={clear}>
-        {select('platform', 'All platforms', stats.data?.series.map((s) => s.platform) ?? [])}
-        {select('release', 'All releases', facets.data?.releases ?? [])}
-        {select('environment', 'All environments', facets.data?.environments ?? [])}
+      <div className="app-toolbar">
+        <Tabs<View>
+          label="Issues shown"
+          value={view}
+          onChange={(id) => setQuery({ view: id === 'active' ? null : id })}
+          tabs={[
+            { id: 'active', label: 'Active', count: active },
+            { id: 'resolved', label: 'Resolved', count: counts && (counts.resolved ?? 0) },
+            { id: 'ignored', label: 'Ignored', count: counts && (counts.ignored ?? 0) },
+            { id: 'all', label: 'All', count: total },
+          ]}
+        />
         <SegmentedControl
           label="Row height"
           value={density}
@@ -228,6 +257,11 @@ export function IssuesPage({ project }: { project: Project }) {
             { value: 'compact', label: 'Compact rows', icon: 'rows-4', iconOnly: true },
           ]}
         />
+      </div>
+      <FilterBar query={text} onQuery={setText} filters={filters} onClear={clear}>
+        {select('platform', 'All platforms', stats.data?.series.map((s) => s.platform) ?? [])}
+        {select('release', 'All releases', facets.data?.releases ?? [])}
+        {select('environment', 'All environments', facets.data?.environments ?? [])}
       </FilterBar>
       <IssueList
         issues={list.data?.items ?? []}

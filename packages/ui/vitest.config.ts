@@ -3,5 +3,5 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   plugins: [react()],
-  test: { name: 'ui', environment: 'happy-dom', include: ['test/**/*.test.tsx'] },
+  test: { name: 'ui', environment: 'happy-dom', include: ['test/**/*.test.{ts,tsx}'] },
 });

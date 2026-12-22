@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from 'react';
 import { type Key, type Project, post, serviceUrl } from '../api';
 import {
+  Avatar,
   Banner,
   Button,
   Card,
@@ -9,6 +10,7 @@ import {
   EmptyState,
   Field,
   formatNumber,
+  Icon,
   Input,
   PageHeader,
   UsageMeter,
@@ -35,7 +37,7 @@ export function ProjectsPage() {
 
   return (
     <>
-      <PageHeader title="Projects">
+      <PageHeader title="Projects" note="One for each app you watch">
         {me.isOwner && !adding && (
           <Button variant="primary" icon="plus" onClick={() => setAdding(true)}>
             New project
@@ -82,24 +84,24 @@ export function ProjectsPage() {
 
 function ProjectCard({ project }: { project: Project }) {
   return (
-    <section className="bt-card">
-      <div className="bt-cardbody app-stack">
-        <a className="app-project" href={href(['p', project.id, 'issues'])}>
-          {project.name}
-        </a>
-        <span className="bt-muted">
-          {project.activeIssues === 1
-            ? '1 active issue'
-            : `${formatNumber(project.activeIssues)} active issues`}
-          {project.droppedToday > 0 &&
-            ` · ${formatNumber(project.droppedToday)} events dropped today`}
-        </span>
-        <UsageMeter
-          label="Events today"
-          used={project.eventsToday}
-          limit={project.maxEventsPerDay}
-        />
+    <section className="bt-card app-project">
+      <div>
+        <Avatar name={project.name} size="lg" />
+        <div>
+          <a href={href(['p', project.id, 'issues'])}>{project.name}</a>
+          <p>
+            {project.activeIssues === 0
+              ? 'No active issues'
+              : project.activeIssues === 1
+                ? '1 active issue'
+                : `${formatNumber(project.activeIssues)} active issues`}
+            {project.droppedToday > 0 &&
+              ` · ${formatNumber(project.droppedToday)} events dropped today`}
+          </p>
+        </div>
+        <Icon name="chevron-right" />
       </div>
+      <UsageMeter label="Events today" used={project.eventsToday} limit={project.maxEventsPerDay} />
     </section>
   );
 }
@@ -132,8 +134,11 @@ export function SetupPage({ project }: { project: Project }) {
   }
 
   return (
-    <>
-      <PageHeader title={`Connect ${project.name}`} />
+    <div className="app-stack app-narrow">
+      <PageHeader
+        title={`Connect ${project.name}`}
+        note="Two steps, and the first error shows up here."
+      />
       {!key ? (
         <Card title="1. Create a key">
           <form className="app-stack" onSubmit={create}>
@@ -178,7 +183,7 @@ export function SetupPage({ project }: { project: Project }) {
           </Card>
         </>
       )}
-    </>
+    </div>
   );
 }
 

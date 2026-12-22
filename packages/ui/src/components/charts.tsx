@@ -1,5 +1,5 @@
 import { type KeyboardEvent, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
-import { Button, formatNumber } from './basics';
+import { Button, cx, formatNumber } from './basics';
 import { DataTable } from './data';
 
 /** Small bars without axes, for a table row. */
@@ -9,7 +9,7 @@ export function TrendSpark(props: {
   height?: number;
   label?: string;
 }) {
-  const { data, width = 84, height = 24, label } = props;
+  const { data, width = 104, height = 28, label } = props;
   const peak = Math.max(1, ...data);
   const step = width / data.length;
   const text =
@@ -31,8 +31,8 @@ export function TrendSpark(props: {
             y={height - bar}
             width={Math.max(1, step - 1.5)}
             height={bar}
-            rx={Math.min(1, bar / 2)}
-            fill={value ? 'var(--chart-volume)' : 'var(--border-strong)'}
+            rx={Math.min(1.5, bar / 2)}
+            fill={value ? 'var(--chart-volume)' : 'var(--border-soft)'}
           />
         );
       })}
@@ -74,7 +74,13 @@ export interface Series {
   data: readonly number[];
 }
 
-const LEFT = 40;
+/** A bar whose upper corners are round, standing flat on what is below it. */
+function barPath(x: number, y: number, width: number, height: number, round: number) {
+  const r = Math.min(round, width / 2, height);
+  return `M${x} ${y + height}V${y + r}q0 ${-r} ${r} ${-r}h${width - 2 * r}q${r} 0 ${r} ${r}V${y + height}z`;
+}
+
+const LEFT = 36;
 const TOP = 8;
 const BOTTOM = 22;
 
@@ -102,7 +108,7 @@ export function EventsChart(props: {
   const top = roundUp(peak);
   const y = (value: number) => TOP + (1 - value / top) * (height - TOP - BOTTOM);
   const step = (width - LEFT) / Math.max(1, labels.length);
-  const bar = Math.min(28, Math.max(2, step - Math.max(2, step * 0.28)));
+  const bar = Math.min(24, Math.max(2, step - Math.max(2, step * 0.28)));
   const tickEvery = width < 480 ? props.tickEvery * 2 : props.tickEvery;
 
   function onKeyDown(event: KeyboardEvent) {
@@ -177,37 +183,35 @@ export function EventsChart(props: {
                 </text>
               </g>
             ))}
-            {at !== null && (
-              <rect
-                x={LEFT + at * step}
-                y={TOP}
-                width={step}
-                height={height - TOP - BOTTOM}
-                fill="var(--surface-hover)"
-              />
-            )}
             {labels.map((label, i) => {
               let below = 0;
+              const highest = series.findLastIndex((s) => s.data[i]);
               return (
                 <g key={i}>
-                  {series.map((s, k) => {
-                    const value = s.data[i] ?? 0;
-                    if (!value) return null;
-                    const barTop = y(below + value);
-                    const barHeight = y(below) - barTop;
-                    below += value;
-                    return (
-                      <rect
-                        key={s.name}
-                        x={LEFT + i * step + (step - bar) / 2}
-                        y={barTop}
-                        width={bar}
-                        height={Math.max(1, barHeight - (k ? 2 : 0))}
-                        rx={k === series.length - 1 ? Math.min(2, barHeight / 2) : 0}
-                        fill={color(k)}
-                      />
-                    );
-                  })}
+                  <g className={cx('bt-bars', at !== null && at !== i && 'bt-dim')}>
+                    {series.map((s, k) => {
+                      const value = s.data[i] ?? 0;
+                      if (!value) return null;
+                      const barTop = y(below + value);
+                      const barHeight = y(below) - barTop;
+                      const stacked = below > 0;
+                      below += value;
+                      return (
+                        <path
+                          key={s.name}
+                          d={barPath(
+                            LEFT + i * step + (step - bar) / 2,
+                            barTop,
+                            bar,
+                            // A gap keeps stacked colours apart; it shrinks with small bars.
+                            Math.max(1.5, barHeight - (stacked ? Math.min(2, barHeight / 5) : 0)),
+                            k === highest ? 4 : 0,
+                          )}
+                          fill={color(k)}
+                        />
+                      );
+                    })}
+                  </g>
                   {i % tickEvery === 0 && (
                     <text x={LEFT + i * step + step / 2} y={height - 4} textAnchor="middle">
                       {props.ticks?.[i] ?? label}

@@ -9,6 +9,8 @@ import { findStatus, StatusChip, StatusMenu } from './status';
 
 export type Density = 'comfortable' | 'compact';
 
+const NEW_MS = 24 * 3_600_000;
+
 interface IssueListProps {
   issues: readonly Issue[];
   statuses: readonly Status[];
@@ -137,6 +139,9 @@ export function IssueList(props: IssueListProps) {
                   <b>{issue.type}</b> <span>{issue.message}</span>
                 </a>
                 <small>
+                  {Date.now() - new Date(issue.firstSeen).getTime() < NEW_MS && (
+                    <span className="bt-new">New</span>
+                  )}
                   {issue.culprit && <code>{issue.culprit}</code>}
                   <PlatformTag platform={issue.platform} />
                 </small>
@@ -186,7 +191,7 @@ function LoadingRow({ width }: { width: number }) {
       </span>
       <Skeleton />
       <Skeleton />
-      <Skeleton height={22} />
+      <Skeleton height={24} />
     </div>
   );
 }
@@ -242,17 +247,15 @@ export function StackTrace({ frames }: { frames: readonly Frame[] }) {
       <ol>
         {visible.map(({ id, frame, own }) => (
           <li key={id} className={own ? 'bt-own' : undefined}>
-            <div>
-              <code>
-                <b>{frameName(frame)}</b>
-                <span title={frame.file}>
-                  {[frame.file && shortFile(frame.file), frame.line, frame.column]
-                    .filter((part) => part !== undefined && part !== '')
-                    .join(':')}
-                </span>
-              </code>
-              {own && <em>Your code</em>}
-            </div>
+            <code>
+              <b>{frameName(frame)}</b>
+              <span title={frame.file}>
+                {[frame.file && shortFile(frame.file), frame.line, frame.column]
+                  .filter((part) => part !== undefined && part !== '')
+                  .join(':')}
+              </span>
+            </code>
+            {own && <em>Your code</em>}
           </li>
         ))}
       </ol>
@@ -262,7 +265,11 @@ export function StackTrace({ frames }: { frames: readonly Frame[] }) {
           icon={showAll ? 'arrow-up' : 'arrow-down'}
           onClick={() => setShowAll(!showAll)}
         >
-          {showAll ? 'Show fewer frames' : `Show ${list.length - FIRST_FRAMES} more frames`}
+          {showAll
+            ? 'Show fewer frames'
+            : list.length === FIRST_FRAMES + 1
+              ? 'Show 1 more frame'
+              : `Show ${list.length - FIRST_FRAMES} more frames`}
         </Button>
       )}
       {list.length === 0 && (

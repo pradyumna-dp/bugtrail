@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import { Button, cx, formatNumber, Icon, Input } from './basics';
-import { TrendSpark } from './charts';
 import type { IconName } from './icons';
 
 const PLATFORM_NAMES: Record<string, [IconName, string]> = {
@@ -45,16 +44,18 @@ export function Tag(props: { name?: string; value: string; onRemove?: () => void
 
 export function StatTile(props: {
   label: string;
+  icon?: IconName;
   value: number | string;
   note?: ReactNode;
-  trend?: readonly number[];
 }) {
   return (
     <div className="bt-stat">
-      <span>{props.label}</span>
+      <span>
+        {props.icon && <Icon name={props.icon} size={14} />}
+        {props.label}
+      </span>
       <strong>{typeof props.value === 'number' ? formatNumber(props.value) : props.value}</strong>
       {props.note && <small>{props.note}</small>}
-      {props.trend && <TrendSpark data={props.trend} width={96} height={28} />}
     </div>
   );
 }
@@ -62,6 +63,7 @@ export function StatTile(props: {
 export function UsageMeter({ label, used, limit }: { label: string; used: number; limit: number }) {
   const share = limit > 0 ? used / limit : 0;
   const tone = share >= 1 ? 'danger' : share >= 0.8 ? 'warning' : 'brand';
+  const fill = tone === 'brand' ? 'brand-solid' : tone;
   return (
     <div className="bt-meter">
       <div>
@@ -77,7 +79,7 @@ export function UsageMeter({ label, used, limit }: { label: string; used: number
         aria-valuemax={limit}
         aria-valuenow={Math.min(used, limit)}
       >
-        <i style={{ width: `${Math.min(100, share * 100)}%`, background: `var(--${tone})` }} />
+        <i style={{ width: `${Math.min(100, share * 100)}%`, background: `var(--${fill})` }} />
       </div>
       {share >= 0.8 && (
         <p style={{ color: `var(--${tone})` }}>

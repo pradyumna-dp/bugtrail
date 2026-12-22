@@ -168,3 +168,65 @@ it('says when the database cannot be reached', async () => {
   await open('#/p/p1/issues', { 'GET projects/p1/issues': broken });
   expect(container.textContent).toContain('Couldn’t load issues');
 });
+
+const press = async (target: EventTarget, key: string, options: KeyboardEventInit = {}) => {
+  await act(async () => {
+    target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, ...options }));
+  });
+  await settle();
+};
+
+it('goes to a page from the keyboard', async () => {
+  await open('#/p/p1/issues');
+  await press(document, 'k', { ctrlKey: true });
+  const search = container.querySelector('[role=combobox]') as HTMLInputElement;
+  const chosen = () => container.querySelector('[role=option][aria-selected=true]')?.textContent;
+  expect(chosen()).toContain('Issues');
+  await press(search, 'ArrowDown');
+  expect(chosen()).toContain('Settings');
+  await press(search, 'Enter');
+  expect(window.location.hash).toBe('#/p/p1/settings');
+  expect(container.querySelector('[role=combobox]')).toBeNull();
+});
+
+it('finds issues by their text from any page', async () => {
+  await open('#/p/p1/settings');
+  await press(document, 'k', { ctrlKey: true });
+  const search = container.querySelector('[role=combobox]') as HTMLInputElement;
+  await act(async () => {
+    // React only notices a value set the way the browser sets it.
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(search, 'img');
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await settle(260);
+  const asked = requests.filter(({ url }) => url.pathname.endsWith('/issues')).at(-1);
+  expect(asked?.url.search).toBe('?text=img&limit=6');
+  await press(search, 'Enter');
+  expect(window.location.hash).toBe('#/p/p1/issues/i1');
+});
+
+it('switches between projects', async () => {
+  await open('#/p/p1/issues', {
+    'GET projects': { items: [project, { ...project, id: 'p2', name: 'Blog' }] },
+  });
+  await click(container.querySelector('.app-nav .app-switch') as HTMLElement);
+  await click(
+    [...container.querySelectorAll<HTMLElement>('[role=menuitemradio]')].find((item) =>
+      item.textContent?.includes('Blog'),
+    ) as HTMLElement,
+  );
+  expect(window.location.hash).toBe('#/p/p2/issues');
+});
+
+it('starts each page at its top, also where scrollTo returns a promise', async () => {
+  const scrollTo = vi.fn(async () => {});
+  vi.stubGlobal('scrollTo', scrollTo);
+  await open('#/p/p1/issues');
+  scrollTo.mockClear();
+  await act(async () => {
+    window.location.hash = '#/projects';
+  });
+  await settle();
+  expect(container.querySelector('h1')?.textContent).toBe('Projects');
+  expect(scrollTo).toHaveBeenCalledWith(0, 0);
+});

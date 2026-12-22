@@ -44,6 +44,31 @@ export function Logo({
   );
 }
 
+const AVATAR_COLORS = 3;
+
+/** The first letter of a name, in a colour that always goes with that name. */
+export function Avatar(props: { name: string; round?: boolean; size?: 'md' | 'lg' }) {
+  const { name } = props;
+  const sum = [...name].reduce(
+    (total, letter) => (total * 31 + (letter.codePointAt(0) ?? 0)) % 9973,
+    7,
+  );
+  const color = `--status-spare-${(sum % AVATAR_COLORS) + 1}`;
+  return (
+    <span
+      aria-hidden="true"
+      className={cx(
+        'bt-avatar',
+        props.round && 'bt-avatar-round',
+        props.size === 'lg' && 'bt-avatar-lg',
+      )}
+      style={{ color: `var(${color})`, background: `var(${color}-tint)` }}
+    >
+      {[...name.trim()][0] ?? '?'}
+    </span>
+  );
+}
+
 export function Icon({
   name,
   size = 16,
@@ -316,11 +341,14 @@ export function Card(props: {
   );
 }
 
-export function PageHeader({ title, children }: { title: string; children?: ReactNode }) {
+export function PageHeader(props: { title: string; note?: ReactNode; children?: ReactNode }) {
   return (
     <header className="bt-pagehead">
-      <h1>{title}</h1>
-      <div>{children}</div>
+      <div>
+        <h1>{props.title}</h1>
+        {props.note && <p>{props.note}</p>}
+      </div>
+      {props.children && <div className="bt-headact">{props.children}</div>}
     </header>
   );
 }

@@ -104,6 +104,12 @@ function LoggedIn(
 function CurrentPage() {
   const { path } = useLocation();
   const { projects } = useSession();
+  const address = path.join('/');
+  // Another page starts at its top, not where the last one was scrolled to.
+  // The braces matter: scrollTo returns a promise in newer browsers, which an effect must not.
+  useEffect(() => {
+    if (address) window.scrollTo(0, 0);
+  }, [address]);
   const [area, id, page, detail] = path;
 
   if (area === 'health') return <HealthPage />;

@@ -8,6 +8,7 @@ import {
   EventsChart,
   findStatus,
   formatNumber,
+  Icon,
   IconButton,
   IssueHeader,
   KeyValueList,
@@ -25,6 +26,8 @@ import { href } from '../router';
 import { useNotify, useSession } from '../session';
 import { exactTime, slotLabels, timeAgo } from '../time';
 import { useStatuses } from './issues';
+
+const SHOWN_RELEASES = 8;
 
 export function IssuePage({ project, issueId }: { project: Project; issueId: string }) {
   const notify = useNotify();
@@ -69,9 +72,12 @@ export function IssuePage({ project, issueId }: { project: Project; issueId: str
   }
 
   const back = (
-    <a className="app-back" href={href(['p', project.id, 'issues'])}>
-      ← Issues
-    </a>
+    <nav className="app-crumbs" aria-label="Back">
+      <a href={href(['p', project.id, 'issues'])}>
+        <Icon name="arrow-left" size={15} />
+        Issues
+      </a>
+    </nav>
   );
   if (issue.error) {
     return (
@@ -124,52 +130,87 @@ export function IssuePage({ project, issueId }: { project: Project; issueId: str
           {history.data?.items[0]?.note}
         </Banner>
       )}
-      <div className="app-tiles">
-        <StatTile
-          label="Events"
-          value={data.eventCount}
-          note={`${formatNumber(recent)} in the last 14 days`}
-        />
-        <StatTile
-          label="Last seen"
-          value={timeAgo(data.lastSeen)}
-          note={data.lastRelease ? `in ${data.lastRelease}` : exactTime(data.lastSeen)}
-        />
-        <StatTile
-          label="First seen"
-          value={timeAgo(data.firstSeen)}
-          note={data.firstRelease ? `in ${data.firstRelease}` : exactTime(data.firstSeen)}
-        />
-        <StatTile
-          label="Releases"
-          value={data.releases.length}
-          note={data.releases.slice(0, 3).join(', ') || 'None recorded'}
-        />
+      <div className="app-split">
+        <div>
+          <div className="bt-card">
+            <div className="app-metrics">
+              <StatTile
+                icon="zap"
+                label="Events"
+                value={data.eventCount}
+                note={`${formatNumber(recent)} in the last 14 days`}
+              />
+              <StatTile
+                icon="clock"
+                label="Last seen"
+                value={timeAgo(data.lastSeen)}
+                note={exactTime(data.lastSeen)}
+              />
+              <StatTile
+                icon="calendar"
+                label="First seen"
+                value={timeAgo(data.firstSeen)}
+                note={exactTime(data.firstSeen)}
+              />
+            </div>
+            {stats.data && (
+              <div className="bt-cardbody">
+                <EventsChart
+                  title="Last 14 days"
+                  {...slotLabels(stats.data.from, stats.data.bucketHours, stats.data.data.length)}
+                  series={[{ name: 'Events', data: stats.data.data }]}
+                  tickEvery={6}
+                  height={130}
+                />
+              </div>
+            )}
+          </div>
+          <Occurrences issueId={issueId} message={data.message} />
+        </div>
+        <aside aria-label="About this issue">
+          <Card title="Releases">
+            <div className="app-stack">
+              <KeyValueList
+                items={[
+                  { label: 'First', value: data.firstRelease, mono: true },
+                  { label: 'Latest', value: data.lastRelease, mono: true },
+                ]}
+              />
+              {data.releases.length > 2 && (
+                <div className="app-tags">
+                  {data.releases.slice(0, SHOWN_RELEASES).map((release) => (
+                    <Tag key={release} value={release} />
+                  ))}
+                  {data.releases.length > SHOWN_RELEASES && (
+                    <Tag value={`${data.releases.length - SHOWN_RELEASES} more`} />
+                  )}
+                </div>
+              )}
+            </div>
+          </Card>
+          {data.environments.length > 0 && (
+            <Card title="Environments">
+              <div className="app-tags">
+                {data.environments.map((environment) => (
+                  <Tag key={environment} value={environment} />
+                ))}
+              </div>
+            </Card>
+          )}
+          <Card title="Status history">
+            {history.data?.items.length ? (
+              <StatusHistory
+                changes={history.data.items}
+                statuses={statuses}
+                formatTime={exactTime}
+                onUndo={canChange ? undo : undefined}
+              />
+            ) : (
+              <span className="bt-muted">Open since it was first seen.</span>
+            )}
+          </Card>
+        </aside>
       </div>
-      {stats.data && (
-        <Card>
-          <EventsChart
-            title="Events, last 14 days"
-            {...slotLabels(stats.data.from, stats.data.bucketHours, stats.data.data.length)}
-            series={[{ name: 'Events', data: stats.data.data }]}
-            tickEvery={6}
-            height={130}
-          />
-        </Card>
-      )}
-      <Occurrences issueId={issueId} message={data.message} />
-      <Card title="Status history">
-        {history.data?.items.length ? (
-          <StatusHistory
-            changes={history.data.items}
-            statuses={statuses}
-            formatTime={exactTime}
-            onUndo={canChange ? undo : undefined}
-          />
-        ) : (
-          <span className="bt-muted">Open since it was first seen.</span>
-        )}
-      </Card>
     </>
   );
 }
@@ -263,7 +304,7 @@ function Occurrences({ issueId, message }: { issueId: string; message: string })
             ]}
           />
           {tags.length > 0 && (
-            <div className="app-tags">
+            <div className="app-tags app-kvtags">
               {tags.map(([name, value]) => (
                 <Tag key={name} name={name} value={value} />
               ))}

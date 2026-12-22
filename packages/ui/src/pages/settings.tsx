@@ -11,6 +11,7 @@ import {
   type Status,
 } from '../api';
 import {
+  Avatar,
   Banner,
   Button,
   Card,
@@ -19,6 +20,7 @@ import {
   Dialog,
   EmptyState,
   Field,
+  Icon,
   IconButton,
   Input,
   LoadingCard,
@@ -56,8 +58,8 @@ export function SettingsPage({ project, tab }: { project: Project; tab: string |
     );
   }
   return (
-    <>
-      <PageHeader title={`${project.name} settings`} />
+    <div className="app-stack app-narrow">
+      <PageHeader title="Settings" note={`For ${project.name}`} />
       <Tabs<Tab>
         label="Settings"
         tabs={TABS}
@@ -69,7 +71,7 @@ export function SettingsPage({ project, tab }: { project: Project; tab: string |
       {current === 'people' && <People project={project} />}
       {current === 'general' && <General project={project} />}
       {current === 'activity' && <Activity project={project} />}
-    </>
+    </div>
   );
 }
 
@@ -167,13 +169,16 @@ function Keys({ project }: { project: Project }) {
           <ul className="app-list">
             {keys.data.items.map((key) => (
               <li key={key.id} className={key.revokedAt ? 'app-faded' : undefined}>
-                <div>
-                  <b>{key.name}</b>
-                  <span className="bt-muted">
-                    {key.type === 'ingest' ? 'Ingest' : 'Read'} · created {timeAgo(key.createdAt)}
-                    {key.type === 'ingest' &&
-                      ` · ${key.allowedOrigins?.join(', ') ?? 'usable from anywhere'}`}
-                  </span>
+                <div className="app-item">
+                  <Icon name={key.type === 'ingest' ? 'zap' : 'key'} />
+                  <div>
+                    <b>{key.name}</b>
+                    <span className="bt-muted">
+                      {key.type === 'ingest' ? 'Ingest' : 'Read'} · created {timeAgo(key.createdAt)}
+                      {key.type === 'ingest' &&
+                        ` · ${key.allowedOrigins?.join(', ') ?? 'usable from anywhere'}`}
+                    </span>
+                  </div>
                 </div>
                 {key.revokedAt ? (
                   <span className="bt-muted">Revoked {timeAgo(key.revokedAt)}</span>
@@ -477,15 +482,18 @@ function People({ project }: { project: Project }) {
 
 function PersonName({ person, me }: { person: Person; me: string }) {
   return (
-    <div>
-      <b>
-        {person.name}
-        {person.id === me && ' (you)'}
-      </b>
-      <span className="bt-muted">
-        {person.email}
-        {person.isPending && ' · invited, has not joined yet'}
-      </span>
+    <div className="app-item">
+      <Avatar name={person.name} round />
+      <div>
+        <b>
+          {person.name}
+          {person.id === me && ' (you)'}
+        </b>
+        <span className="bt-muted">
+          {person.email}
+          {person.isPending && ' · invited, has not joined yet'}
+        </span>
+      </div>
     </div>
   );
 }
