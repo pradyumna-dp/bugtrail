@@ -1,11 +1,33 @@
 import { env } from 'cloudflare:workers';
 import { SchemaOutdatedError } from 'bugtrail-core';
 import { expect, it } from 'vitest';
-import init from '../migrations/0001_init.sql?raw';
 import { d1Storage, migrate } from '../src/index.js';
+import { applyMigrations } from '../src/migrate.js';
 import { MIGRATIONS } from '../src/migrations.generated.js';
 
 const db = env.EMPTY_DB;
+const files = import.meta.glob<string>('../migrations/*.sql', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+});
+
+it('upgrades a database that already holds data', async () => {
+  const old = env.OLD_DB;
+  expect((await applyMigrations(old, MIGRATIONS.slice(0, 1))).applied).toHaveLength(1);
+  await old
+    .prepare(
+      `INSERT INTO bugtrail_events (project_id, id, issue_id, occurred_at, received_at, payload)
+       VALUES ('p', 'e', 'i', 1, 2, '{"error":{}}')`,
+    )
+    .run();
+  const storage = d1Storage(old);
+  await expect(storage.checkSchema()).rejects.toThrow('0002_usage_and_retention.sql');
+
+  expect(await migrate(old)).toEqual({ applied: MIGRATIONS.slice(1).map((m) => m.name) });
+  await expect(storage.checkSchema()).resolves.toBeUndefined();
+  expect(await storage.getEvent('e', ['p'])).toMatchObject({ issueId: 'i', receivedAt: 2 });
+});
 
 it('refuses an empty database, migrates it once, and never touches other tables', async () => {
   const storage = d1Storage(db);
@@ -31,5 +53,9 @@ it('notices a migration that was edited after it was applied', async () => {
 });
 
 it('embeds the same SQL as the published files', () => {
-  expect(MIGRATIONS[0].sql).toBe(init);
+  const published = Object.entries(files).map(([path, sql]) => ({
+    name: path.split('/').pop(),
+    sql,
+  }));
+  expect(MIGRATIONS).toEqual(published);
 });

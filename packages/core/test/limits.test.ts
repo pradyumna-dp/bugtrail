@@ -1,0 +1,189 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  type BugtrailConfig,
+  createBugtrail,
+  createKey,
+  createProject,
+  memoryRateLimiter,
+  type RateLimiter,
+} from '../src/index.js';
+import { memoryStorage } from './memory-storage.js';
+
+const BASE = 'https://errors.example.com/api/v1';
+const NOON = Date.UTC(2026, 0, 1, 12);
+
+let memory: ReturnType<typeof memoryStorage>;
+let projectId: string;
+let key: string;
+let readKey: string;
+const onError = vi.fn();
+
+beforeEach(async () => {
+  vi.useFakeTimers({ now: NOON, toFake: ['Date'] });
+  onError.mockReset();
+  memory = memoryStorage();
+  projectId = (await createProject(memory.storage, { name: 'Shop' })).id;
+  const projectIds = [projectId];
+  key = (await createKey(memory.storage, { type: 'ingest', name: 'web', projectIds })).key;
+  readKey = (await createKey(memory.storage, { type: 'read', name: 'ui', projectIds })).key;
+});
+afterEach(() => vi.useRealTimers());
+
+function start(config: Partial<BugtrailConfig> = {}) {
+  const app = createBugtrail({ storage: memory.storage, onError, ...config });
+  const send = (count = 1, sendKey = key) =>
+    app.fetch(
+      new Request(`${BASE}/events`, {
+        method: 'POST',
+        headers: { 'x-bugtrail-key': sendKey },
+        body: JSON.stringify({
+          events: Array.from({ length: count }, () => ({
+            eventId: crypto.randomUUID(),
+            timestamp: new Date().toISOString(),
+            platform: 'web',
+            error: { type: 'Error', message: 'boom' },
+          })),
+        }),
+      }),
+    );
+  return { app, send };
+}
+const errorCode = async (response: Response) =>
+  ((await response.json()) as { error: { code: string } }).error.code;
+
+describe('rate limit', () => {
+  const limited = () => start({ rateLimiter: memoryRateLimiter({ eventsPerMinute: 3 }) });
+
+  it('refuses events over the limit until the next minute', async () => {
+    const { send } = limited();
+    for (let i = 0; i < 3; i++) expect((await send()).status).toBe(202);
+    const refused = await send();
+    expect(refused.status).toBe(429);
+    expect(refused.headers.get('retry-after')).toBe('60');
+    expect(refused.headers.get('access-control-expose-headers')).toBe('retry-after');
+    expect(await errorCode(refused)).toBe('rate_limited');
+    expect(memory.events).toHaveLength(3);
+
+    vi.setSystemTime(NOON + 60_000);
+    expect((await send()).status).toBe(202);
+  });
+
+  it('counts every event of a batch', async () => {
+    const { send } = limited();
+    expect((await send(3)).status).toBe(202);
+    expect((await send()).status).toBe(429);
+  });
+
+  it('limits each key on its own', async () => {
+    const { send } = limited();
+    const other = await createKey(memory.storage, {
+      type: 'ingest',
+      name: 'android',
+      projectIds: [projectId],
+    });
+    await send(3);
+    expect((await send()).status).toBe(429);
+    expect((await send(1, other.key)).status).toBe(202);
+  });
+
+  it('does not touch the database for a flood on a known key', async () => {
+    const { send } = limited();
+    const findKey = vi.spyOn(memory.storage, 'findKeyByHash');
+    const addDropped = vi.spyOn(memory.storage, 'addDropped');
+    for (let i = 0; i < 50; i++) await send();
+    expect(findKey).toHaveBeenCalledTimes(1);
+    expect(addDropped).toHaveBeenCalledTimes(1);
+
+    // The drops since the first save are added to the next one.
+    vi.setSystemTime(NOON + 10_000);
+    await send();
+    expect(memory.usage.dropped).toBe(48);
+  });
+
+  it('keeps accepting when the limiter itself fails', async () => {
+    const rateLimiter: RateLimiter = { take: () => Promise.reject(new Error('limiter down')) };
+    expect((await start({ rateLimiter }).send()).status).toBe(202);
+    expect(onError).toHaveBeenCalledOnce();
+  });
+});
+
+describe('daily quota', () => {
+  it('drops and counts events over the quota, then refuses until midnight UTC', async () => {
+    const { app, send } = start({ limits: { maxEventsPerDay: 2 } });
+    // Accepted before the quota is known to be used up; the third event is not stored.
+    expect((await send(3)).status).toBe(202);
+    expect(memory.events).toHaveLength(2);
+
+    const refused = await send();
+    expect(refused.status).toBe(429);
+    expect(refused.headers.get('retry-after')).toBe(String(12 * 60 * 60));
+    expect(await errorCode(refused)).toBe('quota_exceeded');
+
+    const usage = await app.fetch(
+      new Request(`${BASE}/projects/${projectId}/usage`, {
+        headers: { authorization: `Bearer ${readKey}` },
+      }),
+    );
+    expect(await usage.json()).toEqual({
+      date: '2026-01-01',
+      stored: 2,
+      dropped: 1,
+      maxEventsPerDay: 2,
+    });
+
+    vi.setSystemTime(NOON + 12 * 60 * 60 * 1000);
+    memory.usage.stored = 0;
+    expect((await send()).status).toBe(202);
+    expect(memory.events).toHaveLength(3);
+  });
+});
+
+describe('key cache', () => {
+  it('stops accepting a revoked ingest key within a minute, and a read key at once', async () => {
+    const { app, send } = start();
+    const read = async () =>
+      (
+        await app.fetch(
+          new Request(`${BASE}/projects`, { headers: { authorization: `Bearer ${readKey}` } }),
+        )
+      ).status;
+    expect([(await send()).status, await read()]).toEqual([202, 200]);
+
+    const { findKeyByHash } = memory.storage;
+    memory.storage.findKeyByHash = async (hash) => {
+      const record = await findKeyByHash(hash);
+      return record && { ...record, revokedAt: NOON };
+    };
+    expect([(await send()).status, await read()]).toEqual([202, 401]);
+    vi.setSystemTime(NOON + 60_000);
+    expect((await send()).status).toBe(401);
+  });
+});
+
+describe('retention', () => {
+  const DAY = 86_400_000;
+
+  it('deletes in batches until nothing old is left', async () => {
+    const deleteExpired = vi
+      .spyOn(memory.storage, 'deleteExpired')
+      .mockResolvedValueOnce({ events: 1000, issues: 4 })
+      .mockResolvedValueOnce({ events: 20, issues: 0 });
+    const { app } = start({ retention: { eventDays: 7, issueDays: 14 } });
+    expect(await app.runMaintenance()).toEqual({ events: 1020, issues: 4, complete: true });
+    expect(deleteExpired).toHaveBeenCalledTimes(2);
+    expect(deleteExpired).toHaveBeenCalledWith({
+      eventsBefore: NOON - 7 * DAY,
+      issuesBefore: NOON - 14 * DAY,
+      limit: 1000,
+    });
+  });
+
+  it('leaves the rest of a large backlog to the next run', async () => {
+    vi.spyOn(memory.storage, 'deleteExpired').mockResolvedValue({ events: 1000, issues: 0 });
+    expect(await start().app.runMaintenance()).toMatchObject({ events: 40_000, complete: false });
+  });
+
+  it('rejects settings that would delete issues before their events', () => {
+    expect(() => start({ retention: { eventDays: 30, issueDays: 7 } })).toThrow('issueDays');
+  });
+});

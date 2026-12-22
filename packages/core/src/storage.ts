@@ -59,6 +59,28 @@ export interface StoredEvent {
 export interface RecordEventInput {
   issue: NewIssue;
   event: Omit<StoredEvent, 'issueId'>;
+  /** Events the project may store on the UTC day the event arrived. */
+  maxEventsPerDay: number;
+}
+
+export type RecordEventResult = 'stored' | 'duplicate' | 'over_quota';
+
+/** Days since the Unix epoch, in UTC. */
+export type Day = number;
+
+export interface Usage {
+  stored: number;
+  /** Approximate: drops are counted in groups, to keep a flood from causing database writes. */
+  dropped: number;
+}
+
+export interface ExpiryRequest {
+  /** Delete events received before this time. */
+  eventsBefore: number;
+  /** Delete issues last seen before this time, unless they still have events. */
+  issuesBefore: number;
+  /** The most events, and the most issues, to delete in this call. */
+  limit: number;
 }
 
 /** Position after the last item of a page. Lists are ordered by time, then ID, newest first. */
@@ -96,9 +118,13 @@ export interface StorageAdapter {
 
   /**
    * Stores an event and adds it to its issue, creating the issue if needed, in one transaction.
-   * An event ID the project already has changes nothing and returns duplicate: true.
+   * Nothing changes when the project already has the event ID, or has used up its daily quota.
    */
-  recordEvent(input: RecordEventInput): Promise<{ duplicate: boolean }>;
+  recordEvent(input: RecordEventInput): Promise<RecordEventResult>;
+  addDropped(projectId: string, day: Day, count: number): Promise<void>;
+  getUsage(projectId: string, day: Day): Promise<Usage>;
+  /** Deletes one batch of old data. The caller repeats it until less than `limit` is deleted. */
+  deleteExpired(request: ExpiryRequest): Promise<{ events: number; issues: number }>;
 
   listProjects(ids: readonly string[]): Promise<Project[]>;
   listIssues(projectId: string, page: PageRequest): Promise<Page<Issue>>;

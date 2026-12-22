@@ -3,6 +3,7 @@ export class HttpError extends Error {
     readonly status: number,
     readonly code: string,
     message: string,
+    readonly headers: Record<string, string> = {},
   ) {
     super(message);
   }
@@ -21,7 +22,10 @@ export function json(body: unknown, status = 200, headers: Record<string, string
 }
 
 export function errorResponse(error: HttpError, headers?: Record<string, string>): Response {
-  return json({ error: { code: error.code, message: error.message } }, error.status, headers);
+  return json({ error: { code: error.code, message: error.message } }, error.status, {
+    ...headers,
+    ...error.headers,
+  });
 }
 
 /** Reads a body, stopping as soon as it passes the limit whatever Content-Length claims. */

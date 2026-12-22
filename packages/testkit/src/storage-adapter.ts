@@ -14,6 +14,7 @@ export interface StorageAdapterTestOptions {
 }
 
 const T0 = Date.UTC(2026, 0, 1);
+const DAY_MS = 86_400_000;
 const hexId = () => crypto.randomUUID().replaceAll('-', '');
 
 /** The behaviour every StorageAdapter must have. Call it from a Vitest test file. */
@@ -34,7 +35,9 @@ export function runStorageAdapterTests({ name, createStorage }: StorageAdapterTe
       issueId?: string;
       eventId?: string;
       occurredAt?: number;
+      receivedAt?: number;
       release?: string;
+      maxEventsPerDay?: number;
     }
 
     function occurrence(projectId: string, overrides: Overrides = {}): RecordEventInput {
@@ -53,7 +56,7 @@ export function runStorageAdapterTests({ name, createStorage }: StorageAdapterTe
           id,
           projectId,
           occurredAt,
-          receivedAt: occurredAt + 5,
+          receivedAt: overrides.receivedAt ?? occurredAt + 5,
           payload: {
             eventId: id,
             timestamp: new Date(occurredAt).toISOString(),
@@ -63,6 +66,7 @@ export function runStorageAdapterTests({ name, createStorage }: StorageAdapterTe
             tags: { feature: 'checkout' },
           },
         },
+        maxEventsPerDay: overrides.maxEventsPerDay ?? 1000,
       };
     }
 
@@ -127,7 +131,7 @@ export function runStorageAdapterTests({ name, createStorage }: StorageAdapterTe
     it('creates an issue from its first event', async () => {
       const project = await newProject();
       const input = occurrence(project.id, { release: '1.0.0' });
-      expect(await storage.recordEvent(input)).toEqual({ duplicate: false });
+      expect(await storage.recordEvent(input)).toBe('stored');
 
       expect(await storage.getIssue(input.issue.id)).toEqual({
         ...input.issue,
@@ -169,12 +173,12 @@ export function runStorageAdapterTests({ name, createStorage }: StorageAdapterTe
       const input = occurrence(project.id);
       await storage.recordEvent(input);
       const retry = { ...input, event: { ...input.event, occurredAt: T0 + 999 } };
-      expect(await storage.recordEvent(retry)).toEqual({ duplicate: true });
+      expect(await storage.recordEvent(retry)).toBe('duplicate');
       expect(await storage.getIssue(input.issue.id)).toMatchObject({ eventCount: 1, lastSeen: T0 });
 
       // Grouping rules may have changed between tries; no empty issue may appear.
       const regrouped = occurrence(project.id, { eventId: input.event.id });
-      expect(await storage.recordEvent(regrouped)).toEqual({ duplicate: true });
+      expect(await storage.recordEvent(regrouped)).toBe('duplicate');
       expect(await storage.getIssue(regrouped.issue.id)).toBeNull();
     });
 
@@ -183,7 +187,7 @@ export function runStorageAdapterTests({ name, createStorage }: StorageAdapterTe
       const issueId = hexId();
       const inputs = Array.from({ length: 10 }, () => occurrence(project.id, { issueId }));
       const results = await Promise.all([...inputs, ...inputs].map((i) => storage.recordEvent(i)));
-      expect(results.filter((r) => r.duplicate)).toHaveLength(10);
+      expect(results.filter((r) => r === 'duplicate')).toHaveLength(10);
       expect(await storage.getIssue(issueId)).toMatchObject({ eventCount: 10 });
     });
 
@@ -191,8 +195,8 @@ export function runStorageAdapterTests({ name, createStorage }: StorageAdapterTe
       const [a, b] = [await newProject('A'), await newProject('B')];
       const inA = occurrence(a.id);
       const inB = occurrence(b.id, { eventId: inA.event.id });
-      expect(await storage.recordEvent(inA)).toEqual({ duplicate: false });
-      expect(await storage.recordEvent(inB)).toEqual({ duplicate: false });
+      expect(await storage.recordEvent(inA)).toBe('stored');
+      expect(await storage.recordEvent(inB)).toBe('stored');
 
       expect((await storage.listIssues(a.id, { limit: 10 })).items.map((i) => i.id)).toEqual([
         inA.issue.id,
@@ -228,6 +232,75 @@ export function runStorageAdapterTests({ name, createStorage }: StorageAdapterTe
       expect(ids).toHaveLength(4);
       expect(new Set(ids)).toEqual(new Set(inputs.map((i) => i.event.id)));
       expect(ids[0]).toBe(inputs[3]?.event.id);
+    });
+
+    it('stops storing at the daily quota, and starts again the next day', async () => {
+      const [a, b] = [await newProject('A'), await newProject('B')];
+      const today = Math.floor(T0 / DAY_MS);
+      const quota = { maxEventsPerDay: 2 };
+      const first = occurrence(a.id, quota);
+      expect(await storage.recordEvent(first)).toBe('stored');
+      expect(await storage.recordEvent(occurrence(a.id, quota))).toBe('stored');
+
+      const extra = occurrence(a.id, quota);
+      expect(await storage.recordEvent(extra)).toBe('over_quota');
+      expect(await storage.getEvent(extra.event.id, [a.id])).toBeNull();
+      expect(await storage.getIssue(extra.issue.id)).toBeNull();
+      // An existing issue must not count an event that was not stored.
+      const onKnownIssue = occurrence(a.id, { ...quota, issueId: first.issue.id });
+      expect(await storage.recordEvent(onKnownIssue)).toBe('over_quota');
+      expect(await storage.getIssue(first.issue.id)).toMatchObject({ eventCount: 1 });
+
+      expect(await storage.recordEvent(first)).toBe('duplicate');
+      expect(await storage.getUsage(a.id, today)).toEqual({ stored: 2, dropped: 0 });
+      expect(await storage.recordEvent(occurrence(b.id, quota))).toBe('stored');
+      const tomorrow = occurrence(a.id, { ...quota, occurredAt: T0 + DAY_MS });
+      expect(await storage.recordEvent(tomorrow)).toBe('stored');
+    });
+
+    it('never passes the quota with concurrent events', async () => {
+      const project = await newProject();
+      const inputs = Array.from({ length: 10 }, () =>
+        occurrence(project.id, { maxEventsPerDay: 4 }),
+      );
+      const results = await Promise.all(inputs.map((input) => storage.recordEvent(input)));
+      expect(results.filter((result) => result === 'stored')).toHaveLength(4);
+      expect((await storage.listIssues(project.id, { limit: 20 })).items).toHaveLength(4);
+    });
+
+    it('counts dropped events next to stored ones', async () => {
+      const project = await newProject();
+      const today = Math.floor(T0 / DAY_MS);
+      expect(await storage.getUsage(project.id, today)).toEqual({ stored: 0, dropped: 0 });
+      await storage.addDropped(project.id, today, 3);
+      await storage.recordEvent(occurrence(project.id));
+      await storage.addDropped(project.id, today, 4);
+      expect(await storage.getUsage(project.id, today)).toEqual({ stored: 1, dropped: 7 });
+    });
+
+    it('deletes old events in batches, then the issues they leave empty', async () => {
+      const project = await newProject();
+      const old = T0 - 100 * DAY_MS;
+      const expired = [0, 1, 2].map((n) => occurrence(project.id, { occurredAt: old + n }));
+      const recent = occurrence(project.id);
+      // Reported late by a device that was offline: the event is new although the error is old.
+      const late = occurrence(project.id, { occurredAt: old, receivedAt: T0 });
+      for (const input of [...expired, recent, late]) await storage.recordEvent(input);
+
+      // Old enough to lose its events, but not yet to be deleted itself.
+      const request = { eventsBefore: T0 - 30 * DAY_MS, issuesBefore: old - DAY_MS, limit: 2 };
+      expect(await storage.deleteExpired(request)).toEqual({ events: 2, issues: 0 });
+      expect(await storage.deleteExpired(request)).toEqual({ events: 1, issues: 0 });
+      expect(await storage.deleteExpired(request)).toEqual({ events: 0, issues: 0 });
+      const emptied = expired[0]?.issue.id ?? '';
+      expect(await storage.getIssue(emptied)).toMatchObject({ eventCount: 1 });
+      expect((await storage.listEvents(emptied, { limit: 5 })).items).toEqual([]);
+
+      const later = { ...request, issuesBefore: T0 - 90 * DAY_MS, limit: 10 };
+      expect(await storage.deleteExpired(later)).toEqual({ events: 0, issues: 3 });
+      const left = (await storage.listIssues(project.id, { limit: 10 })).items.map((i) => i.id);
+      expect(new Set(left)).toEqual(new Set([recent.issue.id, late.issue.id]));
+      expect(await storage.getEvent(late.event.id, [project.id])).not.toBeNull();
     });
 
     it('returns null for an unknown issue', async () => {
