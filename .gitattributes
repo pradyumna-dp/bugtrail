@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.png binary
+*.jar binary
+*.generated.ts linguist-generated=true

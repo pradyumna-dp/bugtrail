@@ -1,0 +1,37 @@
+{
+  "events": [
+    {
+      "eventId": "3f0c9a52-7d0e-4f0e-9a51-0d6c1b8f2a11",
+      "timestamp": "2026-12-22T10:00:00.000Z",
+      "platform": "web",
+      "release": "2.4.1",
+      "environment": "production",
+      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
+      "userId": "user-42",
+      "error": {
+        "type": "TypeError",
+        "message": "Cannot read properties of undefined (reading 'total')",
+        "frames": [
+          {
+            "function": "applyCoupon",
+            "file": "https://shop.example.com/assets/checkout.js",
+            "line": 42,
+            "column": 17
+          },
+          {
+            "function": "submit",
+            "file": "https://shop.example.com/assets/checkout.js",
+            "line": 88,
+            "column": 5
+          }
+        ]
+      },
+      "context": {
+        "url": "https://shop.example.com/checkout",
+        "userAgent": "Mozilla/5.0",
+        "online": true
+      },
+      "tags": { "feature": "checkout" }
+    }
+  ]
+}

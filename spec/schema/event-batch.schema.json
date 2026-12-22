@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Bugtrail native event batch",
+  "description": "Body of POST /api/v1/events. Unknown fields are ignored, so newer SDKs can talk to older servers.",
+  "type": "object",
+  "required": ["events"],
+  "properties": {
+    "events": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/event" } }
+  },
+  "$defs": {
+    "event": {
+      "type": "object",
+      "required": ["eventId", "timestamp", "platform", "error"],
+      "properties": {
+        "eventId": {
+          "description": "UUID created by the SDK. Resending the same ID never stores or counts an event twice.",
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+        },
+        "timestamp": {
+          "description": "When the error happened, in UTC.",
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        },
+        "platform": {
+          "enum": ["web", "android", "ios", "desktop", "node", "java", "go", "rust"]
+        },
+        "release": { "type": "string", "maxLength": 200 },
+        "environment": { "type": "string", "maxLength": 200 },
+        "traceId": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
+        "userId": { "type": "string", "maxLength": 200 },
+        "installId": { "type": "string", "maxLength": 200 },
+        "error": {
+          "type": "object",
+          "required": ["type", "message"],
+          "properties": {
+            "type": { "type": "string", "minLength": 1, "maxLength": 200 },
+            "message": { "type": "string" },
+            "frames": {
+              "description": "Stack frames, with the frame that threw first.",
+              "type": "array",
+              "items": { "$ref": "#/$defs/frame" }
+            }
+          }
+        },
+        "context": {
+          "description": "Facts about where the error happened, such as url and userAgent.",
+          "type": "object",
+          "maxProperties": 50,
+          "additionalProperties": { "type": ["string", "number", "boolean"] }
+        },
+        "tags": {
+          "type": "object",
+          "maxProperties": 50,
+          "additionalProperties": { "type": "string" }
+        }
+      }
+    },
+    "frame": {
+      "type": "object",
+      "properties": {
+        "function": { "type": "string" },
+        "file": { "type": "string" },
+        "line": { "type": "integer", "minimum": 0 },
+        "column": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}
