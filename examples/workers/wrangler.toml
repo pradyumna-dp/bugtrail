@@ -7,3 +7,14 @@ compatibility_date = "2026-12-01"
 binding = "DB"
 database_name = "bugtrail"
 database_id = "00000000-0000-0000-0000-000000000000"
+
+# Events a minute for each ingest key, in each Cloudflare location. The namespace ID must be unique
+# in your Cloudflare account.
+[[ratelimits]]
+name = "INGEST_LIMITER"
+namespace_id = "1001"
+simple = { limit = 100, period = 60 }
+
+# Deletes expired data, every hour.
+[triggers]
+crons = ["17 * * * *"]

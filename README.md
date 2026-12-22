@@ -4,7 +4,8 @@ Open-source error tracking for serverless. Your errors stay in your own cloud.
 
 > **Early development.** One path works so far, on your own machine: a browser error travels from the
 > web SDK through a Cloudflare Worker into D1, is grouped into an issue, and is read back through the
-> API. There are no rate limits or retention yet, so do not deploy it publicly.
+> API. Rate limits, a daily quota and retention are in place, but there is no deployment tool, UI or
+> queue yet.
 
 ## Try it locally
 
@@ -23,6 +24,9 @@ Press the buttons on the page, then list the grouped issues:
 ```sh
 pnpm --dir examples/workers show-issues
 ```
+
+After pulling a change that adds a migration, run the seed command again. It upgrades the local
+database, keeps its data, and creates a new project and keys.
 
 ## Packages
 
