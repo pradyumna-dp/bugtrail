@@ -11,10 +11,26 @@ export interface WorkerContext {
   waitUntil(promise: Promise<unknown>): void;
 }
 
+/** The parts of a queue message that Bugtrail uses. */
+export interface WorkerMessage {
+  readonly body: unknown;
+  /** How many times it was delivered, starting at 1. */
+  readonly attempts: number;
+  ack(): void;
+  retry(options: { delaySeconds: number }): void;
+}
+
 export interface BugtrailWorker<Env> {
   fetch(request: Request, env: Env, context: WorkerContext): Promise<Response>;
+  /** Consumes the event queue. It also accepts jobs replayed from the dead-letter queue. */
+  queue(batch: { readonly messages: readonly WorkerMessage[] }, env: Env): Promise<void>;
   /** Runs on the Worker's cron triggers and deletes data past its retention period. */
   scheduled(controller: unknown, env: Env, context: WorkerContext): Promise<void>;
+}
+
+/** 30 seconds, then twice as long each time, up to an hour. */
+function retryDelay(attempts: number): number {
+  return Math.min(30 * 2 ** (attempts - 1), 3600);
 }
 
 /**
@@ -41,6 +57,19 @@ export function createWorker<Env extends object>(
         waitUntil: (promise) => context.waitUntil(promise),
       });
     },
+    async queue(batch, env) {
+      // One at a time: D1 runs one query at a time anyway. Each message succeeds or fails alone.
+      for (const message of batch.messages) {
+        try {
+          await instance(env).processJob(message.body);
+          message.ack();
+        } catch {
+          // processJob has already reported the error.
+          message.retry({ delaySeconds: retryDelay(message.attempts) });
+        }
+      }
+    },
+
     async scheduled(_controller, env) {
       const result = await instance(env).runMaintenance();
       console.log('[bugtrail] deleted expired data', JSON.stringify(result));
