@@ -1,21 +1,26 @@
 import { type Frame, parseStack } from './stack.js';
 
+export type Platform = 'web' | 'node';
+
+export type Context = Record<string, string | number | boolean>;
+
 /** The native event format, as described by spec/schema/event-batch.schema.json. */
-export interface WebEvent {
+export interface SdkEvent {
   eventId: string;
   timestamp: string;
-  platform: 'web';
+  platform: Platform;
   release?: string;
   environment?: string;
   userId?: string;
   error: { type: string; message: string; frames: Frame[] };
-  context: Record<string, string | number | boolean>;
+  context: Context;
   tags?: Record<string, string>;
 }
 
 const MAX_MESSAGE = 4096;
+const MAX_CAUSE = 500;
 
-export function describeError(thrown: unknown, fallbackType: string): WebEvent['error'] {
+export function describeError(thrown: unknown, fallbackType: string): SdkEvent['error'] {
   // Checked by shape too: an error from another frame is not an instanceof this frame's Error.
   if (thrown instanceof Error || (isObject(thrown) && typeof thrown.message === 'string')) {
     const { name, message, stack } = thrown as Partial<Error>;
@@ -26,6 +31,13 @@ export function describeError(thrown: unknown, fallbackType: string): WebEvent['
     };
   }
   return { type: fallbackType, message: describeValue(thrown).slice(0, MAX_MESSAGE), frames: [] };
+}
+
+/** What an error says caused it, as one line. */
+export function describeCause(thrown: unknown): string | undefined {
+  if (!isObject(thrown) || thrown.cause === undefined || thrown.cause === null) return undefined;
+  const { type, message } = describeError(thrown.cause, '');
+  return (type ? `${type}: ${message}` : message).slice(0, MAX_CAUSE);
 }
 
 function describeValue(value: unknown): string {

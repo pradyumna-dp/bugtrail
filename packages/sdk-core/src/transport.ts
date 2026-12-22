@@ -1,4 +1,4 @@
-import type { WebEvent } from './event.js';
+import type { SdkEvent } from './event.js';
 
 const MAX_QUEUED = 30;
 const RETRY_DELAYS_MS = [1000, 3000, 9000];
@@ -9,8 +9,20 @@ const REQUEST_TIMEOUT_MS = 10_000;
 /** Browsers refuse keepalive requests above 64 KB. */
 const MAX_KEEPALIVE_BYTES = 60_000;
 
+export interface TransportOptions {
+  /**
+   * True waits through failures and rate limits, for a page or server that stays around. False gives
+   * up quickly and drops what is waiting, for code that has seconds to live.
+   */
+  patient: boolean;
+  /** Lets a request outlive the page that sent it. Browsers only. */
+  keepalive?: boolean;
+  /** Replaces the global fetch. */
+  fetch?: (url: string, init: RequestInit) => Promise<Response>;
+}
+
 export interface Transport {
-  send(event: WebEvent): void;
+  send(event: SdkEvent): void;
   /** Resolves once nothing is waiting to be sent, or after the timeout. */
   idle(timeoutMs: number): Promise<void>;
 }
@@ -19,31 +31,39 @@ export interface Transport {
  * Sends events one at a time. A failing server gets a few retries with growing waits, then the
  * event is dropped and sending pauses. The queue is capped, so an error loop stays cheap.
  */
-export function createTransport(endpoint: string, key: string): Transport {
-  const queue: WebEvent[] = [];
+export function createTransport(
+  endpoint: string,
+  key: string,
+  options: TransportOptions,
+): Transport {
+  const { patient } = options;
+  const retryDelays = patient ? RETRY_DELAYS_MS : [500];
+  const queue: SdkEvent[] = [];
   let running: Promise<void> | null = null;
 
   async function drain() {
     for (let event = queue.shift(); event; event = queue.shift()) {
       const delivered = await deliver(event);
-      if (!delivered) await sleep(PAUSE_MS);
+      if (delivered) continue;
+      if (patient) await sleep(PAUSE_MS, true);
+      else queue.length = 0;
     }
   }
 
-  /** Returns false when the server could not be reached or kept failing. */
-  async function deliver(event: WebEvent): Promise<boolean> {
+  /** Returns false when the server could not be reached, kept failing or asked us to wait too long. */
+  async function deliver(event: SdkEvent): Promise<boolean> {
     const body = JSON.stringify({ events: [event] });
     for (let attempt = 0; ; attempt++) {
       const response = await post(body);
       const status = response?.status ?? 0;
       // A refusal such as 401 will not change on a retry, so the event is dropped.
       if (status > 0 && status < 500 && status !== 429) return true;
-      const delay = RETRY_DELAYS_MS[attempt];
-      if (delay === undefined) return false;
+      const delay = retryDelays[attempt];
+      if (delay === undefined || (status === 429 && !patient)) return false;
       // Spread out, so many browsers do not all return at the same moment.
       if (response && status === 429)
-        await sleep(requestedWait(response) * (1 + Math.random() / 5));
-      else await sleep(delay * (0.5 + Math.random() / 2));
+        await sleep(requestedWait(response) * (1 + Math.random() / 5), true);
+      else await sleep(delay * (0.5 + Math.random() / 2), true);
     }
   }
 
@@ -51,13 +71,16 @@ export function createTransport(endpoint: string, key: string): Transport {
     const abort = new AbortController();
     const timer = setTimeout(() => abort.abort(), REQUEST_TIMEOUT_MS);
     try {
-      return await fetch(endpoint, {
+      const send = options.fetch ?? fetch;
+      return await send(endpoint, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-bugtrail-key': key },
         body,
-        credentials: 'omit',
         // Lets the request finish when the error happens as the page closes.
-        keepalive: new Blob([body]).size < MAX_KEEPALIVE_BYTES,
+        ...(options.keepalive && {
+          credentials: 'omit',
+          keepalive: new Blob([body]).size < MAX_KEEPALIVE_BYTES,
+        }),
         signal: abort.signal,
       });
     } catch {
@@ -87,6 +110,12 @@ function requestedWait(response: Response): number {
   return seconds > 0 ? Math.min(seconds * 1000, MAX_WAIT_MS) : PAUSE_MS;
 }
 
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+/** With `background`, a Node process that has nothing else to do does not stay up for this. */
+function sleep(ms: number, background = false): Promise<void> {
+  return new Promise((resolve) => {
+    const timer: unknown = setTimeout(resolve, ms);
+    if (background && typeof timer === 'object' && timer && 'unref' in timer) {
+      (timer as { unref(): void }).unref();
+    }
+  });
 }

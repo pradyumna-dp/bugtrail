@@ -30,4 +30,7 @@ pauses for a minute. At most 30 events wait in memory; more are dropped.
 
 `flush()` waits up to five seconds for pending events; pass another limit in milliseconds.
 
-Scrubbing currently happens on the server only, so events leave the browser unscrubbed.
+Private data is removed on the server, after the event has left the browser. `beforeSend` sees every event first and
+can change it, or drop it by returning null.
+
+Using React? Take [bugtrail-sdk-react](https://www.npmjs.com/package/bugtrail-sdk-react) instead.

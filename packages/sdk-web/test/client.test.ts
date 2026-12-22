@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import formats from 'ajv-formats';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { type BugtrailClient, type BugtrailOptions, init, type WebEvent } from '../src/index.js';
+import { type BugtrailClient, type BugtrailOptions, init, type SdkEvent } from '../src/index.js';
 
 const schemaPath = resolve(import.meta.dirname, '../../../spec/schema/event-batch.schema.json');
 const ajv = new Ajv2020({ allowUnionTypes: true });
@@ -19,7 +19,7 @@ const start = (options: Partial<BugtrailOptions> = {}) => {
 };
 const respond = (status: number) => async () => new Response('{}', { status });
 const bodies = () => server.mock.calls.map(([, init]) => JSON.parse(String(init?.body)));
-const sent = (): WebEvent[] => bodies().flatMap((body) => body.events);
+const sent = (): SdkEvent[] => bodies().flatMap((body) => body.events);
 
 beforeEach(() => {
   vi.useFakeTimers();

@@ -29,5 +29,8 @@
     "ajv-formats": "catalog:",
     "happy-dom": "catalog:",
     "vitest": "catalog:"
+  },
+  "dependencies": {
+    "bugtrail-sdk-core": "workspace:*"
   }
 }
