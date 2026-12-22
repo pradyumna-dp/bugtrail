@@ -1,6 +1,6 @@
 {
   "name": "bugtrail-ui",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "The Bugtrail web interface, as static files",
   "license": "MIT",
   "repository": {

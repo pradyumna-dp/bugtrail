@@ -1,6 +1,6 @@
 {
   "name": "bugtrail-queue-cloudflare",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Queues Bugtrail events with Cloudflare Queues",
   "license": "MIT",
   "repository": {

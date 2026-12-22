@@ -1,5 +1,13 @@
 # bugtrail-sdk-web
 
+Reports errors from web apps to your own [Bugtrail](https://github.com/pradyumna-dp/bugtrail).
+
+```sh
+npm install bugtrail-sdk-web
+```
+
+Create an ingest key in Bugtrail, then add this to your app's first file:
+
 ```ts
 import { init } from 'bugtrail-sdk-web';
 

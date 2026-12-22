@@ -1,6 +1,6 @@
 {
   "name": "bugtrail-core",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Bugtrail core: ingest, grouping, scrubbing and the read API",
   "license": "MIT",
   "repository": {

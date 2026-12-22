@@ -1,6 +1,6 @@
 {
   "name": "bugtrail-sdk-web",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Bugtrail error reporting for web apps",
   "license": "MIT",
   "repository": {

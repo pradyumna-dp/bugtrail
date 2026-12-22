@@ -3,10 +3,26 @@
 Open-source error tracking for serverless. Your errors stay in your own cloud.
 
 > **Early development.** Bugtrail collects errors from web apps on Cloudflare Workers and D1, groups them
-> into issues and shows them in a web interface with statuses, charts and accounts. Android, source maps
-> and other platforms are still to come, and the packages are not on npm yet.
+> into issues and shows them in a web interface with statuses, charts and accounts. Source maps, Android
+> and other platforms are still to come.
 
-## Try it locally
+## Get started
+
+You need Node 22.19 or newer and a Cloudflare account; the free plan is enough.
+
+```sh
+npx create-bugtrail my-errors
+cd my-errors
+npm install
+npx wrangler login
+npx bugtrail deploy
+npx bugtrail user invite you@example.com --owner --remote
+```
+
+The last command prints a link. Open it, choose a password and create your first project. The page then shows
+the code to add to your web app, with [bugtrail-sdk-web](packages/sdk-web).
+
+## Try it from this repository
 
 You need Node 22.19 or newer and pnpm.
 
@@ -53,8 +69,8 @@ The event format is described in [spec](spec).
 `pnpm test:template` packs every package, creates a project from them outside this repository and sends
 an error through it.
 
-Run `pnpm changeset` to describe a change that users will notice. All packages share one version. To
-release, run `pnpm changeset version`, commit, then `pnpm build` and `pnpm changeset publish`.
+Run `pnpm changeset` to describe a change that users will notice. [Releasing](docs/releasing.md) explains the
+rest.
 
 ## Licence
 
