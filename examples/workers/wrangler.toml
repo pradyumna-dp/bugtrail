@@ -1,0 +1,9 @@
+name = "bugtrail-example"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+# Local development only: replace the ID with that of a real D1 database before deploying.
+[[d1_databases]]
+binding = "DB"
+database_name = "bugtrail"
+database_id = "00000000-0000-0000-0000-000000000000"
