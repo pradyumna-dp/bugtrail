@@ -1,5 +1,8 @@
 packages:
   - packages/*
+  - examples/node
+  - examples/react
+  - examples/shop-worker
   - examples/web
   - examples/workers
 
