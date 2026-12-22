@@ -1,0 +1,285 @@
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { d1Storage } from 'bugtrail-storage-d1';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PLACEHOLDER_ID, readProject } from '../src/config.js';
+import { type OpenDatabase, openDatabase } from '../src/database.js';
+import { type Context, run } from '../src/run.js';
+import { deployedUrl, type WranglerResult } from '../src/wrangler.js';
+
+const REAL_ID = '11111111-2222-3333-4444-555555555555';
+const TOML = `name = "my-errors"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "my-errors"
+database_id = "${PLACEHOLDER_ID}"
+`;
+const QUEUES = `
+[[queues.producers]]
+binding = "EVENTS"
+queue = "my-errors-events"
+
+[[queues.consumers]]
+queue = "my-errors-events"
+dead_letter_queue = "my-errors-events-dead"
+`;
+
+let cwd: string;
+let printed: string[];
+let connection: Promise<OpenDatabase> | undefined;
+const confirm = vi.fn<Context['terminal']['confirm']>();
+
+beforeEach(() => {
+  cwd = mkdtempSync(join(tmpdir(), 'bugtrail-cli-'));
+  writeFileSync(join(cwd, 'wrangler.toml'), TOML);
+  printed = [];
+  connection = undefined;
+  confirm.mockReset().mockResolvedValue(true);
+});
+afterEach(async () => {
+  await (await connection)?.close();
+  rmSync(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+});
+
+/** The real local database. It is slow to start, so one test's commands share a connection. */
+const openLocal: Context['openDatabase'] = async (project, remote) => {
+  if (remote) return openDatabase(project, remote);
+  connection ??= openDatabase(project, false);
+  return { db: (await connection).db, close: async () => {} };
+};
+
+/** Stands in for Cloudflare, and notes everything that would change it. */
+function cloudflare(
+  options: { accounts?: object[]; databases?: string[]; loggedIn?: boolean } = {},
+) {
+  const { accounts = [{ name: 'Mine', id: 'a1' }], databases = [], loggedIn = true } = options;
+  const queues: string[] = [];
+  const changes: string[] = [];
+  const ok = (value: unknown = ''): WranglerResult => ({ code: 0, stdout: JSON.stringify(value) });
+  const wrangler: Context['wrangler'] = {
+    async capture(args) {
+      const [group, action, name = ''] = args;
+      if (group === 'whoami') return loggedIn ? ok({ accounts }) : { code: 1, stdout: '{}' };
+      const command = `${group} ${action}`;
+      if (command === 'd1 list') return ok(databases.map((d) => ({ name: d, uuid: REAL_ID })));
+      if (command === 'queues info') return queues.includes(name) ? ok() : { code: 1, stdout: '' };
+      changes.push(args.join(' '));
+      if (command === 'd1 create') databases.push(name);
+      if (command === 'queues create') queues.push(name);
+      return ok();
+    },
+    async deploy() {
+      changes.push('deploy');
+      return 'https://my-errors.me.workers.dev';
+    },
+  };
+  return { wrangler, changes };
+}
+
+function start(overrides: Partial<Context> = {}) {
+  const context: Context = {
+    cwd,
+    terminal: { print: (text) => void printed.push(text), confirm },
+    wrangler: cloudflare().wrangler,
+    openDatabase: openLocal,
+    fetch: async () => new Response('{"status":"ok"}'),
+    wait: async () => {},
+    ...overrides,
+  };
+  return (...args: string[]) => run(args, context);
+}
+const lastJson = <T>() => JSON.parse(printed.at(-1) ?? '') as T;
+
+describe('deploy', () => {
+  /** The remote database, played by a local one. */
+  const remote = (changes: string[]): Context['openDatabase'] => {
+    return (project, isRemote) => {
+      expect(isRemote).toBe(true);
+      expect(project.database.id).toBe(REAL_ID);
+      changes.push('open database');
+      return openLocal(project, false);
+    };
+  };
+
+  it('creates what is missing, migrates, and only then deploys', async () => {
+    writeFileSync(join(cwd, 'wrangler.toml'), TOML + QUEUES);
+    const { wrangler, changes } = cloudflare();
+    await start({ wrangler, openDatabase: remote(changes) })('deploy');
+    expect(changes).toEqual([
+      'd1 create my-errors',
+      'queues create my-errors-events',
+      'queues create my-errors-events-dead',
+      'open database',
+      'deploy',
+    ]);
+    expect(readProject(cwd).database.id).toBe(REAL_ID);
+    expect(JSON.parse(readFileSync(join(cwd, 'bugtrail.json'), 'utf8'))).toEqual({
+      url: 'https://my-errors.me.workers.dev',
+    });
+    expect(printed.join('\n')).toContain('On the Cloudflare account Mine');
+
+    // An upgrade finds everything in place.
+    changes.length = 0;
+    await start({ wrangler, openDatabase: remote(changes) })('deploy', '--yes');
+    expect(changes).toEqual(['open database', 'deploy']);
+    expect(confirm).toHaveBeenCalledOnce();
+  });
+
+  it('uses a database that a failed attempt left behind', async () => {
+    const { wrangler, changes } = cloudflare({ databases: ['my-errors'] });
+    await start({ wrangler, openDatabase: remote(changes) })('deploy', '--yes');
+    expect(changes).toEqual(['open database', 'deploy']);
+    expect(printed.join('\n')).toContain('use the existing D1 database "my-errors"');
+  });
+
+  it.each([
+    ['the answer is no', false, 'Nothing was changed'],
+    ['nobody can answer', null, 'Pass --yes'],
+  ])('changes nothing when %s', async (_, answer, message) => {
+    confirm.mockResolvedValue(answer);
+    const { wrangler, changes } = cloudflare();
+    await expect(start({ wrangler })('deploy')).rejects.toThrow(message);
+    expect(changes).toEqual([]);
+    expect(readProject(cwd).database.id).toBe(PLACEHOLDER_ID);
+  });
+
+  it('explains a missing login, and an unclear account', async () => {
+    const out = cloudflare({ loggedIn: false }).wrangler;
+    await expect(start({ wrangler: out })('deploy')).rejects.toThrow('wrangler login');
+    const accounts = [
+      { name: 'Mine', id: 'a1' },
+      { name: 'Work', id: 'b2' },
+    ];
+    const { wrangler } = cloudflare({ accounts });
+    vi.stubEnv('CLOUDFLARE_ACCOUNT_ID', undefined);
+    await expect(start({ wrangler })('deploy')).rejects.toThrow('account_id = "b2" # Work');
+    vi.unstubAllEnvs();
+  });
+
+  it('reports a deployment that does not become healthy', async () => {
+    const { wrangler, changes } = cloudflare();
+    const fetch = async () => new Response('schema_outdated', { status: 503 });
+    const deploy = start({ wrangler, openDatabase: remote(changes), fetch });
+    await expect(deploy('deploy', '--yes')).rejects.toThrow('503: schema_outdated');
+  });
+
+  it('reads the address from the file wrangler writes', () => {
+    const line = (value: object) => JSON.stringify(value);
+    const targets = ['*.example.com/*', 'https://my-errors.me.workers.dev'];
+    const output = [line({ type: 'wrangler-session' }), line({ type: 'deploy', targets }), ''];
+    expect(deployedUrl(output.join('\n'))).toBe('https://my-errors.me.workers.dev');
+    expect(deployedUrl('')).toBeUndefined();
+  });
+});
+
+describe('projects and keys', () => {
+  it('asks for a migration first', async () => {
+    await expect(start()('project', 'list')).rejects.toThrow('Run "bugtrail migrate"');
+  });
+
+  it('creates, lists and revokes', async () => {
+    const bugtrail = start();
+    await bugtrail('migrate');
+    await bugtrail('project', 'create', 'My shop', '--origin', 'https://shop.example.com');
+    const text = printed.at(-1) ?? '';
+    expect(text).toMatch(/bt_ingest_\S+/);
+    expect(text).toMatch(/bt_read_\S+/);
+    expect(text).toContain("url: 'http://localhost:8787'");
+
+    await bugtrail('project', 'list', '--json');
+    const [project] = lastJson<{ id: string; name: string }[]>();
+    expect(project?.name).toBe('My shop');
+
+    await bugtrail('key', 'create', '--project', project?.id ?? '', '--name', 'android');
+    await bugtrail('key', 'list', '--json');
+    const keys = lastJson<{ id: string; name: string; allowedOrigins: string[] | null }[]>();
+    expect(keys.map((key) => key.name).sort()).toEqual(['android', 'read', 'web']);
+    expect(keys.find((key) => key.name === 'web')?.allowedOrigins).toEqual([
+      'https://shop.example.com',
+    ]);
+    expect(printed.at(-1)).not.toContain('hash');
+
+    const id = keys.find((key) => key.name === 'android')?.id ?? '';
+    confirm.mockResolvedValueOnce(false);
+    await expect(bugtrail('key', 'revoke', id)).rejects.toThrow('still works');
+    await bugtrail('key', 'revoke', id);
+    await bugtrail('key', 'list');
+    expect(printed.at(-1)?.match(/\(revoked\)/g)).toHaveLength(1);
+    await expect(bugtrail('key', 'revoke', id)).rejects.toThrow('revoked before');
+  });
+
+  it('creates nothing when an origin is wrong', async () => {
+    const bugtrail = start();
+    await bugtrail('migrate');
+    const create = bugtrail('project', 'create', 'X', '--origin', 'shop.example.com/');
+    await expect(create).rejects.toThrow('not an origin');
+    await bugtrail('project', 'list', '--json');
+    expect(lastJson()).toEqual([]);
+  });
+
+  it('prints issues without the control characters an event may carry', async () => {
+    const bugtrail = start();
+    await bugtrail('migrate');
+    await bugtrail('project', 'create', 'Shop', '--json');
+    const { project } = lastJson<{ project: { id: string } }>();
+    const { db } = await openLocal(readProject(cwd), false);
+    const eventId = crypto.randomUUID();
+    const error = { type: 'TypeError', message: 'bad\u001b[2J\u202e\nthing' };
+    await d1Storage(db).recordEvent({
+      issue: { id: 'i', fingerprint: 'f', culprit: 'submit (a.js)', ...error },
+      event: {
+        id: eventId,
+        projectId: project.id,
+        occurredAt: Date.UTC(2026, 0, 2, 3, 4),
+        receivedAt: Date.UTC(2026, 0, 2, 3, 4),
+        payload: { eventId, timestamp: '2026-01-02T03:04:00Z', platform: 'web', error },
+      },
+      contentHash: null,
+      repeatWindowMs: 0,
+      maxEventsPerDay: 10,
+    });
+    await bugtrail('issues');
+    expect(printed.at(-1)).toBe(
+      '     1x  2026-01-02 03:04  TypeError: bad [2J thing  in submit (a.js)',
+    );
+  });
+});
+
+it('keeps a separate local database in each project folder', async () => {
+  const other = mkdtempSync(join(tmpdir(), 'bugtrail-cli-'));
+  try {
+    writeFileSync(join(other, 'wrangler.toml'), TOML);
+    await start({ openDatabase })('migrate');
+    expect(existsSync(join(cwd, '.wrangler', 'state', 'v3', 'd1'))).toBe(true);
+    const elsewhere = start({ cwd: other, openDatabase });
+    await expect(elsewhere('project', 'list')).rejects.toThrow('not up to date');
+  } finally {
+    rmSync(other, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+});
+
+describe('usage', () => {
+  it('prints help without a project', async () => {
+    rmSync(join(cwd, 'wrangler.toml'));
+    await start()();
+    expect(printed.at(-1)).toContain('Usage: bugtrail');
+    await expect(start()('issues')).rejects.toThrow('No wrangler.toml here');
+  });
+
+  it.each([
+    [['explode'], 'Unknown command "explode"'],
+    [['project'], 'Unknown command "project"'],
+    [['deploy', '--force'], '--force'],
+    [['project', 'create', 'My', 'shop'], 'Unexpected "shop"'],
+  ])('explains %j', async (args, message) => {
+    await expect(start()(...args)).rejects.toThrow(message);
+  });
+
+  it('does not reach for a remote database before the first deployment', async () => {
+    await expect(start()('issues', '--remote')).rejects.toThrow('Run "bugtrail deploy" first');
+  });
+});

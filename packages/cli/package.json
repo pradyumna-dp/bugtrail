@@ -1,0 +1,38 @@
+{
+  "name": "bugtrail-cli",
+  "version": "0.0.0",
+  "description": "Deploys Bugtrail and manages its projects and keys",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pradyumna-dp/bugtrail.git",
+    "directory": "packages/cli"
+  },
+  "type": "module",
+  "bin": {
+    "bugtrail": "./dist/bin.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "bugtrail-core": "workspace:*",
+    "bugtrail-storage-d1": "workspace:*"
+  },
+  "peerDependencies": {
+    "wrangler": "^4.176.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "catalog:",
+    "@types/node": "catalog:",
+    "vitest": "catalog:",
+    "wrangler": "catalog:"
+  }
+}
