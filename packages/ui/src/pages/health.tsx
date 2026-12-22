@@ -114,16 +114,15 @@ export function HealthPage() {
         {data.projects.length === 0 ? (
           <EmptyState title="No projects to show" />
         ) : (
-          <div className="app-stack">
+          <ul className="app-list app-limits">
             {data.projects.map((project) => (
-              <UsageMeter
-                key={project.id}
-                label={project.name}
-                used={project.stored}
-                limit={data.maxEventsPerDay}
-              />
+              <li key={project.id}>
+                <b>{project.name}</b>
+                <UsageMeter label="New events" used={project.stored} limit={data.maxEventsPerDay} />
+                <UsageMeter label="Repeats" used={project.repeated} limit={data.maxEventsPerDay} />
+              </li>
             ))}
-          </div>
+          </ul>
         )}
       </Card>
       <p className="bt-muted app-small">

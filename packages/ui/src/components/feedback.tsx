@@ -82,7 +82,13 @@ export function LoadingCard({ lines = 4 }: { lines?: number }) {
   );
 }
 
-export function WaitingState({ received, onOpen }: { received: boolean; onOpen: () => void }) {
+/** The logo, breathing until something arrives. */
+export function WaitingState(props: {
+  title: string;
+  received?: boolean;
+  children: ReactNode;
+  action?: ReactNode;
+}) {
   return (
     <div className="bt-wait" role="status">
       <svg
@@ -90,7 +96,7 @@ export function WaitingState({ received, onOpen }: { received: boolean; onOpen: 
         width="56"
         height="56"
         aria-hidden="true"
-        className={received ? 'bt-got' : undefined}
+        className={props.received ? 'bt-got' : undefined}
       >
         <path
           d="M3.5 5H5C11 5 10.5 16 16 16C21.5 16 21 5 27 5H28.5M3.5 27H5C11 27 10.5 16 16 16C21.5 16 21 27 27 27H28.5M3 16H29"
@@ -101,17 +107,9 @@ export function WaitingState({ received, onOpen }: { received: boolean; onOpen: 
         />
         <circle cx="16" cy="16" r="6" fill="var(--brand)" />
       </svg>
-      <h2>{received ? 'First error received' : 'Waiting for your first error'}</h2>
-      <p>
-        {received
-          ? 'Your app is connected to Bugtrail.'
-          : 'Run your app and trigger an error. It shows up here within a few seconds.'}
-      </p>
-      {received && (
-        <Button variant="primary" onClick={onOpen}>
-          Open the issue
-        </Button>
-      )}
+      <h2>{props.title}</h2>
+      <p>{props.children}</p>
+      {props.action}
     </div>
   );
 }

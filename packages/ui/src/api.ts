@@ -15,7 +15,9 @@ export interface Project {
   name: string;
   role: Role;
   activeIssues: number;
+  /** Repeats included. */
   eventsToday: number;
+  repeatedToday: number;
   droppedToday: number;
   maxEventsPerDay: number;
 }
@@ -108,10 +110,15 @@ export interface Key {
   id: string;
   type: 'ingest' | 'read';
   name: string;
+  /** The key itself. Null for read keys, and for ingest keys made by older versions. */
+  publicKey: string | null;
   allowedOrigins: string[] | null;
   createdAt: number;
   revokedAt: number | null;
 }
+
+/** Whether apps can send errors with this key. */
+export const canIngest = (key: Key) => key.type === 'ingest' && key.revokedAt === null;
 
 export interface Person {
   id: string;

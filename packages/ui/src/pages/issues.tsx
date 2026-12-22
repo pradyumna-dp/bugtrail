@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import type { Facets, Issue, IssueSort, Page, Project, ProjectStats, Status } from '../api';
-import { call, get, post } from '../api';
+import type { Facets, Issue, IssueSort, Key, Page, Project, ProjectStats, Status } from '../api';
+import { call, canIngest, get, post } from '../api';
 import {
   Button,
   type Density,
@@ -17,6 +17,7 @@ import {
   Select,
   StatTile,
   Tabs,
+  WaitingState,
 } from '../components';
 import { useAction, useGet, useSaved, useSettled } from '../hooks';
 import { href, navigate, useLocation } from '../router';
@@ -190,7 +191,7 @@ export function IssuesPage({ project }: { project: Project }) {
       />
     );
 
-  if (total === 0) return <NoEvents project={project} />;
+  if (total === 0) return <NoEvents project={project} onEvent={refresh} />;
 
   return (
     <>
@@ -225,7 +226,7 @@ export function IssuesPage({ project }: { project: Project }) {
               note={
                 project.droppedToday > 0
                   ? `${formatNumber(project.droppedToday)} more were dropped`
-                  : `Of ${formatNumber(project.maxEventsPerDay)} allowed`
+                  : `${formatNumber(project.repeatedToday)} were repeats`
               }
             />
           </div>
@@ -302,26 +303,54 @@ export function IssuesPage({ project }: { project: Project }) {
   );
 }
 
-function NoEvents({ project }: { project: Project }) {
+const CHECK_MS = 5000;
+
+/** Before the first error. It leaves by itself once that arrives. */
+function NoEvents({ project, onEvent }: { project: Project; onEvent: () => void }) {
+  const isAdmin = project.role === 'admin';
+  const keys = useGet<{ items: Key[] }>(isAdmin ? `projects/${project.id}/keys` : null);
+  const issues = useGet<{ items: unknown[] }>(`projects/${project.id}/issues?limit=1`, {
+    everyMs: CHECK_MS,
+  });
+  const received = issues.data !== null && issues.data.items.length > 0;
+  useEffect(() => {
+    if (received) onEvent();
+  }, [received]);
+
+  const isConnected = keys.data?.items.some(canIngest);
+  const setUp = href(['p', project.id, 'setup']);
   return (
     <>
-      <PageHeader title="Issues" />
-      <div className="bt-card">
-        <EmptyState
-          title={`${project.name} has not sent an error yet`}
-          action={
-            project.role === 'admin' && (
-              <Button variant="primary" onClick={() => navigate(href(['p', project.id, 'setup']))}>
-                Connect an app
-              </Button>
-            )
-          }
-        >
-          {project.role === 'admin'
-            ? 'Add Bugtrail to your app and trigger an error to see it here.'
-            : 'Ask an admin of this project to connect an app.'}
-        </EmptyState>
-      </div>
+      <PageHeader title="Issues" note={`Errors from ${project.name}, grouped by cause`} />
+      {isAdmin && !keys.data && !keys.error ? (
+        <LoadingCard />
+      ) : isConnected ? (
+        <div className="bt-card">
+          <WaitingState
+            title={`Waiting for the first error from ${project.name}`}
+            action={<Button onClick={() => navigate(setUp)}>Show the setup code</Button>}
+          >
+            The key is ready. Once your app sends an error, it shows up here by itself.
+          </WaitingState>
+        </div>
+      ) : (
+        <div className="bt-card">
+          <EmptyState
+            title={`${project.name} has not sent an error yet`}
+            action={
+              isAdmin && (
+                <Button variant="primary" onClick={() => navigate(setUp)}>
+                  Connect an app
+                </Button>
+              )
+            }
+          >
+            {isAdmin
+              ? 'Add Bugtrail to your app and trigger an error to see it here.'
+              : 'Ask an admin of this project to connect an app.'}
+          </EmptyState>
+        </div>
+      )}
     </>
   );
 }

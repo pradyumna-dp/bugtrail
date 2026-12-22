@@ -15,6 +15,7 @@ import {
   Banner,
   Button,
   Card,
+  CopyButton,
   CopyField,
   DataTable,
   Dialog,
@@ -86,6 +87,8 @@ function Keys({ project }: { project: Project }) {
   const [origins, setOrigins] = useState('');
   const [created, setCreated] = useState<(Key & { key: string }) | null>(null);
   const [leaving, setLeaving] = useState<Key | null>(null);
+  const [showRevoked, setShowRevoked] = useState(false);
+  const revoked = keys.data?.items.filter((key) => key.revokedAt).length ?? 0;
 
   function create(event: FormEvent) {
     event.preventDefault();
@@ -100,6 +103,7 @@ function Keys({ project }: { project: Project }) {
   async function revoke(key: Key) {
     if (await revoking.run(() => post(`${path}/${key.id}/revoke`))) {
       setLeaving(null);
+      setCreated((shown) => (shown?.id === key.id ? null : shown));
       notify(`“${key.name}” no longer works`);
       keys.reload();
     }
@@ -119,7 +123,9 @@ function Keys({ project }: { project: Project }) {
               value={created.key}
               secret={created.type === 'read'}
             />
-            <span className="bt-muted">Copy it now. It is not shown again.</span>
+            {created.type === 'read' && (
+              <span className="bt-muted">Copy it now. It is not shown again.</span>
+            )}
           </div>
         </Card>
       )}
@@ -167,29 +173,45 @@ function Keys({ project }: { project: Project }) {
       ) : (
         <Card title="Keys">
           <ul className="app-list">
-            {keys.data.items.map((key) => (
-              <li key={key.id} className={key.revokedAt ? 'app-faded' : undefined}>
-                <div className="app-item">
-                  <Icon name={key.type === 'ingest' ? 'zap' : 'key'} />
-                  <div>
-                    <b>{key.name}</b>
-                    <span className="bt-muted">
-                      {key.type === 'ingest' ? 'Ingest' : 'Read'} · created {timeAgo(key.createdAt)}
-                      {key.type === 'ingest' &&
-                        ` · ${key.allowedOrigins?.join(', ') ?? 'usable from anywhere'}`}
-                    </span>
+            {keys.data.items
+              .filter((key) => showRevoked || !key.revokedAt)
+              .map((key) => (
+                <li key={key.id} className={key.revokedAt ? 'app-faded' : undefined}>
+                  <div className="app-item">
+                    <Icon name={key.type === 'ingest' ? 'zap' : 'key'} />
+                    <div>
+                      <b>{key.name}</b>
+                      <span className="bt-muted">
+                        {key.type === 'ingest' ? 'Ingest' : 'Read'} · created{' '}
+                        {timeAgo(key.createdAt)}
+                        {key.type === 'ingest' &&
+                          ` · ${key.allowedOrigins?.join(', ') ?? 'usable from anywhere'}`}
+                      </span>
+                    </div>
                   </div>
-                </div>
-                {key.revokedAt ? (
-                  <span className="bt-muted">Revoked {timeAgo(key.revokedAt)}</span>
-                ) : (
-                  <Button size="sm" onClick={() => setLeaving(key)}>
-                    Revoke
-                  </Button>
-                )}
-              </li>
-            ))}
+                  {key.revokedAt ? (
+                    <span className="bt-muted">Revoked {timeAgo(key.revokedAt)}</span>
+                  ) : (
+                    <span className="app-actions">
+                      {key.publicKey && <CopyButton text={key.publicKey} />}
+                      <Button size="sm" onClick={() => setLeaving(key)}>
+                        Revoke
+                      </Button>
+                    </span>
+                  )}
+                </li>
+              ))}
           </ul>
+          {revoked === keys.data.items.length && !showRevoked && (
+            <span className="bt-muted">No key is in use. Create one above.</span>
+          )}
+          {revoked > 0 && (
+            <div className="app-gap">
+              <Button size="sm" variant="ghost" onClick={() => setShowRevoked(!showRevoked)}>
+                {showRevoked ? 'Hide revoked keys' : `Show revoked keys (${revoked})`}
+              </Button>
+            </div>
+          )}
         </Card>
       )}
       {leaving && (
@@ -483,7 +505,7 @@ function People({ project }: { project: Project }) {
 function PersonName({ person, me }: { person: Person; me: string }) {
   return (
     <div className="app-item">
-      <Avatar name={person.name} round />
+      <Avatar name={person.name} id={person.id} round />
       <div>
         <b>
           {person.name}
@@ -532,7 +554,7 @@ function General({ project }: { project: Project }) {
       </Card>
       <Card title="Connect an app">
         <div className="app-stack">
-          <span className="bt-muted">Create a key and get the code to paste into your app.</span>
+          <span className="bt-muted">See the key and the code to paste into your app.</span>
           <div>
             <Button onClick={() => navigate(href(['p', project.id, 'setup']))}>Open setup</Button>
           </div>

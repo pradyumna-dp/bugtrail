@@ -25,7 +25,7 @@ export interface CreateKeyInput {
 }
 
 export interface CreatedKey {
-  /** The full key. It cannot be read again later. */
+  /** The full key. A read key cannot be read again later. */
   key: string;
   record: KeyRecord;
 }
@@ -51,6 +51,7 @@ export async function createKey(
     type: input.type,
     name: input.name,
     hash: await sha256Hex(key),
+    publicKey: input.type === 'ingest' ? key : null,
     projectIds: input.projectIds,
     allowedOrigins: input.allowedOrigins ?? null,
     createdAt: Date.now(),

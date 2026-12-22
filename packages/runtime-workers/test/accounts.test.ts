@@ -177,8 +177,12 @@ describe('settings', () => {
     const list = await client.ok('GET', `${path}/keys`);
     expect(list.items.find((k: { id: string }) => k.id === key.id)).toMatchObject({
       allowedOrigins,
+      publicKey: key.key,
       revokedAt: null,
     });
+    const secret = await client.ok('POST', `${path}/keys`, { type: 'read', name: 'x' });
+    expect(secret.publicKey).toBeNull();
+    expect(JSON.stringify(await client.ok('GET', `${path}/keys`))).not.toContain(secret.key);
     expect(JSON.stringify(list)).not.toContain('hash');
     await client.ok('POST', `${path}/keys/${key.id}/revoke`);
     const audit = (await client.ok('GET', `${path}/audit`)).items;

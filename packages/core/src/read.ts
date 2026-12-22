@@ -78,7 +78,9 @@ export const readRoutes: Route[] = [
           activeIssues: statuses
             .filter((row) => row.projectId === project.id && !DONE.includes(row.status))
             .reduce((sum, row) => sum + row.count, 0),
-          eventsToday: today?.stored ?? 0,
+          eventsToday: (today?.stored ?? 0) + (today?.repeated ?? 0),
+          // Repeats have a daily limit of their own, of the same size.
+          repeatedToday: today?.repeated ?? 0,
           droppedToday: today?.dropped ?? 0,
           maxEventsPerDay: limits.maxEventsPerDay,
         };

@@ -34,6 +34,7 @@ interface KeyRow {
   type: string;
   name: string;
   key_hash: string;
+  public_key: string | null;
   project_ids: string;
   allowed_origins: string | null;
   created_at: number;
@@ -83,6 +84,7 @@ const toKey = (row: KeyRow): KeyRecord => ({
   type: row.type as KeyType,
   name: row.name,
   hash: row.key_hash,
+  publicKey: row.public_key,
   projectIds: JSON.parse(row.project_ids) as string[],
   allowedOrigins:
     row.allowed_origins === null ? null : (JSON.parse(row.allowed_origins) as string[]),
@@ -172,14 +174,16 @@ export function d1Storage(db: D1Database): StorageAdapter {
       await db
         .prepare(
           `INSERT INTO bugtrail_project_keys
-             (id, type, name, key_hash, project_ids, allowed_origins, created_at, expires_at, revoked_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+             (id, type, name, key_hash, public_key, project_ids,
+              allowed_origins, created_at, expires_at, revoked_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .bind(
           key.id,
           key.type,
           key.name,
           key.hash,
+          key.publicKey,
           JSON.stringify(key.projectIds),
           key.allowedOrigins && JSON.stringify(key.allowedOrigins),
           key.createdAt,

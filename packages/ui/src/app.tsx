@@ -121,6 +121,7 @@ function CurrentPage() {
         <EmptyState
           icon="circle-alert"
           title="This project does not exist, or you have no access"
+          action={<Button onClick={() => navigate(href(['projects']))}>See your projects</Button>}
         />
       </div>
     );

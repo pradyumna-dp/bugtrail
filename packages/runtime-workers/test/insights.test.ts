@@ -60,7 +60,7 @@ it('offers what can be filtered by', async () => {
 
 it('sums up projects and health for whoever may see them', async () => {
   expect((await viewer.ok('GET', 'projects')).items).toMatchObject([
-    { role: 'viewer', activeIssues: 2, eventsToday: 3, maxEventsPerDay: 5000 },
+    { role: 'viewer', activeIssues: 2, eventsToday: 3, repeatedToday: 0, maxEventsPerDay: 5000 },
   ]);
   await t.app.runMaintenance();
   const health = await viewer.ok('GET', 'health');
