@@ -4,7 +4,8 @@ import { createAuthApi } from './auth-api.js';
 import { type BugtrailConfig, type ResolvedConfig, resolveConfig } from './config.js';
 import { errorResponse, HttpError, json } from './http.js';
 import { createPipeline, INGEST_CORS, ingestPreflight } from './ingest.js';
-import { deleteExpiredData, type MaintenanceResult } from './maintenance.js';
+import { insightRoutes } from './insight-api.js';
+import { type MaintenanceResult, runMaintenance } from './maintenance.js';
 import { readRoutes } from './read.js';
 import { match, type Route } from './router.js';
 import { settingsRoutes } from './settings-api.js';
@@ -33,7 +34,7 @@ export interface Bugtrail {
 const API = '/api/v1/';
 const INGEST = `${API}events`;
 const AUTH = `${API}auth/`;
-const ROUTES: Route[] = [...readRoutes, ...statusRoutes, ...settingsRoutes];
+const ROUTES: Route[] = [...readRoutes, ...insightRoutes, ...statusRoutes, ...settingsRoutes];
 
 export function createBugtrail(input: BugtrailConfig): Bugtrail {
   const config = resolveConfig(input);
@@ -61,7 +62,7 @@ export function createBugtrail(input: BugtrailConfig): Bugtrail {
 
     async runMaintenance() {
       await requireSchema();
-      return deleteExpiredData(config);
+      return runMaintenance(config);
     },
 
     async fetch(request, context = {}) {

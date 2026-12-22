@@ -28,7 +28,11 @@ export type {
   Cursor,
   Day,
   ExpiryRequest,
+  Facets,
+  Hour,
   Issue,
+  IssueQuery,
+  IssueSort,
   KeyRecord,
   KeyType,
   NewIssue,
@@ -40,6 +44,7 @@ export type {
   RecordEventResult,
   StorageAdapter,
   StoredEvent,
+  TrendPoint,
   Usage,
 } from './storage.js';
 export { SchemaOutdatedError } from './storage.js';

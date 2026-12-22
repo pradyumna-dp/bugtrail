@@ -1,0 +1,85 @@
+import { beforeAll, expect, it } from 'vitest';
+import { type Client, setUp } from './api-client.js';
+
+let t: Awaited<ReturnType<typeof setUp>>;
+let viewer: Client;
+const path = (rest: string) => `projects/${t.project.id}/${rest}`;
+const total = (data: number[]) => data.reduce((sum, count) => sum + count, 0);
+
+beforeAll(async () => {
+  t = await setUp();
+  viewer = (await t.withRole('viewer')).client;
+  const cart = { error: { type: 'RangeError', message: 'Cart is full' } };
+  const yesterday = new Date(Date.now() - 86_400_000).toISOString();
+  await t.sendEvents(
+    { ...cart, release: '1.0.0', environment: 'production' },
+    { ...cart, release: '1.1.0', timestamp: yesterday },
+    { error: { type: 'Error', message: 'Login failed' }, platform: 'android' },
+  );
+});
+
+it('lists issues with their trend, filtered and sorted', async () => {
+  const all = (await viewer.ok('GET', path('issues?sort=eventCount'))).items;
+  expect(all.map((i: { eventCount: number }) => i.eventCount)).toEqual([2, 1]);
+  expect(all[0].trend).toHaveLength(14);
+  expect(all[0].trend.slice(-2)).toEqual([1, 1]);
+
+  const find = async (query: string) => (await viewer.ok('GET', path(`issues?${query}`))).items;
+  expect(await find('text=login&status=open&platform=android')).toHaveLength(1);
+  expect(await find('status=resolved&status=ignored')).toHaveLength(0);
+  expect(await find('release=1.1.0')).toHaveLength(1);
+  expect((await viewer.get(path('issues?sort=message'))).status).toBe(400);
+  expect((await viewer.ok('GET', `issues/${all[0].id}`)).releases.sort()).toEqual([
+    '1.0.0',
+    '1.1.0',
+  ]);
+});
+
+it('charts events by platform', async () => {
+  const stats = await viewer.ok('GET', path('stats?days=7'));
+  expect(stats).toMatchObject({ bucketHours: 6, buckets: 28 });
+  const series = stats.series as { platform: string; data: number[] }[];
+  expect(series.map((s) => [s.platform, total(s.data)])).toEqual([
+    ['web', 2],
+    ['android', 1],
+  ]);
+  expect((await viewer.get(path('stats?days=8'))).status).toBe(400);
+  expect((await viewer.get(path('stats?days=constructor'))).status).toBe(400);
+
+  const [issue] = (await viewer.ok('GET', path('issues?text=cart'))).items;
+  expect(total((await viewer.ok('GET', `issues/${issue.id}/stats?days=30`)).data)).toBe(2);
+});
+
+it('offers what can be filtered by', async () => {
+  expect(await viewer.ok('GET', path('facets'))).toMatchObject({
+    releases: expect.arrayContaining(['1.0.0', '1.1.0']),
+    environments: ['production'],
+    statusCounts: { open: 2 },
+  });
+});
+
+it('sums up projects and health for whoever may see them', async () => {
+  expect((await viewer.ok('GET', 'projects')).items).toMatchObject([
+    { role: 'viewer', activeIssues: 2, eventsToday: 3, maxEventsPerDay: 5000 },
+  ]);
+  await t.app.runMaintenance();
+  const health = await viewer.ok('GET', 'health');
+  expect(health.projects).toMatchObject([{ id: t.project.id, stored: 3, dropped: 0 }]);
+  expect(health.lastMaintenance).toMatchObject({ complete: true });
+
+  const stranger = (await t.person()).client;
+  expect((await stranger.ok('GET', 'health')).projects).toEqual([]);
+  for (const rest of ['stats', 'facets', 'issues']) {
+    expect((await stranger.get(path(rest))).status).toBe(404);
+  }
+});
+
+it('reports events that could not be stored, once the database works again', async () => {
+  const { recordEvent } = t.storage;
+  t.storage.recordEvent = () => Promise.reject(new Error('expected in this test'));
+  await t.sendEvents({}, {});
+  t.storage.recordEvent = recordEvent;
+  await t.sendEvents({});
+  const { failures } = await viewer.ok('GET', 'health');
+  expect(failures.at(-1).count).toBe(2);
+});

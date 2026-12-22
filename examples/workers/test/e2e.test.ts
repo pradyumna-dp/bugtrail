@@ -59,7 +59,8 @@ it('carries browser errors through the Worker and D1 into grouped issues', async
   expect(coupon?.message).toBe('Order 17 has no coupon for [redacted]');
   expect(coupon?.culprit).toContain('applyCoupon');
   expect(coupon?.lastRelease).toBe('2.4.1');
-  expect((await read(`issues/${coupon?.id}`)).body).toEqual(coupon);
+  const { trend: _trend, ...same } = coupon as IssueView & { trend: number[] };
+  expect((await read(`issues/${coupon?.id}`)).body).toMatchObject({ ...same, releases: ['2.4.1'] });
 
   const { body } = await read<{ items: { id: string }[] }>(`issues/${coupon?.id}/events`);
   expect(body.items).toHaveLength(2);

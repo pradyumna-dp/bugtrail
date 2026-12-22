@@ -1,8 +1,19 @@
+import { ROLES } from './account-storage.js';
 import { DAY_MS } from './drops.js';
 import { HttpError, json } from './http.js';
+import { chartRange, fill } from './insight-api.js';
 import { type Call, notFound, type Route, requireRole } from './router.js';
-import type { Cursor, Issue, Page, PageRequest, StoredEvent } from './storage.js';
+import type {
+  Cursor,
+  Issue,
+  IssueQuery,
+  IssueSort,
+  Page,
+  PageRequest,
+  StoredEvent,
+} from './storage.js';
 
+const DONE = ['resolved', 'ignored'];
 const DEFAULT_PAGE = 50;
 const MAX_PAGE = 100;
 
@@ -27,7 +38,7 @@ const eventView = ({ payload, ...event }: StoredEvent) => {
 function pageView<T>(page: Page<T>, view: (item: T) => unknown) {
   return {
     items: page.items.map(view),
-    nextCursor: page.next && `${page.next.time}_${page.next.id}`,
+    nextCursor: page.next && `${page.next.value}_${page.next.id}`,
   };
 }
 
@@ -43,7 +54,7 @@ function parsePage(params: URLSearchParams): PageRequest {
 function parseCursor(cursor: string): Cursor {
   const match = /^(\d{1,15})_([\w-]{1,64})$/.exec(cursor);
   if (!match?.[1] || !match[2]) throw new HttpError(400, 'invalid_cursor', 'Unknown cursor');
-  return { time: Number(match[1]), id: match[2] };
+  return { value: Number(match[1]), id: match[2] };
 }
 
 export const readRoutes: Route[] = [
@@ -51,8 +62,28 @@ export const readRoutes: Route[] = [
     'GET',
     'projects',
     async ({ config, who }) => {
-      const projects = await config.storage.listProjects(who.projects);
-      return json({ items: projects.map((p) => ({ ...p, createdAt: iso(p.createdAt) })) });
+      const { limits, storage } = config;
+      const [projects, statuses, usage] = await Promise.all([
+        storage.listProjects(who.projects),
+        storage.countByStatus(who.projects),
+        storage.listUsage(Math.floor(Date.now() / DAY_MS)),
+      ]);
+      const items = projects.map((project) => {
+        const today = usage.find((row) => row.projectId === project.id);
+        return {
+          ...project,
+          createdAt: iso(project.createdAt),
+          role: [...ROLES].reverse().find((role) => who.can(project.id, role)),
+          // Everything that may still need work: not resolved, and not ignored on purpose.
+          activeIssues: statuses
+            .filter((row) => row.projectId === project.id && !DONE.includes(row.status))
+            .reduce((sum, row) => sum + row.count, 0),
+          eventsToday: today?.stored ?? 0,
+          droppedToday: today?.dropped ?? 0,
+          maxEventsPerDay: limits.maxEventsPerDay,
+        };
+      });
+      return json({ items });
     },
   ],
   [
@@ -61,8 +92,17 @@ export const readRoutes: Route[] = [
     async (call) => {
       const [id = ''] = call.params;
       requireRole(call, id, 'viewer');
-      const page = await call.config.storage.listIssues(id, parsePage(call.query));
-      return json(pageView(page, issueView));
+      const { storage } = call.config;
+      const page = await storage.listIssues(id, parseIssueQuery(call.query));
+      const { buckets, bucketHours, fromHour } = chartRange(TREND_DAYS, 24);
+      const ids = page.items.map((issue) => issue.id);
+      const trends = await storage.getIssueTrends(ids, fromHour, bucketHours);
+      const trendOf = (issueId: string) =>
+        fill(
+          buckets,
+          trends.filter((row) => row.issueId === issueId),
+        );
+      return json(pageView(page, (issue) => ({ ...issueView(issue), trend: trendOf(issue.id) })));
     },
   ],
   [
@@ -78,7 +118,15 @@ export const readRoutes: Route[] = [
       return json({ date, ...usage, maxEventsPerDay: limits.maxEventsPerDay });
     },
   ],
-  ['GET', 'issues/:id', async (call) => json(issueView(await findIssue(call)))],
+  [
+    'GET',
+    'issues/:id',
+    async (call) => {
+      const issue = await findIssue(call);
+      const facets = await call.config.storage.listIssueFacets(issue.id);
+      return json({ ...issueView(issue), ...facets });
+    },
+  ],
   [
     'GET',
     'issues/:id/events',
@@ -98,6 +146,24 @@ export const readRoutes: Route[] = [
     },
   ],
 ];
+
+const SORTS: IssueSort[] = ['lastSeen', 'firstSeen', 'eventCount'];
+const TREND_DAYS = 14;
+
+function parseIssueQuery(params: URLSearchParams): IssueQuery {
+  const sort = params.get('sort') ?? 'lastSeen';
+  if (!SORTS.includes(sort as IssueSort)) {
+    throw new HttpError(400, 'invalid_sort', `sort must be one of ${SORTS.join(', ')}`);
+  }
+  const query: IssueQuery = { ...parsePage(params), sort: sort as IssueSort };
+  const statuses = params.getAll('status').slice(0, 30);
+  if (statuses.length > 0) query.statuses = statuses;
+  for (const name of ['platform', 'release', 'environment', 'text'] as const) {
+    const value = params.get(name)?.trim();
+    if (value) query[name] = value.slice(0, 200);
+  }
+  return query;
+}
 
 /** The issue in the path, if the caller may see it. */
 export async function findIssue(call: Call): Promise<Issue> {

@@ -48,6 +48,12 @@ export function memoryStorage() {
       usage.dropped += count;
     },
     getUsage: async () => usage,
+    listUsage: async () => projects.map((project) => ({ ...usage, projectId: project.id })),
+    countByStatus: async () => [],
+    getIssueTrends: async () => [],
+    listIssueFacets: async () => ({ releases: [], environments: [] }),
+    addFailures: async () => {},
+    setMeta: async () => {},
     deleteExpired: async () => ({ events: 0, issues: 0 }),
     listKeys: async () => keys,
     revokeKey: async () => false,

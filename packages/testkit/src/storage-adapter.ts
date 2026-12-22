@@ -1,4 +1,5 @@
 import type {
+  IssueQuery,
   KeyRecord,
   NewStatusChange,
   PageRequest,
@@ -399,6 +400,120 @@ export function runStorageAdapterTests({ name, createStorage }: StorageAdapterTe
       const left = (await storage.listIssues(project.id, { limit: 10 })).items.map((i) => i.id);
       expect(new Set(left)).toEqual(new Set([recent.issue.id, late.issue.id]));
       expect(await storage.getEvent(late.event.id, [project.id])).not.toBeNull();
+    });
+
+    describe('charts and filters', () => {
+      const HOUR_MS = 3_600_000;
+      const hour0 = T0 / HOUR_MS;
+
+      it('counts events by hour, repeats included', async () => {
+        const project = await newProject();
+        const issueId = hexId();
+        const at = (hours: number, contentHash?: string) =>
+          record(
+            occurrence(project.id, {
+              issueId,
+              occurredAt: T0 + hours * HOUR_MS,
+              ...(contentHash && { contentHash }),
+            }),
+          );
+        for (const hours of [0, 1, 5]) await at(hours);
+        await at(6, 'same');
+        await at(6, 'same');
+        const byBucket = <T extends { bucket: number }>(rows: T[]) =>
+          rows.sort((a, b) => a.bucket - b.bucket);
+        expect(byBucket(await storage.getIssueTrends([issueId, 'other'], hour0, 3))).toEqual([
+          { issueId, bucket: 0, count: 2 },
+          { issueId, bucket: 1, count: 1 },
+          { issueId, bucket: 2, count: 2 },
+        ]);
+        expect(await storage.getProjectTrend(project.id, hour0 + 6, 1)).toEqual([
+          { platform: 'web', bucket: 0, count: 2 },
+        ]);
+      });
+
+      it('filters, searches and sorts issues', async () => {
+        const project = await newProject();
+        const add = async (message: string, options: Overrides & { times?: number }) => {
+          const issueId = hexId();
+          for (let i = 0; i < (options.times ?? 1); i++) {
+            const input = occurrence(project.id, { issueId, ...options });
+            input.issue.message = message;
+            if (message === 'Cart 100% full') input.event.payload.environment = 'staging';
+            await record(input);
+          }
+          return issueId;
+        };
+        const cart = await add('Cart 100% full', {
+          occurredAt: T0 + 1,
+          release: '1.0.0',
+          times: 3,
+        });
+        const login = await add('Login failed', { occurredAt: T0 + 2, release: '2.0.0' });
+        const change = { id: hexId(), issueId: login, to: 'ignored', at: T0, by: null, note: null };
+        await storage.changeStatuses(project.id, [change]);
+
+        const find = async (query: Partial<IssueQuery>) =>
+          (await storage.listIssues(project.id, { limit: 10, ...query })).items.map((i) => i.id);
+        expect(await find({})).toEqual([login, cart]);
+        expect(await find({ sort: 'eventCount' })).toEqual([cart, login]);
+        expect(await find({ statuses: ['open', 'regressed'] })).toEqual([cart]);
+        expect(await find({ statuses: [] })).toEqual([]);
+        expect(await find({ platform: 'android' })).toEqual([]);
+        expect(await find({ release: '2.0.0' })).toEqual([login]);
+        expect(await find({ environment: 'staging' })).toEqual([cart]);
+        expect(await find({ text: '100% F' })).toEqual([cart]);
+        expect(await find({ text: 'typeerror: login' })).toEqual([login]);
+        expect(await find({ text: '_' })).toEqual([]);
+
+        expect(await storage.listFacets(project.id)).toEqual({
+          releases: ['2.0.0', '1.0.0'],
+          environments: ['staging'],
+        });
+        expect((await storage.listIssueFacets(cart)).releases).toEqual(['1.0.0']);
+        const counts = await storage.countByStatus([project.id]);
+        expect(counts).toHaveLength(2);
+        expect(counts).toContainEqual({ projectId: project.id, status: 'ignored', count: 1 });
+        expect(await storage.countByStatus('all')).toEqual(expect.arrayContaining(counts));
+      });
+
+      it('pages through issues sorted by count', async () => {
+        const project = await newProject();
+        for (const times of [3, 1, 2, 2]) {
+          const issueId = hexId();
+          for (let i = 0; i < times; i++) await record(occurrence(project.id, { issueId }));
+        }
+        const load = (page: PageRequest) =>
+          storage.listIssues(project.id, { ...page, sort: 'eventCount' });
+        const ids = await allPages(load, 1);
+        expect(new Set(ids).size).toBe(4);
+        const counts = await Promise.all(ids.map((id) => storage.getIssue(id)));
+        expect(counts.map((issue) => issue?.eventCount)).toEqual([3, 2, 2, 1]);
+      });
+
+      it('keeps usage, failures and notes for the health page', async () => {
+        const project = await newProject();
+        await record(occurrence(project.id));
+        expect(await storage.listUsage(Math.floor(T0 / DAY_MS))).toContainEqual({
+          projectId: project.id,
+          stored: 1,
+          repeated: 0,
+          dropped: 0,
+        });
+        await storage.addFailures(hour0, 2);
+        await storage.addFailures(hour0, 3);
+        expect(await storage.listFailures(hour0)).toEqual([{ hour: hour0, count: 5 }]);
+        expect(await storage.listFailures(hour0 + 1)).toEqual([]);
+        const key = hexId();
+        expect(await storage.getMeta(key)).toBeNull();
+        await storage.setMeta(key, 'a');
+        await storage.setMeta(key, 'b');
+        expect(await storage.getMeta(key)).toBe('b');
+
+        await storage.deleteOldCounts(hour0 + 1);
+        expect(await storage.listFailures(0)).toEqual([]);
+        expect(await storage.getProjectTrend(project.id, 0, 1)).toEqual([]);
+      });
     });
 
     describe('statuses', () => {

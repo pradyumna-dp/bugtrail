@@ -2,6 +2,7 @@ import type { D1Database } from '@cloudflare/workers-types';
 import {
   type BugtrailEvent,
   type Issue,
+  type IssueSort,
   type IssueState,
   type KeyRecord,
   type KeyType,
@@ -15,9 +16,11 @@ import {
   type Usage,
 } from 'bugtrail-core';
 import { accountStorage } from './accounts.js';
+import { insightStorage } from './insights.js';
 import { missingMigrations } from './migrate.js';
 import { statusStorage } from './statuses.js';
 
+const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
 
 interface ProjectRow {
@@ -62,6 +65,12 @@ interface EventRow {
   received_at: number;
   payload: string;
 }
+
+const SORT_COLUMNS: Record<IssueSort, string> = {
+  lastSeen: 'last_seen',
+  firstSeen: 'first_seen',
+  eventCount: 'event_count',
+};
 
 const toProject = (row: ProjectRow): Project => ({
   id: row.id,
@@ -112,11 +121,11 @@ function toPage<Row, T extends { id: string }>(
   rows: Row[],
   limit: number,
   convert: (row: Row) => T,
-  time: (item: T) => number,
+  value: (item: T) => number,
 ): Page<T> {
   const items = rows.slice(0, limit).map(convert);
   const last = items.at(-1);
-  return { items, next: rows.length > limit && last ? { time: time(last), id: last.id } : null };
+  return { items, next: rows.length > limit && last ? { value: value(last), id: last.id } : null };
 }
 
 /** Stores Bugtrail data in a Cloudflare D1 database. Run migrate() on the database first. */
@@ -132,7 +141,7 @@ export function d1Storage(db: D1Database): StorageAdapter {
         `SELECT * FROM ${table} WHERE ${owner} = ? ${position}
          ORDER BY ${time} DESC, id DESC LIMIT ?`,
       )
-      .bind(ownerId, ...(after ? [after.time, after.id] : []), limit + 1)
+      .bind(ownerId, ...(after ? [after.value, after.id] : []), limit + 1)
       .all<Row>();
     return results;
   }
@@ -140,6 +149,7 @@ export function d1Storage(db: D1Database): StorageAdapter {
   return {
     ...accountStorage(db),
     ...statusStorage(db),
+    ...insightStorage(db),
 
     async checkSchema() {
       const missing = await missingMigrations(db);
@@ -288,6 +298,18 @@ export function d1Storage(db: D1Database): StorageAdapter {
             payload.release ?? null,
             payload.environment ?? null,
           ),
+        db
+          .prepare(
+            `INSERT INTO bugtrail_counts (scope, hour, count)
+             SELECT column1, ?7, 1 FROM (VALUES (?8), (?9)) WHERE ${admitted}
+             ON CONFLICT (scope, hour) DO UPDATE SET count = count + 1`,
+          )
+          .bind(
+            ...common,
+            Math.floor(occurredAt / HOUR_MS),
+            `issue:${issue.id}`,
+            `project:${projectId}:${payload.platform}`,
+          ),
         // Before the event itself is stored, because it would then count as its own repeat.
         db
           .prepare(
@@ -358,7 +380,7 @@ export function d1Storage(db: D1Database): StorageAdapter {
           .prepare(`DELETE FROM ${table} WHERE ${column} IN (${expired})`)
           .bind(issuesBefore, limit);
 
-      const [events, , , issues] = await db.batch([
+      const [events, , , , issues] = await db.batch([
         db
           .prepare(
             `DELETE FROM bugtrail_events WHERE rowid IN (
@@ -367,6 +389,12 @@ export function d1Storage(db: D1Database): StorageAdapter {
           .bind(eventsBefore, limit),
         deleteExpiredFrom('bugtrail_status_changes', 'issue_id'),
         deleteExpiredFrom('bugtrail_issue_facets', 'issue_id'),
+        db
+          .prepare(
+            `DELETE FROM bugtrail_counts
+             WHERE scope IN (SELECT 'issue:' || id FROM (${expired}))`,
+          )
+          .bind(issuesBefore, limit),
         deleteExpiredFrom('bugtrail_issues', 'id'),
         db
           .prepare('DELETE FROM bugtrail_repeats WHERE day < ?')
@@ -389,10 +417,36 @@ export function d1Storage(db: D1Database): StorageAdapter {
       return results.map(toProject);
     },
 
-    async listIssues(projectId, request) {
-      const source = { table: 'bugtrail_issues', owner: 'project_id', time: 'last_seen' };
-      const rows = await page<IssueRow>(source, projectId, request);
-      return toPage(rows, request.limit, toIssue, (issue) => issue.lastSeen);
+    async listIssues(projectId, query) {
+      const { after, limit, sort = 'lastSeen' } = query;
+      const column = SORT_COLUMNS[sort];
+      const { results } = await db
+        .prepare(
+          `SELECT * FROM bugtrail_issues i WHERE project_id = ?1
+             AND (?2 IS NULL OR (${column}, id) < (?2, ?3))
+             AND (?4 IS NULL OR status IN (SELECT value FROM json_each(?4)))
+             AND (?5 IS NULL OR platform = ?5)
+             AND (?6 IS NULL OR EXISTS (SELECT 1 FROM bugtrail_issue_facets f
+               WHERE f.issue_id = i.id AND f.kind = 'release' AND f.value = ?6))
+             AND (?7 IS NULL OR EXISTS (SELECT 1 FROM bugtrail_issue_facets f
+               WHERE f.issue_id = i.id AND f.kind = 'environment' AND f.value = ?7))
+             AND (?8 IS NULL OR
+               instr(lower(type || ': ' || message || ' ' || coalesce(culprit, '')), lower(?8)) > 0)
+           ORDER BY ${column} DESC, id DESC LIMIT ?9`,
+        )
+        .bind(
+          projectId,
+          after?.value ?? null,
+          after?.id ?? null,
+          query.statuses ? JSON.stringify(query.statuses) : null,
+          query.platform ?? null,
+          query.release ?? null,
+          query.environment ?? null,
+          query.text ?? null,
+          limit + 1,
+        )
+        .all<IssueRow>();
+      return toPage(results, limit, toIssue, (issue) => issue[sort]);
     },
 
     async getIssue(id) {
