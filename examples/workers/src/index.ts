@@ -12,5 +12,5 @@ interface Env {
 export default createWorker((env: Env) => ({
   storage: d1Storage(env.DB),
   queue: cloudflareQueue(env.EVENTS),
-  rateLimiter: workersRateLimiter(env.INGEST_LIMITER),
+  rateLimiter: workersRateLimiter(env.INGEST_LIMITER, { eventsPerMinute: 100 }),
 }));

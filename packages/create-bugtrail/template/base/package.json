@@ -1,0 +1,21 @@
+{
+  "name": "{{name}}",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "bugtrail deploy",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "bugtrail-core": "^{{version}}",
+    "bugtrail-runtime-workers": "^{{version}}",
+    "bugtrail-storage-d1": "^{{version}}"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "bugtrail-cli": "^{{version}}",
+    "typescript": "^7.1.2",
+    "wrangler": "^4.176.0"
+  }
+}

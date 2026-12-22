@@ -10,6 +10,11 @@ export async function createProject(
   return project;
 }
 
+/** True for an exact web origin, such as "https://shop.example.com", with no path or slash. */
+export function isOrigin(value: string): boolean {
+  return URL.canParse(value) && new URL(value).origin === value;
+}
+
 export interface CreateKeyInput {
   type: KeyType;
   name: string;
@@ -34,7 +39,7 @@ export async function createKey(
     throw new Error('An ingest key belongs to exactly one project');
   }
   for (const origin of input.allowedOrigins ?? []) {
-    if (!URL.canParse(origin) || new URL(origin).origin !== origin) {
+    if (!isOrigin(origin)) {
       throw new Error(`"${origin}" is not an origin; use a form like https://shop.example.com`);
     }
   }

@@ -53,12 +53,22 @@ it('ingests in the background and reads the issue back from D1', async () => {
 });
 
 it('limits a key with the Workers rate limiter', async () => {
-  const limiter = workersRateLimiter(env.LIMITER);
+  // The binding allows 2 a minute; the isolate would allow more.
+  const limiter = workersRateLimiter(env.LIMITER, { eventsPerMinute: 100 });
   expect(await limiter.take('a', 1)).toBe(true);
   expect(await limiter.take('a', 1)).toBe(true);
   expect(await limiter.take('a', 1)).toBe(false);
   expect(await limiter.take('b', 2)).toBe(true);
   expect(await limiter.take('b', 1)).toBe(false);
+});
+
+it('stops a burst that Cloudflare has not counted yet', async () => {
+  const limit = vi.fn(async () => ({ success: true }));
+  const limiter = workersRateLimiter({ limit }, { eventsPerMinute: 5 });
+  const results = await Promise.all(Array.from({ length: 20 }, () => limiter.take('a', 1)));
+  expect(results.filter(Boolean)).toHaveLength(5);
+  expect(limit).toHaveBeenCalledTimes(5);
+  expect(await limiter.take('b', 1)).toBe(true);
 });
 
 it('deletes expired data on its schedule', async () => {
@@ -98,7 +108,7 @@ it('refuses to run on a database without migrations', async () => {
   const request = new Request(`${URL_BASE}/healthz`);
   const response = await worker.fetch(request, env, createExecutionContext());
   expect(response.status).toBe(503);
-  expect(await response.text()).toContain('Run migrate()');
+  expect(await response.text()).toContain('missing migrations');
 });
 
 it('stores queued events, and retries only the ones that fail', async () => {

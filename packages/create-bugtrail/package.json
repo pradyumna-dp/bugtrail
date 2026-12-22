@@ -1,0 +1,30 @@
+{
+  "name": "create-bugtrail",
+  "version": "0.0.0",
+  "description": "Creates a small project that runs Bugtrail on your own Cloudflare account",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pradyumna-dp/bugtrail.git",
+    "directory": "packages/create-bugtrail"
+  },
+  "type": "module",
+  "bin": {
+    "create-bugtrail": "./dist/bin.js"
+  },
+  "files": [
+    "dist",
+    "template"
+  ],
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "vitest": "catalog:"
+  }
+}

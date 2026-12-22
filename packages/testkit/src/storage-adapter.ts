@@ -100,6 +100,9 @@ export function runStorageAdapterTests({ name, createStorage }: StorageAdapterTe
       expect(listed).toHaveLength(2);
       expect(listed).toEqual(expect.arrayContaining([a, b]));
       expect(await storage.listProjects([])).toEqual([]);
+      const everything = (await storage.listProjects('all')).map((project) => project.id);
+      expect(everything).toEqual(expect.arrayContaining([a.id, b.id]));
+      expect(everything.length).toBeGreaterThanOrEqual(3);
     });
 
     it('finds a key by its hash, with every field intact', async () => {
@@ -129,6 +132,32 @@ export function runStorageAdapterTests({ name, createStorage }: StorageAdapterTe
       expect(await storage.findKeyByHash(key.hash)).toEqual(key);
       expect(await storage.findKeyByHash(open.hash)).toEqual(open);
       expect(await storage.findKeyByHash('unknown')).toBeNull();
+    });
+
+    it('lists keys and revokes one of them once', async () => {
+      const project = await newProject();
+      const newKey = (createdAt: number): KeyRecord => ({
+        id: crypto.randomUUID(),
+        type: 'ingest',
+        name: 'web',
+        hash: hexId(),
+        projectIds: [project.id],
+        allowedOrigins: null,
+        createdAt,
+        expiresAt: null,
+        revokedAt: null,
+      });
+      const [newer, older] = [newKey(T0 + 1), newKey(T0)];
+      await storage.createKey(newer);
+      await storage.createKey(older);
+      const own = async () =>
+        (await storage.listKeys()).filter((key) => key.projectIds.includes(project.id));
+      expect(await own()).toEqual([older, newer]);
+
+      expect(await storage.revokeKey(older.id, T0 + 5)).toBe(true);
+      expect(await storage.revokeKey(older.id, T0 + 9)).toBe(false);
+      expect(await storage.revokeKey('missing', T0)).toBe(false);
+      expect(await own()).toEqual([{ ...older, revokedAt: T0 + 5 }, newer]);
     });
 
     it('creates an issue from its first event', async () => {

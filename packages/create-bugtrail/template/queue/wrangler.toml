@@ -1,0 +1,33 @@
+name = "{{name}}"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+# "bugtrail deploy" creates the database and fills in its ID.
+[[d1_databases]]
+binding = "DB"
+database_name = "{{name}}"
+database_id = "00000000-0000-0000-0000-000000000000"
+
+# Events a minute for each ingest key, in each Cloudflare location. The namespace ID must be unique
+# in your Cloudflare account. If you change the limit, change it in bugtrail.config.ts too.
+[[ratelimits]]
+name = "INGEST_LIMITER"
+namespace_id = "{{namespaceId}}"
+simple = { limit = 100, period = 60 }
+
+# Deletes expired data, every hour. Without this, nothing is ever deleted.
+[triggers]
+crons = ["17 * * * *"]
+
+# Events wait here until they are stored. Keep max_retries at 30: with the waits Bugtrail asks for,
+# that is about a day.
+[[queues.producers]]
+binding = "EVENTS"
+queue = "{{name}}-events"
+
+[[queues.consumers]]
+queue = "{{name}}-events"
+max_batch_size = 50
+max_batch_timeout = 2
+max_retries = 30
+dead_letter_queue = "{{name}}-events-dead"

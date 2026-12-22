@@ -3,6 +3,7 @@ import {
   type Bugtrail,
   type BugtrailConfig,
   createBugtrail,
+  memoryRateLimiter,
   type RateLimiter,
 } from 'bugtrail-core';
 
@@ -78,12 +79,20 @@ export function createWorker<Env extends object>(
 }
 
 /**
- * Uses a Workers rate limiting binding. The limit itself is set in wrangler.toml. Cloudflare counts
- * approximately and separately in each of its locations.
+ * Counts in this isolate first, then with a Workers rate limiting binding. Cloudflare updates its
+ * counts in the background, so on its own it lets a short burst through; one isolate counts exactly,
+ * but cannot see the others.
+ *
+ * Set `eventsPerMinute` to the binding's limit in wrangler.toml, which code cannot read.
  */
-export function workersRateLimiter(binding: RateLimit): RateLimiter {
+export function workersRateLimiter(
+  binding: RateLimit,
+  options: { eventsPerMinute: number },
+): RateLimiter {
+  const isolate = memoryRateLimiter(options);
   return {
     async take(keyId, events) {
+      if (!(await isolate.take(keyId, events))) return false;
       const { success } = await binding.limit({ key: keyId, delta: events });
       return success;
     },

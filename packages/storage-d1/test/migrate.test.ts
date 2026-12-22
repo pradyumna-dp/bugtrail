@@ -35,7 +35,7 @@ it('refuses an empty database, migrates it once, and never touches other tables'
   const storage = d1Storage(db);
   await db.prepare('CREATE TABLE orders (id INTEGER)').run();
   await expect(storage.checkSchema()).rejects.toThrow(SchemaOutdatedError);
-  await expect(storage.checkSchema()).rejects.toThrow('Run migrate()');
+  await expect(storage.checkSchema()).rejects.toThrow('Run "bugtrail migrate"');
 
   expect(await migrate(db)).toEqual({ applied: MIGRATIONS.map((m) => m.name) });
   await expect(storage.checkSchema()).resolves.toBeUndefined();
