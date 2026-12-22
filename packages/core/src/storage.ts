@@ -129,6 +129,10 @@ export interface StorageAdapter {
   createProject(project: Project): Promise<void>;
   createKey(key: KeyRecord): Promise<void>;
   findKeyByHash(hash: string): Promise<KeyRecord | null>;
+  /** Every key, revoked ones included, oldest first. */
+  listKeys(): Promise<KeyRecord[]>;
+  /** Returns false when there is no such key, or it was revoked before. */
+  revokeKey(id: string, revokedAt: number): Promise<boolean>;
 
   /**
    * Records an event and adds it to its issue, creating the issue if needed, in one transaction.
@@ -139,7 +143,8 @@ export interface StorageAdapter {
   /** Deletes one batch of old data. The caller repeats it until less than `limit` is deleted. */
   deleteExpired(request: ExpiryRequest): Promise<{ events: number; issues: number }>;
 
-  listProjects(ids: readonly string[]): Promise<Project[]>;
+  /** 'all' is for administration; a request from outside must name the projects its key covers. */
+  listProjects(ids: readonly string[] | 'all'): Promise<Project[]>;
   listIssues(projectId: string, page: PageRequest): Promise<Page<Issue>>;
   getIssue(id: string): Promise<Issue | null>;
   listEvents(issueId: string, page: PageRequest): Promise<Page<StoredEvent>>;

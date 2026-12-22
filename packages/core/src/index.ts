@@ -1,5 +1,5 @@
 export type { CreatedKey, CreateKeyInput } from './admin.js';
-export { createKey, createProject } from './admin.js';
+export { createKey, createProject, isOrigin } from './admin.js';
 export type { BugtrailConfig, Limits } from './config.js';
 export { ConfigError } from './config.js';
 export type { BugtrailEvent, EventError, Platform, StackFrame } from './event.js';

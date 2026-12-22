@@ -140,7 +140,7 @@ export function d1Storage(db: D1Database): StorageAdapter {
       if (missing.length > 0) {
         throw new SchemaOutdatedError(
           `The Bugtrail database is missing migrations (${missing.join(', ')}). ` +
-            'Run migrate() from bugtrail-storage-d1 on it, then try again.',
+            'Run "bugtrail migrate", or migrate() from bugtrail-storage-d1, then try again.',
         );
       }
     },
@@ -179,6 +179,23 @@ export function d1Storage(db: D1Database): StorageAdapter {
         .bind(hash)
         .first<KeyRow>();
       return row && toKey(row);
+    },
+
+    async listKeys() {
+      const { results } = await db
+        .prepare('SELECT * FROM bugtrail_project_keys ORDER BY created_at, id')
+        .all<KeyRow>();
+      return results.map(toKey);
+    },
+
+    async revokeKey(id, revokedAt) {
+      const { meta } = await db
+        .prepare(
+          'UPDATE bugtrail_project_keys SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL',
+        )
+        .bind(revokedAt, id)
+        .run();
+      return meta.changes > 0;
     },
 
     async recordEvent({ issue, event, contentHash, repeatWindowMs, maxEventsPerDay }) {
@@ -326,9 +343,9 @@ export function d1Storage(db: D1Database): StorageAdapter {
       const { results } = await db
         .prepare(
           `SELECT * FROM bugtrail_projects
-           WHERE id IN (SELECT value FROM json_each(?)) ORDER BY name, id`,
+           WHERE ?1 IS NULL OR id IN (SELECT value FROM json_each(?1)) ORDER BY name, id`,
         )
-        .bind(JSON.stringify(ids))
+        .bind(ids === 'all' ? null : JSON.stringify(ids))
         .all<ProjectRow>();
       return results.map(toProject);
     },

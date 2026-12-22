@@ -98,7 +98,7 @@ it('refuses to run on a database without migrations', async () => {
   const request = new Request(`${URL_BASE}/healthz`);
   const response = await worker.fetch(request, env, createExecutionContext());
   expect(response.status).toBe(503);
-  expect(await response.text()).toContain('Run migrate()');
+  expect(await response.text()).toContain('missing migrations');
 });
 
 it('stores queued events, and retries only the ones that fail', async () => {
