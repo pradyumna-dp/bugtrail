@@ -18,3 +18,17 @@ simple = { limit = 100, period = 60 }
 # Deletes expired data, every hour.
 [triggers]
 crons = ["17 * * * *"]
+
+# Events wait here until they are stored. Cloudflare's free plan covers about 3,300 events a day; to
+# process inline instead, remove this section and `queue` from src/index.ts.
+[[queues.producers]]
+binding = "EVENTS"
+queue = "bugtrail-events"
+
+[[queues.consumers]]
+queue = "bugtrail-events"
+max_batch_size = 50
+max_batch_timeout = 2
+# With the waits Bugtrail asks for, 30 retries take about a day.
+max_retries = 30
+dead_letter_queue = "bugtrail-events-dead"
