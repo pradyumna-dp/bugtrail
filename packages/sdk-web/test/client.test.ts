@@ -194,6 +194,19 @@ describe('delivery', () => {
     expect(sent().at(-1)?.error.message).toBe('second');
   });
 
+  it('keeps events while the browser is offline', async () => {
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    start();
+    client.captureException(new Error('first'));
+    client.captureException(new Error('second'));
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    expect(server).not.toHaveBeenCalled();
+    onLine.mockRestore();
+    window.dispatchEvent(new Event('online'));
+    await vi.advanceTimersByTimeAsync(100);
+    expect(sent().map((e) => e.error.message)).toEqual(['first', 'second']);
+  });
+
   it('caps the queue during an error loop', async () => {
     start();
     for (let i = 0; i < 1000; i++) client.captureException(new Error(`loop ${i}`));

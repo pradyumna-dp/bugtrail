@@ -26,7 +26,7 @@ Uncaught errors and unhandled promise rejections are reported on their own.
 When the server answers `429`, the SDK waits as long as `Retry-After` asks, up to an hour.
 
 A failed send is retried three times with growing waits. Then that event is dropped and sending
-pauses for a minute. At most 30 events wait in memory; more are dropped.
+pauses for a minute. Without a connection, events wait until the browser is online again. At most 30 events wait in memory; more are dropped.
 
 `flush()` waits up to five seconds for pending events; pass another limit in milliseconds.
 

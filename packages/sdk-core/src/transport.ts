@@ -17,6 +17,8 @@ export interface TransportOptions {
   patient: boolean;
   /** Lets a request outlive the page that sent it. Browsers only. */
   keepalive?: boolean;
+  /** While the device is offline, returns a promise that resolves once it is online again. */
+  offline?: () => Promise<void> | undefined;
   /** Replaces the global fetch. */
   fetch?: (url: string, init: RequestInit) => Promise<Response>;
 }
@@ -54,6 +56,8 @@ export function createTransport(
   async function deliver(event: SdkEvent): Promise<boolean> {
     const body = JSON.stringify({ events: [event] });
     for (let attempt = 0; ; attempt++) {
+      const offline = options.offline?.();
+      if (offline) await offline;
       const response = await post(body);
       const status = response?.status ?? 0;
       // A refusal such as 401 will not change on a retry, so the event is dropped.

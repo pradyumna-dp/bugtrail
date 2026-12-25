@@ -31,6 +31,12 @@ export function init(options: BugtrailOptions): BugtrailClient {
     platform: 'web',
     patient: true,
     keepalive: true,
+    offline: () =>
+      navigator.onLine === false
+        ? new Promise((resolve) =>
+            window.addEventListener('online', () => resolve(), { once: true }),
+          )
+        : undefined,
     ingestPath: options.ingestPath,
     context: (): Context => ({ url: location.href, userAgent: navigator.userAgent }),
     userId: () => userId,
