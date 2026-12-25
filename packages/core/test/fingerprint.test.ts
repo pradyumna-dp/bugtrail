@@ -31,6 +31,18 @@ describe('fingerprint', () => {
       { frames: [frame, { file: '<anonymous>', line: 1, column: 85 }] },
     ],
     [
+      'another way through a library',
+      {
+        frames: [
+          frame,
+          { function: 'renderAgain', file: 'https://a.co/node_modules/react-dom/client.js' },
+          { function: 'next', file: 'C:\\shop\\node_modules\\router\\index.js' },
+          { function: 'listOnTimeout', file: 'node:internal/timers' },
+          { function: 'android.view.View.performClick', file: 'View.java' },
+        ],
+      },
+    ],
+    [
       'browser extension frames around the app',
       {
         frames: [
@@ -58,6 +70,12 @@ describe('fingerprint', () => {
     const injected = (name: string) =>
       event({ frames: [{ function: name, file: 'chrome-extension://abcdef/inject.js' }] });
     expect(await fingerprint(injected('a'))).not.toBe(await fingerprint(injected('b')));
+  });
+
+  it('uses library frames when the stack holds nothing else', async () => {
+    const library = (name: string) =>
+      event({ frames: [{ function: name, file: '/app/node_modules/pg/client.js' }] });
+    expect(await fingerprint(library('a'))).not.toBe(await fingerprint(library('b')));
   });
 
   it('lets the first matching team rule decide', async () => {
@@ -91,6 +109,7 @@ describe('stableFile', () => {
     ['https://a.co/checkout-controller.js', '/checkout-controller.js'],
     ['webpack-internal:///./src/cart.ts', '/./src/cart.ts'],
     ['Cart.kt', 'Cart.kt'],
+    ['P:\\shop\\src\\orders.ts', 'P:/shop/src/orders.ts'],
   ])('%s', (file, expected) => {
     expect(stableFile(file)).toBe(expected);
   });
@@ -99,5 +118,7 @@ describe('stableFile', () => {
 it('names the place an error was thrown', () => {
   expect(culprit(event())).toBe('applyCoupon (checkout.js)');
   expect(culprit(event({ frames: [{ file: '/a/b.js' }] }))).toBe('b.js');
+  const windows = { function: 'getOrder', file: 'P:\\shop\\src\\orders.ts' };
+  expect(culprit(event({ frames: [windows] }))).toBe('getOrder (orders.ts)');
   expect(culprit(event({ frames: [] }))).toBeNull();
 });

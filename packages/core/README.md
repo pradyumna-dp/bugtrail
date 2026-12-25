@@ -72,5 +72,5 @@ arrived (`retention.eventDays`) and issues 90 days after they were last seen
 frames, context and tags. `userId` and `installId` are stored as sent. Add `scrubRules` for more.
 
 **Grouping** uses the error type, the message with IDs and numbers removed, and the top five stack
-frames without line numbers or build hashes. Frames from browser extensions and injected scripts are
-skipped unless the stack has nothing else. Override it with `fingerprintRules`.
+frames without line numbers or build hashes. Frames from libraries (`node_modules`, Node, Android, Java),
+browser extensions and injected scripts are skipped unless the stack has nothing else. Override it with `fingerprintRules`.
