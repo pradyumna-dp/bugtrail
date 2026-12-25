@@ -279,8 +279,13 @@ it('has setup code for each platform, and warns when a key cannot work there', a
   });
   expect(container.textContent).toContain('npm install bugtrail-sdk-web');
   expect(container.textContent).toContain('only works on pages at https://a.co');
+  expect(container.textContent).toContain('(optional)');
+  expect(container.textContent).toContain(
+    'sourcemaps upload ../your-app/dist --release 1.0.0 --project p1',
+  );
   await click(container.querySelector('input[aria-label=Android]') as HTMLElement);
   expect(container.textContent).toContain('bugtrail-android');
   expect(container.textContent).toContain('bt_ingest_abc');
   expect(container.textContent).toContain('does not work for Android');
+  expect(container.textContent).not.toContain('sourcemaps upload');
 });

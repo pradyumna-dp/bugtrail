@@ -22,7 +22,13 @@ import {
 import { useAction, useGet, useSaved } from '../hooks';
 import { href, navigate } from '../router';
 import { useSession } from '../session';
-import { PLATFORM_IDS, SETUP_GUIDES, type SetupPlatform } from '../setup-guides';
+import {
+  PLATFORM_IDS,
+  SETUP_GUIDES,
+  type SetupPlatform,
+  SOURCE_MAP_GUIDE,
+  uploadCommand,
+} from '../setup-guides';
 
 export function ProjectsPage() {
   const { me, projects, reloadProjects } = useSession();
@@ -270,6 +276,27 @@ export function SetupPage({ project }: { project: Project }) {
           </div>
         )}
       </Card>
+      {guide.readable && (
+        <Card title="3. Show your own files and lines (optional)">
+          <div className="app-stack">
+            <p>
+              Errors arrive without this too. But browsers and Workers run a built version of your
+              code, so their stack traces name built files. A source map lets Bugtrail show the
+              lines you wrote.
+            </p>
+            {guide.readable.steps.map(({ label, code }) => (
+              <CodeBlock key={label} label={label} code={code} />
+            ))}
+            <CodeBlock
+              label="In your Bugtrail folder, after each build and before you publish it. The release must be the same as in init."
+              code={uploadCommand(project.id)}
+            />
+            <a href={SOURCE_MAP_GUIDE} target="_blank" rel="noreferrer">
+              Read the full guide
+            </a>
+          </div>
+        </Card>
+      )}
     </div>
   );
 }

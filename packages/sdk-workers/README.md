@@ -50,6 +50,11 @@ service = "my-errors" # the name of the Worker that runs Bugtrail
 (env) => ({ url: 'https://errors.example.com', key: env.BUGTRAIL_KEY, service: env.BUGTRAIL });
 ```
 
+## Readable stack traces
+
+Optional: upload your Worker's source map to see your own files and lines. See
+[the guide](https://github.com/pradyumna-dp/bugtrail/blob/main/docs/source-maps.md).
+
 ## Durable Objects and Workflows
 
 They have no handlers to wrap. Make a client yourself: `createClient(options, this.ctx).captureException(error)`.

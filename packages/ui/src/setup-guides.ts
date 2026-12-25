@@ -8,6 +8,12 @@ interface SetupGuide {
   code: (url: string, key: string) => string;
   testLabel: string;
   test: string;
+  /** Optional steps that make stack traces show the source. Null where it needs none. */
+  readable: ReadableGuide | null;
+}
+
+interface ReadableGuide {
+  steps: { label: string; code: string }[];
 }
 
 export const PLATFORM_IDS = ['web', 'react', 'node', 'workers', 'android'] as const;
@@ -21,6 +27,27 @@ const options = (url: string, key: string) => `{
 }`;
 const THROW_LATER = "setTimeout(() => {\n  throw new Error('Hello from Bugtrail');\n}, 0);";
 
+const vite = (sdk: string): ReadableGuide => ({
+  steps: [
+    {
+      label: 'In vite.config.ts. The plugin is for development, the source map for your builds.',
+      code: `import { bugtrail } from '${sdk}/vite';
+
+export default defineConfig({
+  plugins: [bugtrail()], // next to the plugins you have
+  build: { sourcemap: 'hidden' },
+});`,
+    },
+  ],
+});
+
+export const SOURCE_MAP_GUIDE =
+  'https://github.com/pradyumna-dp/bugtrail/blob/main/docs/source-maps.md';
+
+/** Run in the Bugtrail folder, because it uses that folder's database. */
+export const uploadCommand = (projectId: string) =>
+  `npx bugtrail sourcemaps upload ../your-app/dist --release 1.0.0 --project ${projectId} --remote`;
+
 export const SETUP_GUIDES: Record<SetupPlatform, SetupGuide> = {
   web: {
     label: 'Web',
@@ -33,6 +60,7 @@ export const SETUP_GUIDES: Record<SetupPlatform, SetupGuide> = {
 init(${options(url, key)});`,
     testLabel: 'Below init, to send a test error once',
     test: THROW_LATER,
+    readable: vite('bugtrail-sdk-web'),
   },
   react: {
     label: 'React',
@@ -53,6 +81,7 @@ createRoot(document.getElementById('root')!).render(
 );`,
     testLabel: 'Below init, to send a test error once',
     test: THROW_LATER,
+    readable: vite('bugtrail-sdk-react'),
   },
   node: {
     label: 'Node',
@@ -65,6 +94,7 @@ createRoot(document.getElementById('root')!).render(
 export const bugtrail = init(${options(url, key)});`,
     testLabel: 'Below init, to send a test error once',
     test: "bugtrail.captureException(new Error('Hello from Bugtrail'));",
+    readable: null,
   },
   workers: {
     label: 'Workers',
@@ -81,6 +111,14 @@ export default withBugtrail(${options(url, key)}, {
 });`,
     testLabel: 'Inside fetch, to send a test error',
     test: "throw new Error('Hello from Bugtrail');",
+    readable: {
+      steps: [
+        {
+          label: 'In your Worker’s folder, to get the built files with their source map',
+          code: 'npx wrangler deploy --dry-run --outdir dist',
+        },
+      ],
+    },
   },
   android: {
     label: 'Android',
@@ -97,5 +135,6 @@ export default withBugtrail(${options(url, key)}, {
 )`,
     testLabel: 'Below init, to send a test error once',
     test: 'Bugtrail.captureException(Exception("Hello from Bugtrail"))',
+    readable: null,
   },
 };

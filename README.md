@@ -4,7 +4,7 @@ Open-source error tracking for serverless. Your errors stay in your own cloud.
 
 > **Early development.** Bugtrail runs on Cloudflare Workers and D1. It collects errors from web, React, Node,
 > Workers and Android apps, groups them into issues and shows them in a web interface with statuses, charts
-> and accounts. Source maps and other platforms are still to come.
+> and accounts. Other platforms are still to come.
 
 ## Get started
 
@@ -47,6 +47,11 @@ The other apps in [examples](examples) use the same database: `react`, `node`, `
 
 After pulling a change that adds a migration, run the seed command again. It upgrades the local
 database, keeps its data, and creates a new project and keys.
+
+## Readable stack traces
+
+Bugtrail shows your own files, lines and function names for minified code once you upload source maps. That is
+optional; [the guide](docs/source-maps.md) explains it.
 
 ## Packages
 
