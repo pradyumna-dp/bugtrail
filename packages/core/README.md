@@ -71,6 +71,9 @@ arrived (`retention.eventDays`) and issues 90 days after they were last seen
 **Scrubbing** removes emails, passwords, tokens and card-like numbers from messages, URLs, stack
 frames, context and tags. `userId` and `installId` are stored as sent. Add `scrubRules` for more.
 
+**Source maps** uploaded with `bugtrail sourcemaps upload` put the source's files, lines and function names in place of
+the built ones before grouping. They are deleted once no error has needed them for `retention.issueDays`.
+
 **Grouping** uses the error type, the message with IDs and numbers removed, and the top five stack
 frames without line numbers or build hashes. Frames from libraries (`node_modules`, Node, Android, Java),
 browser extensions and injected scripts are skipped unless the stack has nothing else. Override it with `fingerprintRules`.

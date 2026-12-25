@@ -18,6 +18,10 @@
     "./frames": {
       "types": "./dist/frames.d.ts",
       "default": "./dist/frames.js"
+    },
+    "./source-maps": {
+      "types": "./dist/source-maps.d.ts",
+      "default": "./dist/source-maps.js"
     }
   },
   "files": [

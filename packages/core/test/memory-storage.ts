@@ -52,6 +52,7 @@ export function memoryStorage() {
     countByStatus: async () => [],
     getIssueTrends: async () => [],
     listIssueFacets: async () => ({ releases: [], environments: [] }),
+    findSourceMapParts: async ({ positions }) => positions.map(() => null),
     addFailures: async () => {},
     setMeta: async () => {},
     deleteExpired: async () => ({ events: 0, issues: 0 }),

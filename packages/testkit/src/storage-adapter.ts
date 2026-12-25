@@ -405,6 +405,82 @@ export function runStorageAdapterTests({ name, createStorage }: StorageAdapterTe
       expect(await storage.getEvent(late.event.id, [project.id])).not.toBeNull();
     });
 
+    it('finds the part of a source map that covers a position', async () => {
+      const project = await newProject();
+      const other = await newProject('Other');
+      const save = (file: string, label: string, projectId = project.id, uploadedAt = T0) =>
+        storage.saveSourceMap({
+          id: crypto.randomUUID(),
+          projectId,
+          release: '1.0.0',
+          file,
+          uploadedAt,
+          parts: [
+            { line: 1, column: 0, data: `${label} a` },
+            { line: 1, column: 500, data: `${label} b` },
+            { line: 3, column: 10, data: `${label} c` },
+          ],
+        });
+      await save('app.js', 'root');
+      await save('assets/app.js', 'old');
+      await save('assets/app.js', 'assets');
+      await save('app.js', 'other', other.id);
+
+      const files = ['assets/app.js', 'app.js'];
+      const query = {
+        projectId: project.id,
+        release: '1.0.0',
+        at: T0,
+        positions: [
+          { files, line: 1, column: 499 },
+          { files, line: 1, column: 500 },
+          { files, line: 3, column: 9 },
+          { files: ['x/app.js', 'app.js'], line: 9, column: 0 },
+          { files: ['missing.js'], line: 1, column: 0 },
+        ],
+      };
+      expect(await storage.findSourceMapParts(query)).toEqual([
+        'assets a',
+        'assets b',
+        'assets b',
+        'root c',
+        null,
+      ]);
+      const none = [null, null, null, null, null];
+      expect(await storage.findSourceMapParts({ ...query, release: '2' })).toEqual(none);
+      expect(await storage.listSourceMaps(project.id)).toEqual([
+        { release: '1.0.0', files: 2, bytes: 42, uploadedAt: T0 },
+      ]);
+
+      expect(await storage.deleteSourceMaps(project.id, '1.0.0')).toBe(2);
+      expect(await storage.findSourceMapParts(query)).toEqual(none);
+      expect(await storage.listSourceMaps(project.id)).toEqual([]);
+      expect(await storage.deleteSourceMaps(other.id, '1.0.0')).toBe(1);
+    });
+
+    it('deletes source maps that nothing has used for long', async () => {
+      const project = await newProject();
+      const old = T0 - 100 * DAY_MS;
+      const position = { line: 1, column: 0 };
+      for (const file of ['used.js', 'unused.js']) {
+        const parts = [{ ...position, data: file }];
+        const map = { id: crypto.randomUUID(), projectId: project.id, release: '1', file };
+        await storage.saveSourceMap({ ...map, uploadedAt: old, parts });
+      }
+      const find = (file: string) =>
+        storage.findSourceMapParts({
+          projectId: project.id,
+          release: '1',
+          at: T0,
+          positions: [{ files: [file], ...position }],
+        });
+      expect(await find('used.js')).toEqual(['used.js']);
+      const issuesBefore = T0 - 90 * DAY_MS;
+      await storage.deleteExpired({ eventsBefore: issuesBefore, issuesBefore, limit: 10 });
+      expect(await find('used.js')).toEqual(['used.js']);
+      expect(await find('unused.js')).toEqual([null]);
+    });
+
     describe('charts and filters', () => {
       const HOUR_MS = 3_600_000;
       const hour0 = T0 / HOUR_MS;
