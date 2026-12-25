@@ -23,6 +23,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "acorn": "catalog:",
     "bugtrail-core": "workspace:*",
     "bugtrail-storage-d1": "workspace:*"
   },
@@ -32,6 +33,7 @@
   "devDependencies": {
     "@cloudflare/workers-types": "catalog:",
     "@types/node": "catalog:",
+    "vite": "catalog:",
     "vitest": "catalog:",
     "wrangler": "catalog:"
   }

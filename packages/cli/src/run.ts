@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import {
   createKey,
@@ -15,6 +16,7 @@ import { readProject, readServiceUrl } from './config.js';
 import type { openDatabase } from './database.js';
 import { deploy } from './deploy.js';
 import { CliError } from './error.js';
+import { readSourceMaps } from './source-maps.js';
 import { printable, type Terminal } from './terminal.js';
 import type { Wrangler } from './wrangler.js';
 
@@ -42,12 +44,17 @@ const HELP = `Usage: bugtrail <command>
   user invite <email>            Print a link to create or reset a login
   user list
   issues [project id]            List a project's issues, last seen first
+  sourcemaps upload <folder>     Make errors from a minified build readable; needs --release
+  sourcemaps list
+  sourcemaps delete <release>
 
 Options
   --remote           Use the real database on Cloudflare; without it, the local one
   --origin <origin>  Web origin that may use the ingest key; repeat it for several
   --type <type>      ingest (default) or read, for key create
   --name <name>      A name to recognise the key by
+  --project <id>     The project, when there are several
+  --release <name>   The release the build is for, the same as in init()
   --owner            Let the invited person manage everything, for user invite
   --json             Print JSON, for scripts
   --yes              Do not ask before making changes`;
@@ -61,6 +68,7 @@ interface Options {
   owner: boolean;
   origin: string[];
   project?: string | undefined;
+  release?: string | undefined;
   type?: string | undefined;
   name?: string | undefined;
 }
@@ -72,7 +80,7 @@ export async function run(args: string[], context: Context): Promise<void> {
   if (values.help || !first) return terminal.print(HELP);
 
   const options: Options = values;
-  const command = ['project', 'key', 'user'].includes(first)
+  const command = ['project', 'key', 'user', 'sourcemaps'].includes(first)
     ? `${first} ${second ?? ''}`.trim()
     : first;
   const operands = command === first ? positionals.slice(1) : rest;
@@ -117,6 +125,9 @@ const OPERANDS: Record<string, number> = {
   'user invite': 1,
   'user list': 0,
   issues: 1,
+  'sourcemaps upload': 1,
+  'sourcemaps list': 0,
+  'sourcemaps delete': 1,
 };
 
 function parse(args: string[]) {
@@ -132,6 +143,7 @@ function parse(args: string[]) {
         owner: { type: 'boolean', default: false },
         origin: { type: 'string', multiple: true, default: [] },
         project: { type: 'string' },
+        release: { type: 'string' },
         type: { type: 'string' },
         name: { type: 'string' },
       },
@@ -273,6 +285,60 @@ async function manage(
             })
           : ['Nobody yet. Start with: bugtrail user invite you@example.com --owner'],
       );
+    }
+    case 'sourcemaps upload': {
+      if (!operand) throw new CliError('Name the folder: bugtrail sourcemaps upload dist');
+      const release = options.release?.trim();
+      if (!release) {
+        throw new CliError(
+          'Add --release with the same text as `release` in init(), such as 1.0.0',
+        );
+      }
+      if (release.length > 200) throw new CliError('--release can have at most 200 characters.');
+      const project = await findProject(storage, options.project);
+      const { maps, skipped } = await readSourceMaps(resolve(context.cwd, operand));
+      const uploadedAt = Date.now();
+      for (const { file, parts } of maps) {
+        const id = crypto.randomUUID();
+        await storage.saveSourceMap({
+          id,
+          projectId: project.id,
+          release,
+          file,
+          uploadedAt,
+          parts,
+        });
+      }
+      const files = maps.map(({ file }) => file);
+      return output({ projectId: project.id, release, files, skipped }, [
+        `Uploaded source maps for release ${printable(release)} of "${printable(project.name)}":`,
+        ...files.map((file) => `  ${printable(file)}`),
+        ...skipped.map(({ file, reason }) => `  Skipped ${printable(file)}: ${reason}`),
+        '',
+        'New errors from this release show your own files and lines. Earlier ones do not change.',
+      ]);
+    }
+    case 'sourcemaps list': {
+      const project = await findProject(storage, options.project);
+      const releases = await storage.listSourceMaps(project.id);
+      return output(
+        releases,
+        releases.length
+          ? releases.map(
+              ({ release, files, bytes }) =>
+                `${printable(release)}  ${files} ${files === 1 ? 'file' : 'files'}, ${Math.ceil(bytes / 1024)} KB`,
+            )
+          : [
+              'No source maps yet. Add some with: bugtrail sourcemaps upload <folder> --release <name>',
+            ],
+      );
+    }
+    case 'sourcemaps delete': {
+      if (!operand) throw new CliError('Name the release: bugtrail sourcemaps delete 1.0.0');
+      const project = await findProject(storage, options.project);
+      const files = await storage.deleteSourceMaps(project.id, operand);
+      if (files === 0) throw new CliError(`There are no source maps for release "${operand}".`);
+      return output({ files }, [`Deleted the source maps of release ${printable(operand)}.`]);
     }
     case 'issues': {
       const project = await findProject(storage, operand);
