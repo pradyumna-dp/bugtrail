@@ -34,12 +34,15 @@ it('survives a beforeSend that throws', () => {
 
 it('names the cause of an error, also when it is no error', async () => {
   const reporter = start();
-  reporter.capture(new Error('outer', { cause: new TypeError('inner') }));
+  const inner = new TypeError('inner');
+  inner.stack =
+    'TypeError: inner\n    at reserve (/app/stock.ts:33:15)\n    at place (/app/a.ts:1:1)';
+  reporter.capture(new Error('outer', { cause: inner }));
   reporter.capture(new Error('outer', { cause: 'plain' }));
   reporter.capture(new Error('outer'), { context: { b: 2 } });
   await reporter.flush();
   expect(sent().map((event) => event.context)).toEqual([
-    { a: 1, cause: 'TypeError: inner' },
+    { a: 1, cause: 'TypeError: inner (reserve, /app/stock.ts:33:15)' },
     { a: 1, cause: 'plain' },
     { a: 1, b: 2 },
   ]);

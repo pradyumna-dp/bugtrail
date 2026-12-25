@@ -41,7 +41,11 @@ describe('in this process', () => {
         platform: 'node',
         userId: 'u1',
         error: { type: 'Error', message: 'boom' },
-        context: { method: 'GET', path: '/orders/7', cause: 'TypeError: no route' },
+        context: {
+          method: 'GET',
+          path: '/orders/7',
+          cause: expect.stringMatching(/^TypeError: no route \(.*node\.test\.ts:\d+:\d+\)$/),
+        },
       },
     ]);
     expect(events[0]?.context.runtime).toBe(`node ${process.versions.node}`);

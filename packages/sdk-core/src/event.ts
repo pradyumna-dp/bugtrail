@@ -33,11 +33,14 @@ export function describeError(thrown: unknown, fallbackType: string): SdkEvent['
   return { type: fallbackType, message: describeValue(thrown).slice(0, MAX_MESSAGE), frames: [] };
 }
 
-/** What an error says caused it, as one line. */
+/** What an error says caused it and where that was thrown, as one line. */
 export function describeCause(thrown: unknown): string | undefined {
   if (!isObject(thrown) || thrown.cause === undefined || thrown.cause === null) return undefined;
-  const { type, message } = describeError(thrown.cause, '');
-  return (type ? `${type}: ${message}` : message).slice(0, MAX_CAUSE);
+  const { type, message, frames } = describeError(thrown.cause, '');
+  const text = (type ? `${type}: ${message}` : message).slice(0, MAX_CAUSE);
+  const top = frames[0];
+  if (!top) return text;
+  return `${text} (${top.function ? `${top.function}, ` : ''}${top.file}:${top.line}:${top.column})`;
 }
 
 function describeValue(value: unknown): string {
