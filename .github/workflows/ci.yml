@@ -63,8 +63,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # The runner comes with a JDK and the Android SDK. The wrapper checks its own download.
-      - run: ./gradlew check
+      # The runner comes with several JDKs and the Android SDK. Its default JDK changes over time and can be
+      # too new for our Gradle, so this names one. The wrapper checks its own download.
+      - run: JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew check
         working-directory: jvm
-      - run: ./gradlew assembleRelease
+      - run: JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew assembleRelease
         working-directory: examples/android
