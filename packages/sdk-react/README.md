@@ -39,3 +39,7 @@ bugtrail.captureException(error, { tags: { feature: 'checkout' } });
 Uncaught errors and unhandled promise rejections are reported on their own. An error is reported once, even if
 several of these see it. The rest works as in [bugtrail-sdk-web](https://www.npmjs.com/package/bugtrail-sdk-web),
 which this package includes. Call `init` in the browser only, not while rendering on a server.
+
+**Readable stack traces, optional:** upload source maps to see your own files and lines instead of minified ones, and
+add the plugin from `bugtrail-sdk-react/vite` for exact lines during development. See
+[the guide](https://github.com/pradyumna-dp/bugtrail/blob/main/docs/source-maps.md).

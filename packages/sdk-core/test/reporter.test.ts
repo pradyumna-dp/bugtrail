@@ -47,3 +47,42 @@ it('names the cause of an error, also when it is no error', async () => {
     { a: 1, b: 2 },
   ]);
 });
+
+it('sends the frames of the source during development, or the built ones if that fails', async () => {
+  const inner = new Error('inner');
+  inner.stack = 'Error: inner\n    at c (/app/c.ts:9:9)';
+  const outer = new Error('outer', { cause: inner });
+  outer.stack = 'Error: outer\n    at a (/app/a.ts:1:1)\n    at b (/app/b.ts:2:2)';
+  const mapFrames = vi.fn(async (frames: { line?: number }[]) =>
+    frames.map((frame) => ({ ...frame, line: (frame.line ?? 0) + 100 })),
+  );
+  const create = () =>
+    createReporter(
+      { url: 'https://errors.example.com', key: 'k' },
+      {
+        platform: 'web',
+        patient: true,
+        context: () => ({}),
+        fetch: server,
+        mapFrames: () => mapFrames,
+      },
+    );
+  const first = create();
+  first.capture(outer);
+  await first.flush();
+  expect(sent()[0]).toMatchObject({
+    error: { frames: [{ line: 101 }, { line: 102 }] },
+    context: { cause: 'Error: inner (c, /app/c.ts:109:9)' },
+  });
+  expect(sent()[0].error.frames).toHaveLength(2);
+
+  server.mockClear();
+  mapFrames.mockRejectedValueOnce(new Error('the development server is gone'));
+  const second = create();
+  second.capture(outer);
+  await second.flush();
+  expect(sent()[0]).toMatchObject({
+    error: { frames: [{ line: 1 }, { line: 2 }] },
+    context: { cause: 'Error: inner (c, /app/c.ts:9:9)' },
+  });
+});

@@ -3,6 +3,7 @@ import {
   type Context,
   createReporter,
   type ReporterOptions,
+  type ReporterSetup,
 } from 'bugtrail-sdk-core';
 
 export interface BugtrailOptions extends ReporterOptions {
@@ -24,6 +25,9 @@ export interface BugtrailClient {
   close(): void;
 }
 
+/** Set by the plugin in vite.ts. */
+type MapFrames = ReturnType<NonNullable<ReporterSetup['mapFrames']>>;
+
 /** Starts reporting uncaught errors and unhandled promise rejections from this page. */
 export function init(options: BugtrailOptions): BugtrailClient {
   let userId = options.userId;
@@ -40,6 +44,7 @@ export function init(options: BugtrailOptions): BugtrailClient {
     ingestPath: options.ingestPath,
     context: (): Context => ({ url: location.href, userAgent: navigator.userAgent }),
     userId: () => userId,
+    mapFrames: () => (globalThis as { __BUGTRAIL_DEV__?: MapFrames }).__BUGTRAIL_DEV__,
   });
 
   const onError = (event: ErrorEvent) => {

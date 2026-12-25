@@ -1,5 +1,13 @@
 import type { SdkEvent } from './event.js';
-import { type Context, describeCause, describeError, newEventId, type Platform } from './event.js';
+import {
+  type Context,
+  causeLine,
+  describeCause,
+  describeError,
+  newEventId,
+  type Platform,
+} from './event.js';
+import type { Frame } from './stack.js';
 import { createTransport, type TransportOptions } from './transport.js';
 
 /** Options that every SDK has. */
@@ -41,15 +49,24 @@ export interface ReporterSetup extends TransportOptions {
   /** Read for every event, so it can change. */
   context: () => Context;
   userId?: () => string | undefined;
+  /** During development, puts the lines of the source in place of those of the built files. */
+  mapFrames?: () => ((frames: Frame[]) => Promise<Frame[]>) | undefined;
 }
 
 export const FLUSH_MS = 5000;
+const MAP_FRAMES_MS = 2000;
 
 export function createReporter(options: ReporterOptions, setup: ReporterSetup): Reporter {
   const { url, key } = options;
   const endpoint = url.replace(/\/+$/, '') + (setup.ingestPath ?? '/api/v1/events');
   const transport = createTransport(endpoint, key, setup);
   const seen = new WeakSet<object>();
+  let mapping: Promise<unknown> = Promise.resolve();
+
+  function send(event: SdkEvent) {
+    const kept = options.beforeSend ? options.beforeSend(event) : event;
+    if (kept) transport.send(kept);
+  }
 
   return {
     capture(thrown, extra = {}) {
@@ -71,15 +88,36 @@ export function createReporter(options: ReporterOptions, setup: ReporterSetup): 
           ...(options.environment && { environment: options.environment }),
           ...(userId && { userId }),
           error: describeError(thrown, extra.fallbackType ?? 'Error'),
-          context: { ...setup.context(), ...(cause && { cause }), ...extra.context },
+          context: {
+            ...setup.context(),
+            ...(cause && { cause: causeLine(cause) }),
+            ...extra.context,
+          },
           ...(Object.keys(tags).length > 0 && { tags }),
         };
-        const kept = options.beforeSend ? options.beforeSend(event) : event;
-        if (kept) transport.send(kept);
+        const mapFrames = setup.mapFrames?.();
+        if (!mapFrames) return send(event);
+
+        const { frames } = event.error;
+        const mapped = mapFrames(cause?.frame ? [...frames, cause.frame] : frames).then((all) => {
+          if (cause?.frame && event.context.cause === causeLine(cause)) {
+            event.context.cause = causeLine({ ...cause, frame: all[frames.length] });
+          }
+          event.error.frames = all.slice(0, frames.length);
+        });
+        const waited = Promise.race([
+          mapped,
+          new Promise((resolve) => setTimeout(resolve, MAP_FRAMES_MS)),
+        ]);
+        const done = waited.catch(() => {}).then(() => send(event));
+        mapping = Promise.all([mapping, done]).catch(() => {});
       } catch {
         // Nothing useful can be done here.
       }
     },
-    flush: (timeoutMs = FLUSH_MS) => transport.idle(timeoutMs),
+    async flush(timeoutMs = FLUSH_MS) {
+      if (setup.mapFrames?.()) await mapping;
+      await transport.idle(timeoutMs);
+    },
   };
 }
