@@ -112,6 +112,34 @@ export interface ExpiryRequest {
   limit: number;
 }
 
+/** What was uploaded for one built file of a release, split into parts. */
+export interface NewSourceMap {
+  id: string;
+  projectId: string;
+  release: string;
+  /** Path of the built file below the folder that was uploaded, such as "assets/index.js". */
+  file: string;
+  uploadedAt: number;
+  /** Sorted by the position in the built file at which each part starts. */
+  parts: { line: number; column: number; data: string }[];
+}
+
+export interface SourceMapQuery {
+  projectId: string;
+  release: string;
+  /** For each position, the paths its file may have been uploaded as. The longest one wins. */
+  positions: { files: string[]; line: number; column: number }[];
+  /** Now. A map that is still in use is kept. */
+  at: number;
+}
+
+export interface SourceMapRelease {
+  release: string;
+  files: number;
+  bytes: number;
+  uploadedAt: number;
+}
+
 /** Position after the last item of a page: what the list is sorted by, then the ID, highest first. */
 export interface Cursor {
   value: number;
@@ -182,7 +210,9 @@ export interface StorageAdapter extends AccountStorage {
   ): Promise<{ result: RecordEventResult; issue: IssueState | null }>;
   addDropped(projectId: string, day: Day, count: number): Promise<void>;
   getUsage(projectId: string, day: Day): Promise<Usage>;
-  /** Deletes one batch of old data. The caller repeats it until less than `limit` is deleted. */
+  /**
+   * Deletes one batch of old data, and source maps not used since `issuesBefore`. The caller repeats it until less than `limit` is deleted.
+   */
   deleteExpired(request: ExpiryRequest): Promise<{ events: number; issues: number }>;
 
   /** 'all' is for administration; a request from outside must name the projects its key covers. */
@@ -224,6 +254,15 @@ export interface StorageAdapter extends AccountStorage {
   deleteOldCounts(beforeHour: Hour): Promise<void>;
   getMeta(key: string): Promise<string | null>;
   setMeta(key: string, value: string): Promise<void>;
+
+  /** Replaces the map of the same project, release and file. */
+  saveSourceMap(map: NewSourceMap): Promise<void>;
+  /** The data of the part that covers each position, or null. */
+  findSourceMapParts(query: SourceMapQuery): Promise<(string | null)[]>;
+  /** Last uploaded first. */
+  listSourceMaps(projectId: string): Promise<SourceMapRelease[]>;
+  /** Returns how many files were deleted. */
+  deleteSourceMaps(projectId: string, release: string): Promise<number>;
 
   /** By position. */
   listStatuses(projectId: string): Promise<CustomStatus[]>;

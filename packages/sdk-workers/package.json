@@ -1,0 +1,39 @@
+{
+  "name": "bugtrail-sdk-workers",
+  "version": "0.1.0",
+  "description": "Bugtrail error reporting for Cloudflare Workers",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pradyumna-dp/bugtrail.git",
+    "directory": "packages/sdk-workers"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "bugtrail-sdk-core": "workspace:*"
+  },
+  "peerDependencies": {
+    "@cloudflare/workers-types": "^5.0.0"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "catalog:",
+    "@cloudflare/workers-types": "catalog:",
+    "@types/node": "catalog:",
+    "vitest": "catalog:",
+    "wrangler": "catalog:"
+  }
+}

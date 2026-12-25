@@ -1,0 +1,13 @@
+name = "bugtrail-example-shop"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+[vars]
+BUGTRAIL_URL = "http://localhost:8787"
+
+# When this Worker and Bugtrail share a workers.dev subdomain or a zone, Cloudflare blocks ordinary
+# requests between them. Then add this, and pass `service: env.BUGTRAIL` to withBugtrail:
+#
+# [[services]]
+# binding = "BUGTRAIL"
+# service = "my-errors"

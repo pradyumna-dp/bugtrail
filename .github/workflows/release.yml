@@ -1,0 +1,41 @@
+# Sends the current version to npm, where it waits until a maintainer approves it.
+# Start it by hand on main: Actions > Release > Run workflow. See docs/releasing.md.
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release
+
+jobs:
+  stage:
+    if: github.ref == 'refs/heads/main' && github.repository == 'pradyumna-dp/bugtrail'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      # For the version tags.
+      contents: write
+      # npm trusts this workflow by its identity, so there is no token to steal.
+      id-token: write
+    env:
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      # Pinned to commits, because a tag can be moved to different code.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          # A cache could carry files from another branch into the release.
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      - name: Check that every change has its version
+        run: test -z "$(ls .changeset/*.md 2>/dev/null)"
+      - run: pnpm check
+      - run: pnpm test:template
+      - run: pnpm changeset publish --stage
+      - run: git push origin --tags

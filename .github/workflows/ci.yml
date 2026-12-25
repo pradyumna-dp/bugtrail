@@ -54,3 +54,18 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm test:template
+
+  jvm:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The runner comes with several JDKs and the Android SDK. Its default JDK changes over time and can be
+      # too new for our Gradle, so this names one. The wrapper checks its own download.
+      - run: JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew check
+        working-directory: jvm
+      - run: JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew assembleRelease
+        working-directory: examples/android

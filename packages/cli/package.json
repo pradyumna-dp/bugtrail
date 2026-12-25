@@ -1,6 +1,6 @@
 {
   "name": "bugtrail-cli",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Deploys Bugtrail and manages its projects and keys",
   "license": "MIT",
   "repository": {
@@ -23,6 +23,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "acorn": "catalog:",
     "bugtrail-core": "workspace:*",
     "bugtrail-storage-d1": "workspace:*"
   },
@@ -32,6 +33,7 @@
   "devDependencies": {
     "@cloudflare/workers-types": "catalog:",
     "@types/node": "catalog:",
+    "vite": "catalog:",
     "vitest": "catalog:",
     "wrangler": "catalog:"
   }

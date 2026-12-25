@@ -1,6 +1,6 @@
 {
   "name": "bugtrail-storage-d1",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Bugtrail storage adapter for Cloudflare D1",
   "license": "MIT",
   "repository": {

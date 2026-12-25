@@ -5,7 +5,10 @@ import { getPlatformProxy } from 'wrangler';
 
 export interface LocalSetup {
   projectId: string;
+  /** For web pages at the allowed origins. */
   ingestKey: string;
+  /** For servers and mobile apps, which have no origin. */
+  appKey: string;
   readKey: string;
 }
 
@@ -16,7 +19,7 @@ export interface LocalSetupOptions {
   persistPath?: string;
 }
 
-/** Migrates the local D1 database and creates a project with one ingest and one read key. */
+/** Migrates the local D1 database and creates a project with two ingest keys and a read key. */
 export async function setUpLocalDatabase(options: LocalSetupOptions): Promise<LocalSetup> {
   const { env, dispose } = await getPlatformProxy<{ DB: D1Database }>({
     configPath: options.configPath,
@@ -33,8 +36,9 @@ export async function setUpLocalDatabase(options: LocalSetupOptions): Promise<Lo
       projectIds,
       allowedOrigins: options.allowedOrigins,
     });
+    const app = await createKey(storage, { type: 'ingest', name: 'apps', projectIds });
     const read = await createKey(storage, { type: 'read', name: 'local', projectIds });
-    return { projectId: project.id, ingestKey: ingest.key, readKey: read.key };
+    return { projectId: project.id, ingestKey: ingest.key, appKey: app.key, readKey: read.key };
   } finally {
     await dispose();
   }

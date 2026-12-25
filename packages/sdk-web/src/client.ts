@@ -1,22 +1,15 @@
-import { describeError, newEventId, type WebEvent } from './event.js';
-import { createTransport } from './transport.js';
+import {
+  type CaptureOptions,
+  type Context,
+  createReporter,
+  type ReporterOptions,
+  type ReporterSetup,
+} from 'bugtrail-sdk-core';
 
-export interface BugtrailOptions {
-  /** The Bugtrail API URL, such as https://errors.example.com. */
-  url: string;
-  /** A public ingest key. Never put a read key in a web page. */
-  key: string;
-  release?: string;
-  environment?: string;
+export interface BugtrailOptions extends ReporterOptions {
   userId?: string;
-  /** Added to every event. */
-  tags?: Record<string, string>;
   /** Path of the ingest endpoint, for when an ad blocker matches the default one. */
   ingestPath?: string;
-}
-
-export interface CaptureOptions {
-  tags?: Record<string, string>;
 }
 
 export interface BugtrailClient {
@@ -32,64 +25,49 @@ export interface BugtrailClient {
   close(): void;
 }
 
+/** Set by the plugin in vite.ts. */
+type MapFrames = ReturnType<NonNullable<ReporterSetup['mapFrames']>>;
+
 /** Starts reporting uncaught errors and unhandled promise rejections from this page. */
 export function init(options: BugtrailOptions): BugtrailClient {
-  const { url, key, ingestPath = '/api/v1/events' } = options;
-  const transport = createTransport(url.replace(/\/+$/, '') + ingestPath, key);
-  const seen = new WeakSet<object>();
   let userId = options.userId;
-
-  function capture(
-    thrown: unknown,
-    fallbackType: string,
-    extra: { tags?: Record<string, string>; context?: WebEvent['context'] } = {},
-  ) {
-    // Reporting an error must never cause another one in the app.
-    try {
-      // An error that is captured and then rethrown reaches us twice.
-      if (typeof thrown === 'object' && thrown !== null) {
-        if (seen.has(thrown)) return;
-        seen.add(thrown);
-      }
-      const tags = { ...options.tags, ...extra.tags };
-      transport.send({
-        eventId: newEventId(),
-        timestamp: new Date().toISOString(),
-        platform: 'web',
-        ...(options.release && { release: options.release }),
-        ...(options.environment && { environment: options.environment }),
-        ...(userId && { userId }),
-        error: describeError(thrown, fallbackType),
-        context: { url: location.href, userAgent: navigator.userAgent, ...extra.context },
-        ...(Object.keys(tags).length > 0 && { tags }),
-      });
-    } catch {
-      // Nothing useful can be done here.
-    }
-  }
+  const reporter = createReporter(options, {
+    platform: 'web',
+    patient: true,
+    keepalive: true,
+    offline: () =>
+      navigator.onLine === false
+        ? new Promise((resolve) =>
+            window.addEventListener('online', () => resolve(), { once: true }),
+          )
+        : undefined,
+    ingestPath: options.ingestPath,
+    context: (): Context => ({ url: location.href, userAgent: navigator.userAgent }),
+    userId: () => userId,
+    mapFrames: () => (globalThis as { __BUGTRAIL_DEV__?: MapFrames }).__BUGTRAIL_DEV__,
+  });
 
   const onError = (event: ErrorEvent) => {
     // Some browsers give no error object, and scripts from other origins hide it.
-    if (event.error !== null && event.error !== undefined) {
-      capture(event.error, 'Error');
-    } else {
-      capture(event.message || 'Unknown error', 'Error', {
+    if (event.error !== null && event.error !== undefined) reporter.capture(event.error);
+    else {
+      reporter.capture(event.message || 'Unknown error', {
         ...(event.filename && { context: { source: `${event.filename}:${event.lineno}` } }),
       });
     }
   };
   const onRejection = (event: PromiseRejectionEvent) => {
-    capture(event.reason, 'UnhandledRejection');
+    reporter.capture(event.reason, { fallbackType: 'UnhandledRejection' });
   };
   window.addEventListener('error', onError);
   window.addEventListener('unhandledrejection', onRejection);
 
   return {
-    captureException: (error, extra) => capture(error, 'Error', extra),
+    captureException: (error, extra) => reporter.capture(error, extra),
     setUser(id) {
       userId = id ?? undefined;
     },
-    flush: (timeoutMs = 5000) => transport.idle(timeoutMs),
+    flush: (timeoutMs) => reporter.flush(timeoutMs),
     close() {
       window.removeEventListener('error', onError);
       window.removeEventListener('unhandledrejection', onRejection);

@@ -9,6 +9,7 @@ import {
   type Project,
   SchemaOutdatedError,
 } from '../src/index.js';
+import { encodePart } from '../src/source-maps.js';
 import { memoryStorage } from './memory-storage.js';
 
 const ORIGIN = 'https://shop.example.com';
@@ -72,6 +73,35 @@ describe('ingest', () => {
     expect(await response.json()).toEqual({ accepted: 1, rejected: [] });
     expect(memory.events[0]?.payload.error.message).toBe('no user [redacted]');
     expect([...memory.issues.values()][0]?.message).toBe('no user [redacted]');
+  });
+
+  it('groups by the source, and keeps an event it cannot translate', async () => {
+    const data = await encodePart([
+      { line: 1, column: 0, source: { file: '/src/a.ts', line: 7, column: 0, function: 'pay' } },
+    ]);
+    const built = (name: string) => ({
+      ...newEvent(),
+      release: '1.0.0',
+      error: {
+        type: 'Error',
+        message: 'boom',
+        frames: [{ function: name, file: `${ORIGIN}/${name}.js`, line: 1, column: 5 }],
+      },
+    });
+    memory.storage.findSourceMapParts = async ({ positions }) => positions.map(() => data);
+    await send({ events: [built('aa')] });
+    await send({ events: [built('zz')] });
+    expect([...memory.issues.values()]).toMatchObject([{ culprit: 'pay (a.ts)', eventCount: 2 }]);
+
+    const failure = new Error('database error');
+    memory.storage.findSourceMapParts = () => Promise.reject(failure);
+    await send({ events: [built('bb')] });
+    expect(memory.events.at(-1)?.payload.error.frames?.[0]).toMatchObject({ function: 'bb' });
+    memory.storage.findSourceMapParts = async ({ positions }) => positions.map(() => 'broken');
+    await send({ events: [built('cc')] });
+    expect(memory.events.at(-1)?.payload.error.frames?.[0]).toMatchObject({ function: 'cc' });
+    expect(onError).toHaveBeenCalledWith(failure);
+    expect(onError).toHaveBeenCalledTimes(2);
   });
 
   it('responds before processing finishes when the runtime has waitUntil', async () => {

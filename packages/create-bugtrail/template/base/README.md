@@ -22,7 +22,11 @@ Forgot the password? Run the same `user invite` command again for a new link. Co
 ```sh
 npx bugtrail project create "My app" --origin https://app.example.com --remote
 npx bugtrail issues --remote
+npx bugtrail sourcemaps upload ../my-app/dist --release 1.0.0 --remote
 ```
+
+The last one is optional. It makes errors from minified code show your own files and lines; see
+[the guide](https://github.com/pradyumna-dp/bugtrail/blob/main/docs/source-maps.md).
 
 ## Try it on this computer
 

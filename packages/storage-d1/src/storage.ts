@@ -18,6 +18,7 @@ import {
 import { accountStorage } from './accounts.js';
 import { insightStorage } from './insights.js';
 import { missingMigrations } from './migrate.js';
+import { sourceMapStorage } from './source-maps.js';
 import { statusStorage } from './statuses.js';
 
 const HOUR_MS = 3_600_000;
@@ -152,6 +153,7 @@ export function d1Storage(db: D1Database): StorageAdapter {
     ...accountStorage(db),
     ...statusStorage(db),
     ...insightStorage(db),
+    ...sourceMapStorage(db),
 
     async checkSchema() {
       const missing = await missingMigrations(db);
@@ -406,6 +408,13 @@ export function d1Storage(db: D1Database): StorageAdapter {
         db
           .prepare('DELETE FROM bugtrail_usage WHERE day < ?')
           .bind(Math.floor(issuesBefore / DAY_MS)),
+        db
+          .prepare(
+            `DELETE FROM bugtrail_source_map_parts WHERE map_id IN
+               (SELECT id FROM bugtrail_source_maps WHERE used_at < ?)`,
+          )
+          .bind(issuesBefore),
+        db.prepare('DELETE FROM bugtrail_source_maps WHERE used_at < ?').bind(issuesBefore),
       ]);
       return { events: events?.meta.changes ?? 0, issues: issues?.meta.changes ?? 0 };
     },

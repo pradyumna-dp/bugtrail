@@ -14,13 +14,21 @@ import {
   Input,
   LoadingCard,
   PageHeader,
+  SegmentedControl,
   Select,
   UsageMeter,
   WaitingState,
 } from '../components';
-import { useAction, useGet } from '../hooks';
+import { useAction, useGet, useSaved } from '../hooks';
 import { href, navigate } from '../router';
 import { useSession } from '../session';
+import {
+  PLATFORM_IDS,
+  SETUP_GUIDES,
+  type SetupPlatform,
+  SOURCE_MAP_GUIDE,
+  uploadCommand,
+} from '../setup-guides';
 
 export function ProjectsPage() {
   const { me, projects, reloadProjects } = useSession();
@@ -118,7 +126,6 @@ function ProjectCard({ project }: { project: Project }) {
 }
 
 const CHECK_MS = 3000;
-const TEST_ERROR = "setTimeout(() => {\n  throw new Error('Hello from Bugtrail');\n}, 0);";
 
 /** Connecting an app: a key, the code to paste, and proof that it works. */
 export function SetupPage({ project }: { project: Project }) {
@@ -127,6 +134,7 @@ export function SetupPage({ project }: { project: Project }) {
     project.role === 'admin' ? `projects/${project.id}/keys` : null,
   );
   const [adding, setAdding] = useState(false);
+  const [platform, setPlatform] = useSaved<SetupPlatform>('platform', PLATFORM_IDS, 'web');
   const [chosen, setChosen] = useState<string | null>(null);
   const issues = useGet<{ items: { id: string }[] }>(`projects/${project.id}/issues?limit=1`, {
     everyMs: CHECK_MS,
@@ -179,11 +187,18 @@ export function SetupPage({ project }: { project: Project }) {
     );
   }
 
+  const guide = SETUP_GUIDES[platform];
   return (
     <div className="app-stack app-narrow">
       {header}
+      <SegmentedControl
+        label="Your app"
+        value={platform}
+        onChange={setPlatform}
+        options={PLATFORM_IDS.map((id) => ({ value: id, label: SETUP_GUIDES[id].label }))}
+      />
       <Card
-        title="1. Add this to your web app"
+        title="1. Add this to your app"
         action={
           <Button size="sm" icon="plus" onClick={() => setAdding(true)}>
             New key
@@ -214,16 +229,22 @@ export function SetupPage({ project }: { project: Project }) {
               more, create a new key.
             </Banner>
           )}
-          <CodeBlock label="Install" code="npm install bugtrail-sdk-web" />
+          <CodeBlock label={guide.installLabel} code={guide.install} />
           <CodeBlock
-            label="In your app’s first file"
-            code={snippet(key.publicKey ?? 'YOUR_INGEST_KEY')}
+            label={guide.codeLabel}
+            code={guide.code(serviceUrl(), key.publicKey ?? 'YOUR_INGEST_KEY')}
           />
-          {key.allowedOrigins && (
-            <span className="bt-muted">
-              This key only works on pages at {key.allowedOrigins.join(', ')}.
-            </span>
-          )}
+          {key.allowedOrigins &&
+            (guide.isWebPage ? (
+              <span className="bt-muted">
+                This key only works on pages at {key.allowedOrigins.join(', ')}.
+              </span>
+            ) : (
+              <Banner tone="warning" title={`This key does not work for ${guide.label}`}>
+                It only works on pages at {key.allowedOrigins.join(', ')}. Create a new key and
+                leave the address empty.
+              </Banner>
+            ))}
         </div>
       </Card>
       <Card title="2. Check that it works">
@@ -247,14 +268,35 @@ export function SetupPage({ project }: { project: Project }) {
           </WaitingState>
         ) : (
           <div className="app-stack">
-            <CodeBlock label="Below init, to send a test error once" code={TEST_ERROR} />
+            <CodeBlock label={guide.testLabel} code={guide.test} />
             <WaitingState title="Waiting for your first error">
-              Open your app. The error shows up here within a few seconds. Remove the test code
+              Run your app. The error shows up here within a few seconds. Remove the test code
               afterwards.
             </WaitingState>
           </div>
         )}
       </Card>
+      {guide.readable && (
+        <Card title="3. Show your own files and lines (optional)">
+          <div className="app-stack">
+            <p>
+              Errors arrive without this too. But browsers and Workers run a built version of your
+              code, so their stack traces name built files. A source map lets Bugtrail show the
+              lines you wrote.
+            </p>
+            {guide.readable.steps.map(({ label, code }) => (
+              <CodeBlock key={label} label={label} code={code} />
+            ))}
+            <CodeBlock
+              label="In your Bugtrail folder, after each build and before you publish it. The release must be the same as in init."
+              code={uploadCommand(project.id)}
+            />
+            <a href={SOURCE_MAP_GUIDE} target="_blank" rel="noreferrer">
+              Read the full guide
+            </a>
+          </div>
+        </Card>
+      )}
     </div>
   );
 }
@@ -302,12 +344,3 @@ function NewKey(props: {
     </Card>
   );
 }
-
-export const snippet = (key: string) => `import { init } from 'bugtrail-sdk-web';
-
-init({
-  url: '${serviceUrl()}',
-  key: '${key}',
-  release: '1.0.0',
-  environment: 'production',
-});`;

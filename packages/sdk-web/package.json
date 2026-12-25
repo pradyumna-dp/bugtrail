@@ -1,6 +1,6 @@
 {
   "name": "bugtrail-sdk-web",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Bugtrail error reporting for web apps",
   "license": "MIT",
   "repository": {
@@ -14,6 +14,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./vite": {
+      "types": "./dist/vite.d.ts",
+      "default": "./dist/vite.js"
     }
   },
   "files": [
@@ -28,6 +32,10 @@
     "ajv": "catalog:",
     "ajv-formats": "catalog:",
     "happy-dom": "catalog:",
+    "vite": "catalog:",
     "vitest": "catalog:"
+  },
+  "dependencies": {
+    "bugtrail-sdk-core": "workspace:*"
   }
 }

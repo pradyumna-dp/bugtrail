@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { d1Storage } from 'bugtrail-storage-d1';
@@ -93,6 +93,29 @@ function start(overrides: Partial<Context> = {}) {
   return (...args: string[]) => run(args, context);
 }
 const lastJson = <T>() => JSON.parse(printed.at(-1) ?? '') as T;
+
+it('uploads, lists and deletes source maps', async () => {
+  const cli = start();
+  await cli('migrate');
+  await cli('project', 'create', 'Shop');
+  const dist = join(cwd, 'dist');
+  mkdirSync(dist);
+  writeFileSync(join(dist, 'app.js'), 'x();');
+  await expect(cli('sourcemaps', 'upload', 'dist', '--release', '1')).rejects.toThrow('no usable');
+  const map = { version: 3, sources: ['../a.ts'], names: [], mappings: 'AAAA' };
+  writeFileSync(join(dist, 'app.js.map'), JSON.stringify(map));
+  await expect(cli('sourcemaps', 'upload', 'dist')).rejects.toThrow('--release');
+
+  await cli('sourcemaps', 'upload', 'dist', '--release', '1.0.0');
+  await cli('sourcemaps', 'upload', 'dist', '--release', '1.0.0', '--json');
+  expect(lastJson()).toMatchObject({ release: '1.0.0', files: ['app.js'], skipped: [] });
+  await cli('sourcemaps', 'list');
+  expect(printed.at(-1)).toBe('1.0.0  1 file, 1 KB');
+  await cli('sourcemaps', 'delete', '1.0.0');
+  await expect(cli('sourcemaps', 'delete', '1.0.0')).rejects.toThrow('no source maps');
+  await cli('sourcemaps', 'list');
+  expect(printed.at(-1)).toContain('No source maps yet');
+});
 
 describe('deploy', () => {
   /** The remote database, played by a local one. */

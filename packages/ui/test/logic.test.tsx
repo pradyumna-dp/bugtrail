@@ -13,6 +13,7 @@ describe('stack frames', () => {
     [{ file: 'https://a.co/assets/vendor-4f2a.js' }, false],
     [{ file: 'Cart.kt', function: 'com.example.shop.Cart.add' }, true],
     [{ file: 'Activity.java', function: 'android.app.Activity.performResume' }, false],
+    [{ function: 'com.example.Cart$$ExternalSyntheticLambda2.invoke' }, false],
     [{}, false],
   ])('%j belongs to the app: %s', (frame, own) => {
     expect(isOwnFrame(frame)).toBe(own);
@@ -28,6 +29,7 @@ describe('numbers and times', () => {
   it.each([
     [0, 2],
     [3, 4],
+    [13, 14],
     [9, 10],
     [33, 40],
     [101, 150],
