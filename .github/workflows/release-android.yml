@@ -27,14 +27,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Check the signing key
-        run: bash ../scripts/check-signing-key.sh
-        env:
-          SIGNING_KEY: ${{ secrets.SIGNING_IN_MEMORY_KEY }}
-          SIGNING_PASSWORD: ${{ secrets.SIGNING_IN_MEMORY_KEY_PASSWORD }}
       - run: JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew check
       - name: Publish
-        run: JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew publishAndReleaseToMavenCentral
+        run: |
+          # Without a key, Maven Central would reject the upload only after a long wait.
+          test -n "$ORG_GRADLE_PROJECT_signingInMemoryKey" || { echo "The secret SIGNING_IN_MEMORY_KEY is missing."; exit 1; }
+          JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew publishAndReleaseToMavenCentral
         env:
           ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
           ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
