@@ -47,6 +47,10 @@ Once, on GitHub:
 | `SIGNING_IN_MEMORY_KEY`                            | The private key, from `gpg --export-secret-keys --armor <key ID>`                |
 | `SIGNING_IN_MEMORY_KEY_PASSWORD`                   | The password of that key                                                         |
 
+Copy the whole private key, from `-----BEGIN PGP PRIVATE KEY BLOCK-----` to `-----END PGP PRIVATE KEY BLOCK-----`, with its
+line breaks. On Windows, Git brings its own `gpg` that does not know your keys; if yours prints nothing, call the one from
+GnuPG by its full path.
+
 The public key has to be on a [key server](https://keyserver.ubuntu.com).
 
 For every release, open Actions > Release Android > Run workflow on `main`, and approve it. It runs the checks, then
