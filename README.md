@@ -6,9 +6,9 @@
 
 **Open-source error tracking that runs in your own cloud, without a server to look after.**
 
-[![npm](https://img.shields.io/npm/v/create-bugtrail?label=npm&color=2c5bf2)](https://www.npmjs.com/package/create-bugtrail)
+[![npm](docs/images/badge-npm.svg)](https://www.npmjs.com/package/create-bugtrail)
 [![CI](https://github.com/pradyumna-dp/bugtrail/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/pradyumna-dp/bugtrail/actions/workflows/ci.yml)
-[![Licence: MIT](https://img.shields.io/badge/licence-MIT-2c5bf2)](LICENSE)
+[![Licence: MIT](docs/images/badge-licence.svg)](LICENSE)
 
 [Get started](#get-started) · [Connect your app](#connect-your-app) · [How it works](#how-it-works) · [Coming soon](#coming-soon)
 
