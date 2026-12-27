@@ -4,6 +4,9 @@ Reports crashes and caught errors from Android apps to your own
 [Bugtrail](https://github.com/pradyumna-dp/bugtrail). For Android 6 (API 23) and newer, in Kotlin or Java. It adds no
 other libraries.
 
+> Not on Maven Central yet. Until then, run `./gradlew publishToMavenLocal` in [jvm](..) and add `mavenLocal()` to
+> your repositories.
+
 ```kotlin
 implementation("io.github.pradyumna-dp:bugtrail-android:0.1.0")
 ```
