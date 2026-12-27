@@ -1,0 +1,40 @@
+# Publishes the Android SDK to Maven Central, after a maintainer approves it.
+# Start it by hand on main: Actions > Release Android > Run workflow. See docs/releasing.md.
+name: Release Android
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release-android
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && github.repository == 'pradyumna-dp/bugtrail'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # Holds the secrets, and waits for a maintainer's approval.
+    environment: maven-central
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: jvm
+    steps:
+      # Pinned to commits, because a tag can be moved to different code.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew check
+      - name: Publish
+        run: |
+          # Without a key, Maven Central would reject the upload only after a long wait.
+          test -n "$ORG_GRADLE_PROJECT_signingInMemoryKey" || { echo "The secret SIGNING_IN_MEMORY_KEY is missing."; exit 1; }
+          JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew publishAndReleaseToMavenCentral
+        env:
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_IN_MEMORY_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_IN_MEMORY_KEY_PASSWORD }}

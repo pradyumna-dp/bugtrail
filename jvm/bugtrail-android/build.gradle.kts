@@ -1,7 +1,9 @@
 plugins {
     id("com.android.library")
-    `maven-publish`
+    id("com.vanniktech.maven.publish")
 }
+
+description = "Bugtrail error reporting for Android apps"
 
 android {
     namespace = "io.github.pradyumnadp.bugtrail.android"
@@ -22,36 +24,8 @@ android {
         // The shared code has to work on the oldest Android version too.
         checkDependencies = true
     }
-    publishing {
-        singleVariant("release") {
-            withSourcesJar()
-        }
-    }
 }
 
 dependencies {
     api(project(":bugtrail-core"))
-}
-
-publishing {
-    publications {
-        register<MavenPublication>("release") {
-            afterEvaluate { from(components["release"]) }
-            pom {
-                name = "bugtrail-android"
-                description = "Bugtrail error reporting for Android apps"
-                url = "https://github.com/pradyumna-dp/bugtrail"
-                licenses {
-                    license {
-                        name = "MIT"
-                        url = "https://opensource.org/license/mit"
-                    }
-                }
-                developers {
-                    developer { id = "pradyumna-dp" }
-                }
-                scm { url = "https://github.com/pradyumna-dp/bugtrail" }
-            }
-        }
-    }
 }

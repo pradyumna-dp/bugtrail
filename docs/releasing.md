@@ -32,13 +32,31 @@ settings of each package.
 
 ## Android
 
-The Android library is not on Maven Central yet. That needs an account with the `io.github.pradyumna-dp` namespace and
-a signing key. Its version is in `jvm/build.gradle.kts`; keep it the same as the npm packages.
+`bugtrail-android` and `bugtrail-core` go to Maven Central, under `io.github.pradyumna-dp`. Their version is in
+`jvm/build.gradle.kts`; keep it the same as the npm packages.
+
+Once, on GitHub:
+
+1. Under Settings > Environments, create `maven-central`. Add yourself as a required reviewer, and allow only the
+   branch `main`.
+2. Add these secrets to that environment:
+
+| Secret                                             | What it is                                                                       |
+| -------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `MAVEN_CENTRAL_USERNAME`, `MAVEN_CENTRAL_PASSWORD` | A user token from [central.sonatype.com](https://central.sonatype.com/usertoken) |
+| `SIGNING_IN_MEMORY_KEY`                            | The private key, from `gpg --export-secret-keys --armor <key ID>`                |
+| `SIGNING_IN_MEMORY_KEY_PASSWORD`                   | The password of that key                                                         |
+
+The public key has to be on a [key server](https://keyserver.ubuntu.com).
+
+For every release, open Actions > Release Android > Run workflow on `main`, and approve it. It runs the checks, then
+publishes. The packages appear on Maven Central some minutes later.
 
 ## Every later release
 
 1. On a branch, run `pnpm changeset version`. Check the notes, commit, and merge it into `main`.
 2. On GitHub, open Actions > Release > Run workflow. It runs every check and sends the packages to npm.
 3. Look at them with `npm stage list` or on npmjs.com, and approve them there. Only then are they public.
+4. Release Android with the same version, as above.
 
 A published version cannot be replaced. To take one back, run `npm deprecate` and release a fixed version.
