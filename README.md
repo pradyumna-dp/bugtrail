@@ -196,13 +196,10 @@ The event format is described in [spec](spec).
 
 ## Contributing
 
-Bug reports, ideas and pull requests are welcome. Before you send a change:
+Bug reports, ideas and pull requests are welcome; [CONTRIBUTING.md](CONTRIBUTING.md) explains how. Please report security
+problems [privately](SECURITY.md).
 
-- `pnpm check` builds, lints, type-checks and runs every test. `pnpm format` fixes formatting.
-- `pnpm test:template` creates a project from the packed packages and sends an error through it.
-- `pnpm changeset` describes a change that users will notice.
-
-The Android SDK has its own [instructions](jvm), and [Releasing](docs/releasing.md) explains how versions go out.
+[Releasing](docs/releasing.md) explains how versions go out.
 
 ## Licence
 
