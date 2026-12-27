@@ -11,6 +11,10 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # Has to match the oldest Node version that Bugtrail supports, not the newest one.
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
   - package-ecosystem: github-actions
     directory: /
     schedule:
@@ -21,7 +25,8 @@ updates:
       actions:
         patterns: ["*"]
   - package-ecosystem: gradle
-    directories: [/jvm, /examples/android]
+    # Not examples/android: it includes this folder, so every update would come twice.
+    directory: /jvm
     schedule:
       interval: monthly
     cooldown:
@@ -29,3 +34,9 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # A new major version of these has to be moved by hand, together, here and in examples/android.
+      - dependency-name: "com.android.*"
+        update-types: [version-update:semver-major]
+      - dependency-name: gradle-wrapper
+        update-types: [version-update:semver-major]
