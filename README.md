@@ -101,31 +101,27 @@ Each package's page explains the rest, such as React error boundaries, Express a
 
 ## How it works
 
-```mermaid
-flowchart LR
-  subgraph apps [Your apps]
-    direction TB
-    web[Web and React]
-    server[Node.js and Workers]
-    android[Android]
-  end
-  subgraph cloud [Your Cloudflare account]
-    direction LR
-    ingest[Check key<br>and limits] -.->|optional queue| process[Remove private data,<br>group into issues]
-    process --> db[(D1 database)]
-    db --> ui[Dashboard<br>and command line]
-  end
-  web --> ingest
-  server --> ingest
-  android --> ingest
-```
+**Your errors. Your cloud. Your choice.** Bugtrail is a small library, not a service you sign up for. Add it to a project
+you already have, or run it on its own, and point every app you own at it.
 
-Everything on the right is one Cloudflare Worker and one database, which you own. There is no other server, and nothing is
-sent to the makers of Bugtrail. Storage, queue and runtime are separate packages, so other platforms can follow.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.svg">
+  <img src="docs/images/overview-light.svg" alt="Web, React, Node.js, Workers and Android apps send errors to Bugtrail, with iOS, Spring Boot, Go and Rust coming. Bugtrail checks keys and limits, removes private data, groups errors into issues and notices when a bug returns. You see the result in a dashboard, on the command line or through an API, with coding agents and alerts coming. It runs on Cloudflare Workers with a D1 database today; AWS Lambda, Docker, Kubernetes, your own servers, Postgres, SQLite and ClickHouse are coming.">
+</picture>
+
+- **Run it anywhere.** The core uses only web standards, so it is not tied to one cloud. Serverless, a container or a
+  machine under your desk: you decide.
+- **Bring your own database.** Storage is a small adapter. Swap it, and everything else stays the same.
+- **Connect everything.** Website, backend and mobile app report to one place, so you see the whole story.
+- **Keep what is yours.** Every error stays in your own infrastructure. Nothing is sent to the makers of Bugtrail.
+
+> [!IMPORTANT]
+> **0.1.0 is where it starts: Cloudflare Workers with a D1 database.** Next, you choose. Go serverless on any cloud, start
+> one image in your own containers, or run it directly on your own servers, with the database you already use.
 
 ## Coming soon
 
-Bugtrail runs on Cloudflare today. This is where it is going; the order may change, and there are no dates yet.
+The goal: any platform, any cloud, any database. The order may change, and there are no dates yet.
 
 **Next**
 
