@@ -2,7 +2,7 @@ import com.vanniktech.maven.publish.MavenPublishBaseExtension
 
 plugins {
     id("com.android.library") version "8.13.2" apply false
-    id("com.android.lint") version "8.13.2" apply false
+    id("com.android.lint") version "9.5.3" apply false
     id("com.vanniktech.maven.publish") version "0.37.0" apply false
 }
 
