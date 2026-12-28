@@ -66,13 +66,13 @@ your first project. Bugtrail then shows you the code for your app.
 Create an **ingest key** in your project's settings and add the SDK for your platform. An ingest key can only send errors,
 so it is safe inside a website or an app.
 
-| Platform           | Package                                        | Get it from                |
-| ------------------ | ---------------------------------------------- | -------------------------- |
-| Web                | [`bugtrail-sdk-web`](packages/sdk-web)         | npm                        |
-| React 18 and 19    | [`bugtrail-sdk-react`](packages/sdk-react)     | npm                        |
-| Node.js            | [`bugtrail-sdk-node`](packages/sdk-node)       | npm                        |
-| Cloudflare Workers | [`bugtrail-sdk-workers`](packages/sdk-workers) | npm                        |
-| Android 6 and up   | [`bugtrail-android`](jvm/bugtrail-android)     | Maven Central, coming soon |
+| Platform           | Package                                        | Get it from                                                                                    |
+| ------------------ | ---------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Web                | [`bugtrail-sdk-web`](packages/sdk-web)         | npm                                                                                            |
+| React 18 and 19    | [`bugtrail-sdk-react`](packages/sdk-react)     | npm                                                                                            |
+| Node.js            | [`bugtrail-sdk-node`](packages/sdk-node)       | npm                                                                                            |
+| Cloudflare Workers | [`bugtrail-sdk-workers`](packages/sdk-workers) | npm                                                                                            |
+| Android 6 and up   | [`bugtrail-android`](jvm/bugtrail-android)     | [Maven Central](https://central.sonatype.com/artifact/io.github.pradyumna-dp/bugtrail-android) |
 
 For a website, that is all it takes:
 
@@ -95,6 +95,12 @@ Uncaught errors are now reported on their own. To report one you caught yourself
 
 ```ts
 bugtrail.captureException(error, { tags: { feature: 'checkout' } });
+```
+
+For an Android app, add this to its `build.gradle.kts`:
+
+```kotlin
+implementation("io.github.pradyumna-dp:bugtrail-android:0.1.0")
 ```
 
 Each package's page explains the rest, such as React error boundaries, Express and Workers handlers.
@@ -125,7 +131,6 @@ The goal: any platform, any cloud, any database. The order may change, and there
 
 **Next**
 
-- Android SDK on Maven Central
 - Readable stack traces for Android apps minified with R8
 - An MCP server, so that coding agents can read your errors and help fix them
 - Setup from one prompt to your coding agent
