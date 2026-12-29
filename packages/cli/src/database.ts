@@ -39,11 +39,28 @@ export async function openDatabase(project: ProjectConfig, remote: boolean): Pro
       ],
     }),
   );
+  const restore = quietWrangler();
   try {
-    return await connect(path, binding, state);
+    const { db, close } = await connect(path, binding, state);
+    return { db, close: () => close().finally(restore) };
+  } catch (error) {
+    restore();
+    throw error;
   } finally {
     rmSync(path, { force: true });
   }
+}
+
+/**
+ * Wrangler announces a remote connection on stdout, which would break the output of `--json`. Put
+ * back what was there, so that the wrangler that deploys still says what it does.
+ */
+function quietWrangler(): () => void {
+  const before = process.env.WRANGLER_LOG;
+  process.env.WRANGLER_LOG ??= 'warn';
+  return () => {
+    if (before === undefined) delete process.env.WRANGLER_LOG;
+  };
 }
 
 async function connect(
