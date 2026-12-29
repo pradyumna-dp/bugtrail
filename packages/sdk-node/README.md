@@ -36,6 +36,10 @@ app.use(expressErrorHandler(bugtrail));
 bugtrail.captureException(error, { request, userId: user.id, tags: { feature: 'orders' } });
 ```
 
+**File names** are sent from the folder the app was started in, such as `src/orders.ts`, so that full paths stay on
+your machine and one error makes one issue wherever it runs. A dependency outside that folder is named from
+`node_modules`. Other files outside it keep their full path.
+
 `request` adds the method and the path. The query is left out, because it often holds private data.
 
 In a script or a serverless function, `await bugtrail.flush()` before the end. `beforeSend` can change an event or

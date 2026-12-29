@@ -49,6 +49,8 @@ export interface ReporterSetup extends TransportOptions {
   /** Read for every event, so it can change. */
   context: () => Context;
   userId?: () => string | undefined;
+  /** Rewrites the file of every frame, such as to leave out where the app is installed. */
+  fileName?: (file: string) => string;
   /** During development, puts the lines of the source in place of those of the built files. */
   mapFrames?: () => ((frames: Frame[]) => Promise<Frame[]>) | undefined;
 }
@@ -80,6 +82,12 @@ export function createReporter(options: ReporterOptions, setup: ReporterSetup): 
         const tags = { ...options.tags, ...extra.tags };
         const userId = extra.userId ?? setup.userId?.();
         const cause = describeCause(thrown);
+        const error = describeError(thrown, extra.fallbackType ?? 'Error');
+        if (setup.fileName) {
+          for (const frame of [...error.frames, cause?.frame]) {
+            if (frame?.file) frame.file = setup.fileName(frame.file);
+          }
+        }
         const event: SdkEvent = {
           eventId: newEventId(),
           timestamp: new Date().toISOString(),
@@ -87,7 +95,7 @@ export function createReporter(options: ReporterOptions, setup: ReporterSetup): 
           ...(options.release && { release: options.release }),
           ...(options.environment && { environment: options.environment }),
           ...(userId && { userId }),
-          error: describeError(thrown, extra.fallbackType ?? 'Error'),
+          error,
           context: {
             ...setup.context(),
             ...(cause && { cause: causeLine(cause) }),

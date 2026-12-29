@@ -1,7 +1,8 @@
 import { execFile } from 'node:child_process';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { fileURLToPath } from 'node:url';
+import { join, relative } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { expressErrorHandler, init, type SdkEvent } from '../src/index.js';
 
@@ -49,7 +50,32 @@ describe('in this process', () => {
       },
     ]);
     expect(events[0]?.context.runtime).toBe(`node ${process.versions.node}`);
-    expect(events[0]?.error.frames[0]?.file).toContain('node.test.ts');
+    expect(events[0]?.error.frames[0]?.file).toBe(
+      relative(process.cwd(), fileURLToPath(import.meta.url)).replaceAll('\\', '/'),
+    );
+  });
+
+  it('names files from the folder of the app, and dependencies from node_modules', async () => {
+    const client = start();
+    const here = process.cwd();
+    const error = new Error('paths');
+    error.stack = [
+      'Error: paths',
+      `    at a (${join(here, 'src', 'orders.js')}:1:2)`,
+      `    at b (${pathToFileURL(join(here, 'src', 'my cart.js')).href}:3:4)`,
+      `    at c (${join(here, '..', '..', 'node_modules', 'router', 'index.js')}:5:6)`,
+      `    at d (${join(here, '..', 'shared', 'money.js')}:7:8)`,
+      '    at listOnTimeout (node:internal/timers:585:17)',
+    ].join('\n');
+    client.captureException(error);
+    await client.flush();
+    expect(events[0]?.error.frames.map((frame) => frame.file)).toEqual([
+      'src/orders.js',
+      'src/my%20cart.js',
+      'node_modules/router/index.js',
+      join(here, '..', 'shared', 'money.js'),
+      'node:internal/timers',
+    ]);
   });
 
   it('passes route errors on, and leaves out mistakes of the caller', async () => {
