@@ -5,7 +5,7 @@ Reports crashes and caught errors from Android apps to your own
 other libraries.
 
 ```kotlin
-implementation("io.github.pradyumna-dp:bugtrail-android:0.1.0")
+implementation("io.github.pradyumna-dp:bugtrail-android:0.1.1")
 ```
 
 ```kotlin
