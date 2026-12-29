@@ -5,7 +5,8 @@
 | [bugtrail-android](bugtrail-android) | Reports crashes and caught errors from Android apps            |
 | [bugtrail-core](bugtrail-core)       | The event format, storing and sending. Java 8, no dependencies |
 
-A Spring Boot starter is planned.
+Both are on [Maven Central](https://central.sonatype.com/namespace/io.github.pradyumna-dp). An app needs only
+`bugtrail-android`, which brings `bugtrail-core` with it. A Spring Boot starter is planned.
 
 ## Develop
 
