@@ -570,6 +570,12 @@ export function runStorageAdapterTests({ name, createStorage }: StorageAdapterTe
         expect(counts.map((issue) => issue?.eventCount)).toEqual([3, 2, 2, 1]);
       });
 
+      it('reports the size of the database, when it can', async () => {
+        const bytes = await storage.getDatabaseSize?.();
+        if (bytes === undefined || bytes === null) return;
+        expect(Number.isInteger(bytes) && bytes > 0).toBe(true);
+      });
+
       it('keeps usage, failures and notes for the health page', async () => {
         const project = await newProject();
         await record(occurrence(project.id));

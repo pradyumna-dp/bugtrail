@@ -91,11 +91,12 @@ export const insightRoutes: Route[] = [
     async ({ config, who }) => {
       const { limits, queue, storage } = config;
       const now = Date.now();
-      const [projects, usage, failures, maintenance] = await Promise.all([
+      const [projects, usage, failures, maintenance, databaseBytes] = await Promise.all([
         storage.listProjects(who.projects),
         storage.listUsage(Math.floor(now / DAY_MS)),
         storage.listFailures(Math.floor(now / HOUR_MS) - 7 * 24),
         storage.getMeta(LAST_MAINTENANCE),
+        storage.getDatabaseSize?.() ?? null,
       ]);
       return json({
         usesQueue: queue !== undefined,
@@ -105,6 +106,7 @@ export const insightRoutes: Route[] = [
           count,
         })),
         maxEventsPerDay: limits.maxEventsPerDay,
+        database: { bytes: databaseBytes, maxBytes: limits.maxDatabaseBytes },
         projects: projects.map(({ id, name }) => {
           const today = usage.find((row) => row.projectId === id);
           return {

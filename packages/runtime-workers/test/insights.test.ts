@@ -66,6 +66,8 @@ it('sums up projects and health for whoever may see them', async () => {
   const health = await viewer.ok('GET', 'health');
   expect(health.projects).toMatchObject([{ id: t.project.id, stored: 3, dropped: 0 }]);
   expect(health.lastMaintenance).toMatchObject({ complete: true });
+  expect(health.database.maxBytes).toBe(500_000_000);
+  expect(health.database.bytes).toBeGreaterThan(0);
 
   const stranger = (await t.person()).client;
   expect((await stranger.ok('GET', 'health')).projects).toEqual([]);

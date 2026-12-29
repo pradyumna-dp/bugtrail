@@ -165,6 +165,12 @@ export function d1Storage(db: D1Database): StorageAdapter {
       }
     },
 
+    async getDatabaseSize() {
+      // D1 reports the size with the result of every query.
+      const { meta } = await db.prepare('SELECT 1').run();
+      return meta.size_after ?? null;
+    },
+
     async createProject({ id, name, createdAt }) {
       await db
         .prepare('INSERT INTO bugtrail_projects (id, name, created_at) VALUES (?, ?, ?)')

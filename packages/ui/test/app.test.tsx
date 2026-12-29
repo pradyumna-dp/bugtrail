@@ -289,3 +289,22 @@ it('has setup code for each platform, and warns when a key cannot work there', a
   expect(container.textContent).toContain('does not work for Android');
   expect(container.textContent).not.toContain('sourcemaps upload');
 });
+
+it.each([
+  [100_000_000, null],
+  [400_000_000, 'The database is 80% full'],
+  [500_000_000, 'The database is 100% full'],
+])('warns about a database of %i bytes only from 80%%', async (bytes, warning) => {
+  const health = {
+    usesQueue: false,
+    lastMaintenance: null,
+    failures: [],
+    maxEventsPerDay: 5000,
+    database: { bytes, maxBytes: 500_000_000 },
+    projects: [],
+  };
+  await open('#/health', { 'GET health': health });
+  expect(container.textContent).toContain('of 500 MB');
+  if (warning) expect(container.textContent).toContain(warning);
+  else expect(container.textContent).not.toContain('% full');
+});

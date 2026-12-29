@@ -16,6 +16,14 @@ import { exactTime, timeAgo } from '../time';
 const REFRESH_MS = 30_000;
 /** The cleanup runs every hour; this leaves room for one missed run. */
 const CLEANUP_LATE_MS = 3 * 3_600_000;
+const DATABASE_WARNING = 0.8;
+
+/** In powers of ten, as Cloudflare counts D1's limits. */
+function formatSize(bytes: number) {
+  if (bytes >= 1e9) return `${formatNumber(Math.round(bytes / 1e8) / 10)} GB`;
+  if (bytes >= 1e6) return `${formatNumber(Math.round(bytes / 1e5) / 10)} MB`;
+  return `${formatNumber(Math.ceil(bytes / 1e3))} KB`;
+}
 
 export function HealthPage() {
   const { data, error } = useGet<Health>('health', { everyMs: REFRESH_MS });
@@ -46,7 +54,11 @@ export function HealthPage() {
   const cleanupIsLate =
     cleanup !== null && Date.now() - new Date(cleanup.at).getTime() > CLEANUP_LATE_MS;
 
-  const hasProblem = lost > 0 || cleanupIsLate;
+  const { bytes, maxBytes } = data.database;
+  const full = bytes === null ? 0 : bytes / maxBytes;
+  const nearlyFull = full >= DATABASE_WARNING;
+
+  const hasProblem = lost > 0 || cleanupIsLate || nearlyFull;
 
   return (
     <>
@@ -76,6 +88,16 @@ export function HealthPage() {
           {data.usesQueue && ' The queue tries each one again for about a day.'}
         </Banner>
       )}
+      {bytes !== null && nearlyFull && (
+        <Banner
+          tone={full >= 1 ? 'danger' : 'warning'}
+          title={`The database is ${Math.floor(full * 100)}% full`}
+        >
+          It takes {formatSize(bytes)} of {formatSize(maxBytes)}. A full database stores no new
+          events. To make room, keep events for fewer days with retention.eventDays. If your
+          database can hold more, such as D1 on the paid plan, set limits.maxDatabaseBytes.
+        </Banner>
+      )}
       {cleanup === null && (
         <Banner title="The hourly cleanup has not run yet">
           That is normal in the first hour. If this is still here later, check that wrangler.toml
@@ -89,7 +111,12 @@ export function HealthPage() {
       )}
       <div className="bt-card">
         <div className="app-metrics">
-          <StatTile icon="database" label="Database" value="Working" note="It answers" />
+          <StatTile
+            icon="database"
+            label="Database"
+            value={bytes === null ? 'Working' : formatSize(bytes)}
+            note={bytes === null ? 'It answers' : `of ${formatSize(maxBytes)}`}
+          />
           <StatTile
             icon="zap"
             label="Events today"

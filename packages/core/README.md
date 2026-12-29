@@ -64,6 +64,10 @@ counted approximately and shown by the usage endpoint. Someone who copies a key 
 project's quota for the day, and a revoked ingest key can keep working for up to a minute, or an
 hour while the database is down.
 
+**Database size**: the health page shows how much space the database takes, and warns at 80% of
+`limits.maxDatabaseBytes`. The default is 500 MB, which is what D1 holds on Cloudflare's free plan; on the paid plan,
+set it to `10_000_000_000`. Bugtrail only warns: it deletes and refuses nothing because of the size.
+
 **Retention**: call `bugtrail.runMaintenance()` on a schedule. It deletes events 30 days after they
 arrived (`retention.eventDays`) and issues 90 days after they were last seen
 (`retention.issueDays`). An issue's `eventCount` still includes its deleted events.

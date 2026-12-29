@@ -24,6 +24,11 @@ const limitsSchema = z.strictObject({
   maxStackFrames: positive.default(50),
   /** Longer messages and attribute values are cut. */
   maxTextLength: positive.max(16_384).default(4096),
+  /**
+   * The most the database can hold, in bytes. Nothing is deleted or refused at this size; the health
+   * page warns at 80%. The default is what D1 allows on the free plan.
+   */
+  maxDatabaseBytes: positive.default(500_000_000),
 });
 
 const retentionSchema = z

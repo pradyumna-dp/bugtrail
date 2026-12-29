@@ -193,6 +193,11 @@ export class SchemaOutdatedError extends Error {
 export interface StorageAdapter extends AccountStorage {
   /** Throws SchemaOutdatedError, naming the fix, when migrations are missing. */
   checkSchema(): Promise<void>;
+  /**
+   * The space the whole database takes, in bytes, or null when the database cannot tell. Without
+   * this method, the health page shows no size.
+   */
+  getDatabaseSize?(): Promise<number | null>;
 
   createProject(project: Project): Promise<void>;
   createKey(key: KeyRecord): Promise<void>;

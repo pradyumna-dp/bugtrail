@@ -142,6 +142,8 @@ export interface Health {
   lastMaintenance: { at: string; events: number; issues: number; complete: boolean } | null;
   failures: { from: string; count: number }[];
   maxEventsPerDay: number;
+  /** `bytes` is null when the storage cannot tell its size. */
+  database: { bytes: number | null; maxBytes: number };
   projects: { id: string; name: string; stored: number; repeated: number; dropped: number }[];
 }
 
