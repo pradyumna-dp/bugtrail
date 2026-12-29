@@ -37,8 +37,8 @@ where and how often. You run it on your own Cloudflare account, so your errors s
   happens again comes back by itself.
 - **Room for a team.** Separate projects, with admins, members and viewers for each.
 - **Privacy by default.** Emails, passwords, tokens and card-like numbers are removed before anything is stored.
-- **Limits by default.** Rate limits, a daily quota and automatic deletion of old data keep a bad day from filling your
-  database.
+- **Limits by default.** Rate limits, a daily quota for each project and automatic deletion of old data keep a flood of
+  errors in check.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/issue-dark.png">
@@ -66,15 +66,15 @@ your first project. Bugtrail then shows you the code for your app.
 Create an **ingest key** in your project's settings and add the SDK for your platform. An ingest key can only send errors,
 so it is safe inside a website or an app.
 
-| Platform           | Package                                        | Get it from                |
-| ------------------ | ---------------------------------------------- | -------------------------- |
-| Web                | [`bugtrail-sdk-web`](packages/sdk-web)         | npm                        |
-| React 18 and 19    | [`bugtrail-sdk-react`](packages/sdk-react)     | npm                        |
-| Node.js            | [`bugtrail-sdk-node`](packages/sdk-node)       | npm                        |
-| Cloudflare Workers | [`bugtrail-sdk-workers`](packages/sdk-workers) | npm                        |
-| Android 6 and up   | [`bugtrail-android`](jvm/bugtrail-android)     | Maven Central, coming soon |
+| Platform           | Package                                                                                                              | Guide                                 |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| Web                | [`bugtrail-sdk-web`](https://www.npmjs.com/package/bugtrail-sdk-web) on npm                                          | [Web guide](packages/sdk-web)         |
+| React 18 and 19    | [`bugtrail-sdk-react`](https://www.npmjs.com/package/bugtrail-sdk-react) on npm                                      | [React guide](packages/sdk-react)     |
+| Node.js            | [`bugtrail-sdk-node`](https://www.npmjs.com/package/bugtrail-sdk-node) on npm                                        | [Node.js guide](packages/sdk-node)    |
+| Cloudflare Workers | [`bugtrail-sdk-workers`](https://www.npmjs.com/package/bugtrail-sdk-workers) on npm                                  | [Workers guide](packages/sdk-workers) |
+| Android 6 and up   | [`bugtrail-android`](https://central.sonatype.com/artifact/io.github.pradyumna-dp/bugtrail-android) on Maven Central | [Android guide](jvm/bugtrail-android) |
 
-For a website, that is all it takes:
+### On a website
 
 ```sh
 npm install bugtrail-sdk-web
@@ -97,7 +97,35 @@ Uncaught errors are now reported on their own. To report one you caught yourself
 bugtrail.captureException(error, { tags: { feature: 'checkout' } });
 ```
 
-Each package's page explains the rest, such as React error boundaries, Express and Workers handlers.
+### In an Android app
+
+Add the SDK to your app's `build.gradle.kts`:
+
+```kotlin
+implementation("io.github.pradyumna-dp:bugtrail-android:0.1.0")
+```
+
+Then start it in your `Application` class, and name that class in the manifest (`android:name=".ShopApp"`):
+
+```kotlin
+import android.app.Application
+import io.github.pradyumnadp.bugtrail.BugtrailOptions
+import io.github.pradyumnadp.bugtrail.android.Bugtrail
+
+class ShopApp : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        Bugtrail.init(
+            this,
+            BugtrailOptions("https://my-errors.example.workers.dev", "bt_ingest_…").setEnvironment("production"),
+        )
+    }
+}
+```
+
+Use an ingest key without web addresses. A crash is saved on the device and sent when the app next starts.
+
+The guides in the table explain the rest, such as React error boundaries, Express and Workers handlers.
 
 ## How it works
 
@@ -125,7 +153,7 @@ The goal: any platform, any cloud, any database. The order may change, and there
 
 **Next**
 
-- Android SDK on Maven Central
+- A warning before your database is full, and a choice of what happens then
 - Readable stack traces for Android apps minified with R8
 - An MCP server, so that coding agents can read your errors and help fix them
 - Setup from one prompt to your coding agent
