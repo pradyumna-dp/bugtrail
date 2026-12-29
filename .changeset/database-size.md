@@ -1,5 +1,4 @@
 ---
-
 'bugtrail-core': patch
 'bugtrail-storage-d1': patch
 'bugtrail-ui': patch

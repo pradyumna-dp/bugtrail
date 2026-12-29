@@ -9,7 +9,8 @@
       "**",
       "!**/*.generated.ts",
       "!packages/ui/design",
-      "!packages/ui/src/styles/tokens.css"
+      "!packages/ui/src/styles/tokens.css",
+      "!.changeset/*.md"
     ]
   },
   "formatter": {

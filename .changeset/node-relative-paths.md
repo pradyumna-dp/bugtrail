@@ -1,5 +1,4 @@
 ---
-
 'bugtrail-sdk-node': patch
 'bugtrail-sdk-core': patch
 ---
