@@ -10,7 +10,7 @@
     "queues"
   ],
   "homepage": "https://github.com/pradyumna-dp/bugtrail/tree/main/packages/queue-cloudflare#readme",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/pradyumna-dp/bugtrail.git",

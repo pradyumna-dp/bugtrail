@@ -2,6 +2,8 @@
 
 ## 0.2.0
 
+From this version on, the licence is Apache 2.0. Version 0.1.0 stays under the MIT licence.
+
 ### Patch Changes
 
 - Updated dependencies [7fcd8fe]

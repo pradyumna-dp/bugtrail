@@ -9,7 +9,7 @@
 <p>
 <a href="https://central.sonatype.com/artifact/io.github.pradyumna-dp/bugtrail-android"><img src="https://img.shields.io/maven-central/v/io.github.pradyumna-dp/bugtrail-android?color=2c5bf2" alt="Version on Maven Central"></a>
 <img src="https://img.shields.io/badge/Android-6%2B-3ddc84" alt="Android 6 and newer">
-<a href="https://github.com/pradyumna-dp/bugtrail/blob/main/LICENSE"><img src="https://img.shields.io/badge/licence-MIT-green" alt="Licence: MIT"></a>
+<a href="https://github.com/pradyumna-dp/bugtrail/blob/main/LICENSE"><img src="https://img.shields.io/badge/licence-Apache%202.0-green" alt="Licence: Apache 2.0"></a>
 </p>
 
 <p>

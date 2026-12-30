@@ -22,8 +22,8 @@ subprojects {
                 url = "https://github.com/pradyumna-dp/bugtrail/tree/main/jvm/${project.name}"
                 licenses {
                     license {
-                        name = "MIT"
-                        url = "https://opensource.org/license/mit"
+                        name = "Apache-2.0"
+                        url = "https://www.apache.org/licenses/LICENSE-2.0.txt"
                     }
                 }
                 developers {

@@ -8,7 +8,7 @@
 
 [![npm](docs/images/badge-npm.svg)](https://www.npmjs.com/package/create-bugtrail)
 [![CI](https://github.com/pradyumna-dp/bugtrail/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/pradyumna-dp/bugtrail/actions/workflows/ci.yml)
-[![Licence: MIT](docs/images/badge-licence.svg)](LICENSE)
+[![Licence: Apache 2.0](docs/images/badge-licence.svg)](LICENSE)
 
 [Get started](#get-started) · [Connect your app](#connect-your-app) · [How it works](#how-it-works) · [Coming soon](#coming-soon)
 
@@ -232,4 +232,4 @@ problems [privately](SECURITY.md).
 
 ## Licence
 
-[MIT](LICENSE)
+[Apache 2.0](LICENSE). Version 0.1.0 was published under the MIT licence.

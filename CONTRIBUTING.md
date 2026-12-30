@@ -36,4 +36,4 @@ needs Java and the Android SDK; see [jvm](jvm).
 
 GitHub runs the same checks on your pull request. A maintainer has to start them.
 
-Your contribution is published under the [MIT licence](LICENSE).
+Your contribution is published under the [Apache 2.0 licence](LICENSE).

@@ -2,6 +2,8 @@
 
 ## 0.2.0
 
+From this version on, the licence is Apache 2.0. Version 0.1.0 stays under the MIT licence.
+
 ### Minor Changes
 
 - 33f4317: Choose what happens when the database is nearly full: set `limits.whenFull` to `delete-oldest` or

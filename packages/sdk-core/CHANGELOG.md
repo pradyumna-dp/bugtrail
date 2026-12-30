@@ -2,6 +2,8 @@
 
 ## 0.2.0
 
+From this version on, the licence is Apache 2.0. Version 0.1.0 stays under the MIT licence.
+
 ### Minor Changes
 
 - 7fcd8fe: Admins can find one person's events by user ID, install ID or text, see how many match, and delete

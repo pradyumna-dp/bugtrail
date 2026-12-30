@@ -2,7 +2,7 @@
   "name": "bugtrail-monorepo",
   "private": true,
   "type": "module",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "packageManager": "pnpm@12.30.1",
   "engines": {
     "node": ">=22.19.0"
