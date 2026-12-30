@@ -83,6 +83,8 @@ npx bugtrail mappings upload path/to/mapping.txt --release 1.0.0 --remote
 - `--release` has to be the same as in the app's events: your `versionName`, unless you set a release yourself.
 - Build the same release twice and the names can differ, so give each published build its own version.
 - New crashes are translated as they arrive; earlier ones stay as they were.
+- A very large mapping takes more processing per crash. Cloudflare's free plan allows little of it, so if events
+  go missing there, look at the Worker's logs for "exceeded CPU time limit".
 - `sourcemaps list` and `sourcemaps delete <release>` cover mappings too. An unused one expires with its issues.
 
 ## Privacy
