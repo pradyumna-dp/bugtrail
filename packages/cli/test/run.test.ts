@@ -268,6 +268,24 @@ describe('projects and keys', () => {
     expect(printed.at(-1)).toContain('for com.example.shop');
   });
 
+  it('uploads an R8 mapping next to the source maps', async () => {
+    const bugtrail = start();
+    await bugtrail('migrate');
+    await bugtrail('project', 'create', 'App');
+    const mapping = join(cwd, 'mapping.txt');
+    writeFileSync(mapping, 'com.example.Cart -> a.a:\n    1:2:void pay():8:9 -> a\n');
+    await bugtrail('mappings', 'upload', mapping, '--release', '1.0.0');
+    await bugtrail('sourcemaps', 'list');
+    expect(printed.at(-1)).toContain('1.0.0  1 file');
+    writeFileSync(mapping, 'nothing');
+    await expect(bugtrail('mappings', 'upload', mapping, '--release', '2')).rejects.toThrow(
+      'not an R8 mapping',
+    );
+    await expect(bugtrail('mappings', 'upload', 'gone.txt', '--release', '2')).rejects.toThrow(
+      'no file',
+    );
+  });
+
   it('creates nothing when an origin is wrong', async () => {
     const bugtrail = start();
     await bugtrail('migrate');

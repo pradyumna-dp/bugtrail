@@ -42,8 +42,22 @@ ingest key and set its package name on it, under Settings > Keys.
 - Up to 100 events or 1 MB wait while the device is offline. After that, new ones replace the oldest.
 - The first cause of an exception is reported, because frameworks often wrap everything in the same one.
 - Native crashes and "app not responding" are not reported yet.
-- **With R8, class and method names stay shortened** until Bugtrail can read mapping files. They can also change with
-  each build, which makes a new issue out of a known one. `-keepnames class com.example.shop.** { *; }` keeps yours.
+- **With R8, upload the mapping** to see your own names and lines. See below.
+
+## Readable stack traces with R8
+
+This is optional. A release build made with R8 reports short names such as `a.b.onClick`. R8 writes what they stand
+for to `app/build/outputs/mapping/release/mapping.txt`. Upload it after each release build, from the folder of your
+Bugtrail install:
+
+```sh
+npx bugtrail mappings upload path/to/mapping.txt --release 1.0.0 --remote
+```
+
+- `--release` has to be the same as in the app's events: your `versionName`, unless you set a release yourself.
+- Build the same release twice and the names can differ, so give each published build its own version.
+- New crashes are translated as they arrive; earlier ones stay as they were.
+- `sourcemaps list` and `sourcemaps delete <release>` cover mappings too. An unused one expires with its issues.
 
 ## Privacy
 

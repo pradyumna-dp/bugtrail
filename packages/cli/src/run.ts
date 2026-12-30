@@ -12,12 +12,13 @@ import {
   SchemaOutdatedError,
   type StorageAdapter,
 } from 'bugtrail-core';
+import { R8_FILE } from 'bugtrail-core/source-maps';
 import { d1Storage, migrate } from 'bugtrail-storage-d1';
 import { readProject, readServiceUrl } from './config.js';
 import type { openDatabase } from './database.js';
 import { deploy } from './deploy.js';
 import { CliError } from './error.js';
-import { readSourceMaps } from './source-maps.js';
+import { readR8Mapping, readSourceMaps } from './source-maps.js';
 import { printable, type Terminal } from './terminal.js';
 import type { Wrangler } from './wrangler.js';
 
@@ -46,6 +47,7 @@ const HELP = `Usage: bugtrail <command>
   user list
   issues [project id]            List a project's issues, last seen first
   sourcemaps upload <folder>     Make errors from a minified build readable; needs --release
+  mappings upload <mapping.txt>  The same for an Android app built with R8; needs --release
   sourcemaps list
   sourcemaps delete <release>
 
@@ -83,7 +85,7 @@ export async function run(args: string[], context: Context): Promise<void> {
   if (values.help || !first) return terminal.print(HELP);
 
   const options: Options = values;
-  const command = ['project', 'key', 'user', 'sourcemaps'].includes(first)
+  const command = ['project', 'key', 'user', 'sourcemaps', 'mappings'].includes(first)
     ? `${first} ${second ?? ''}`.trim()
     : first;
   const operands = command === first ? positionals.slice(1) : rest;
@@ -129,6 +131,7 @@ const OPERANDS: Record<string, number> = {
   'user list': 0,
   issues: 1,
   'sourcemaps upload': 1,
+  'mappings upload': 1,
   'sourcemaps list': 0,
   'sourcemaps delete': 1,
 };
@@ -327,6 +330,34 @@ async function manage(
         ...skipped.map(({ file, reason }) => `  Skipped ${printable(file)}: ${reason}`),
         '',
         'New errors from this release show your own files and lines. Earlier ones do not change.',
+      ]);
+    }
+    case 'mappings upload': {
+      if (!operand) {
+        throw new CliError(
+          'Name the file: bugtrail mappings upload app/build/outputs/mapping/release/mapping.txt',
+        );
+      }
+      const release = options.release?.trim();
+      if (!release) {
+        throw new CliError("Add --release with your app's versionName, such as 1.0.0");
+      }
+      if (release.length > 200) throw new CliError('--release can have at most 200 characters.');
+      const project = await findProject(storage, options.project);
+      const parts = await readR8Mapping(resolve(context.cwd, operand));
+      await storage.saveSourceMap({
+        id: crypto.randomUUID(),
+        projectId: project.id,
+        release,
+        file: R8_FILE,
+        uploadedAt: Date.now(),
+        parts,
+      });
+      return output({ projectId: project.id, release }, [
+        `Uploaded the R8 mapping for release ${printable(release)} of "${printable(project.name)}".`,
+        '',
+        'New errors from this release show your own classes and lines. Earlier ones do not change.',
+        'It is listed and deleted with: bugtrail sourcemaps list and sourcemaps delete',
       ]);
     }
     case 'sourcemaps list': {

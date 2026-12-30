@@ -153,7 +153,6 @@ The goal: any platform, any cloud, any database. The order may change, and there
 
 **Next**
 
-- Readable stack traces for Android apps minified with R8
 - An MCP server, so that coding agents can read your errors and help fix them
 - Setup from one prompt to your coding agent
 

@@ -8,6 +8,7 @@ npx bugtrail deploy
 npx bugtrail user invite you@example.com --owner --remote
 npx bugtrail project create "My app" --origin https://app.example.com --remote
 npx bugtrail key create --name android --android-app com.example.shop --remote
+npx bugtrail mappings upload mapping.txt --release 1.0.0 --remote
 npx bugtrail issues --remote
 npx bugtrail sourcemaps upload ../my-app/dist --release 1.0.0 --remote
 ```

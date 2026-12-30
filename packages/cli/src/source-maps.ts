@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, posix } from 'node:path';
 import { type AnyNode, type Program, parse } from 'acorn';
-import { encodePart, type Mapping } from 'bugtrail-core/source-maps';
+import { encodePart, encodeR8Mapping, type Mapping } from 'bugtrail-core/source-maps';
 import { CliError } from './error.js';
 
 export interface PreparedMap {
@@ -32,6 +32,18 @@ interface Segment {
 
 /** Small enough to read one quickly, and big enough to need only a few for a stack trace. */
 const MAPPINGS_PER_PART = 1000;
+
+/** Reads the mapping.txt that R8 writes for a release build of an Android app. */
+export async function readR8Mapping(path: string): Promise<PreparedMap['parts']> {
+  if (!existsSync(path) || !statSync(path).isFile()) {
+    throw new CliError(`There is no file ${path}. Build the release of your app first.`);
+  }
+  try {
+    return await encodeR8Mapping(readFileSync(path, 'utf8'));
+  } catch (error) {
+    throw new CliError((error as Error).message);
+  }
+}
 
 /** Reads every built script in a folder that has a source map. */
 export async function readSourceMaps(

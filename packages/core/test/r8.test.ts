@@ -1,0 +1,105 @@
+import { describe, expect, it } from 'vitest';
+import type { BugtrailEvent, StorageAdapter } from '../src/index.js';
+import { encodeR8Mapping, translateEvent } from '../src/source-maps.js';
+
+// Lines as R8 8.13 wrote them for examples/android, and a renamed exception.
+const MAPPING = `# compiler: R8
+com.example.shop.Cart -> R8$$REMOVED$$CLASS$$0:
+# {"id":"sourceFile","fileName":"MainActivity.kt"}
+com.example.shop.MainActivity -> com.example.shop.MainActivity:
+# {"id":"sourceFile","fileName":"MainActivity.kt"}
+com.example.shop.CartException -> a.c:
+# {"id":"sourceFile","fileName":"MainActivity.kt"}
+com.example.shop.MainActivity$$ExternalSyntheticLambda2 -> a.b:
+# {"id":"sourceFile","fileName":"R8$$SyntheticClass"}
+# {"id":"com.android.tools.r8.synthesized"}
+    1:6:void a.MainActivity$$ExternalSyntheticLambda2.<init>(int):0:0 -> <init>
+      # {"id":"com.android.tools.r8.synthesized"}
+    12:19:void com.example.shop.Cart.pay():38:38 -> onClick
+    12:19:kotlin.Unit com.example.shop.MainActivity.onCreate$lambda$2():23 -> onClick
+    12:19:void com.example.shop.MainActivity.button$lambda$0$0(kotlin.jvm.functions.Function0,android.view.View):29 -> onClick
+    40:44:void com.example.shop.Screen.open():10:14 -> b
+    int total -> a
+    void com.example.shop.Screen.close() -> c
+    void com.example.shop.Screen.hide() -> d
+    void com.example.shop.Screen.show() -> d
+`;
+
+async function translate(
+  error: BugtrailEvent['error'],
+  { platform = 'android', release = '1.0.0' } = {},
+) {
+  const parts = await encodeR8Mapping(MAPPING);
+  const storage = {
+    findSourceMapParts: async ({ positions }: { positions: { files: string[]; line: number }[] }) =>
+      positions.map(({ files, line }) => {
+        expect(files).toEqual(['mapping.txt']);
+        return parts.filter((part) => part.line <= line).at(-1)?.data ?? null;
+      }),
+  } as unknown as StorageAdapter;
+  const event = { platform, release, error } as BugtrailEvent;
+  return (await translateEvent(event, 'p', storage)).error;
+}
+
+const frame = (fn: string, line?: number) => ({
+  function: fn,
+  file: 'r8-map-id-1b4f',
+  ...(line !== undefined && { line }),
+});
+
+describe('R8 mappings', () => {
+  it('unfolds inlined methods into their own classes, files and lines', async () => {
+    const error = await translate({
+      type: 'a.c',
+      message: 'The cart is empty',
+      frames: [frame('a.b.onClick', 16), frame('android.view.View.performClick', 7659)],
+    });
+    expect(error.type).toBe('com.example.shop.CartException');
+    expect(error.frames).toEqual([
+      { function: 'com.example.shop.Cart.pay', file: 'MainActivity.kt', line: 38 },
+      {
+        function: 'com.example.shop.MainActivity.onCreate$lambda$2',
+        file: 'MainActivity.kt',
+        line: 23,
+      },
+      {
+        function: 'com.example.shop.MainActivity.button$lambda$0$0',
+        file: 'MainActivity.kt',
+        line: 29,
+      },
+      frame('android.view.View.performClick', 7659),
+    ]);
+  });
+
+  it('moves along a range of lines', async () => {
+    const { frames } = await translate({ type: 'E', message: '', frames: [frame('a.b.b', 42)] });
+    expect(frames).toEqual([
+      { function: 'com.example.shop.Screen.open', file: 'Screen.java', line: 12 },
+    ]);
+  });
+
+  it('names a method without a line only when there is one candidate', async () => {
+    const { frames } = await translate({
+      type: 'E',
+      message: '',
+      frames: [frame('a.b.c'), frame('a.b.d')],
+    });
+    expect(frames?.map((f) => f.function)).toEqual([
+      'com.example.shop.Screen.close',
+      'com.example.shop.MainActivity$$ExternalSyntheticLambda2.d',
+    ]);
+  });
+
+  it('leaves what it does not know', async () => {
+    const error = { type: 'a.zz', message: '', frames: [frame('x.y.z', 3)] };
+    expect(await translate(error)).toEqual(error);
+    expect(await translate(error, { platform: 'web' })).toEqual(error);
+    expect(await translate({ ...error, type: 'a.c' }, { release: '' })).toMatchObject({
+      type: 'a.c',
+    });
+  });
+
+  it('refuses a file that is no mapping', async () => {
+    await expect(encodeR8Mapping('hello')).rejects.toThrow('not an R8 mapping');
+  });
+});
