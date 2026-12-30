@@ -539,10 +539,18 @@ export function d1Storage(db: D1Database): StorageAdapter {
       const emptied = `${listed} WHERE NOT EXISTS
         (SELECT 1 FROM bugtrail_events e WHERE e.issue_id = value)`;
       const run = (sql: string) => db.prepare(sql).bind(issues);
-      const [events, , , , , removed] = await db.batch([
+      const rows = JSON.stringify(results.map((match) => match.row));
+      const [, events, , , , , removed] = await db.batch([
+        // While the events are still there to count.
         db
-          .prepare(`DELETE FROM bugtrail_events WHERE rowid IN (${listed})`)
-          .bind(JSON.stringify(results.map((match) => match.row))),
+          .prepare(
+            `UPDATE bugtrail_issues SET event_count = event_count -
+               (SELECT count(*) FROM bugtrail_events e WHERE e.issue_id = bugtrail_issues.id
+                AND e.rowid IN (SELECT value FROM json_each(?2)))
+             WHERE id IN (${listed})`,
+          )
+          .bind(issues, rows),
+        db.prepare(`DELETE FROM bugtrail_events WHERE rowid IN (${listed})`).bind(rows),
         // The title of an issue was the message of its first event, which may be gone now.
         run(`UPDATE bugtrail_issues SET message = coalesce(
                (SELECT json_extract(payload, '$.error.message') FROM bugtrail_events e

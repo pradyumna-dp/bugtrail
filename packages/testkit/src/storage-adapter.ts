@@ -542,7 +542,10 @@ export function runStorageAdapterTests({ name, createStorage }: StorageAdapterTe
       expect([await stored(theirs), await stored(alone)]).toEqual([false, false]);
       expect([await stored(stays), await stored(elsewhere)]).toEqual([true, true]);
       expect(await storage.getIssue(alone.issue.id)).toBeNull();
-      expect(await storage.getIssue(shared)).toMatchObject({ message: 'No order 78' });
+      expect(await storage.getIssue(shared)).toMatchObject({
+        message: 'No order 78',
+        eventCount: 1,
+      });
     });
 
     it('deletes the oldest events of all projects to make room', async () => {

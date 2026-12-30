@@ -72,7 +72,7 @@ of changes.
 **Deleting someone's data**: under Settings > Delete data, or with `POST projects/{id}/data/search` and then
 `.../data/delete`, an admin finds events by `userId`, `installId` or a `text` of at least three characters,
 optionally with `from` and `to` times, and deletes them. An issue left without events goes too, and an issue
-that keeps some takes its title from one of them. The log of changes notes how many, never what was searched for.
+that keeps some takes its title from one of them and counts that much less; the hourly charts stay as they were. The log of changes notes how many, never what was searched for.
 Events still in a queue are stored after the deletion, and an issue whose events had already expired keeps its
 title until it expires.
 
