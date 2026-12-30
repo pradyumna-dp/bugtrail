@@ -17,6 +17,8 @@ const REFRESH_MS = 30_000;
 /** The cleanup runs every hour; this leaves room for one missed run. */
 const CLEANUP_LATE_MS = 3 * 3_600_000;
 const DATABASE_WARNING = 0.8;
+/** Where bugtrail-core starts to delete or refuse. */
+const DATABASE_FULL = 0.9;
 
 /** In powers of ten, as Cloudflare counts D1's limits. */
 function formatSize(bytes: number) {
@@ -54,11 +56,15 @@ export function HealthPage() {
   const cleanupIsLate =
     cleanup !== null && Date.now() - new Date(cleanup.at).getTime() > CLEANUP_LATE_MS;
 
-  const { bytes, maxBytes } = data.database;
+  const { bytes, maxBytes, whenFull } = data.database;
   const full = bytes === null ? 0 : bytes / maxBytes;
   const nearlyFull = full >= DATABASE_WARNING;
 
-  const hasProblem = lost > 0 || cleanupIsLate || nearlyFull;
+  const refusing = whenFull === 'refuse' && full >= DATABASE_FULL;
+  // With delete-oldest, staying near the maximum is how it is meant to work.
+  const sizeProblem = whenFull === 'delete-oldest' ? full >= 1 : nearlyFull;
+
+  const hasProblem = lost > 0 || cleanupIsLate || sizeProblem;
 
   return (
     <>
@@ -90,12 +96,27 @@ export function HealthPage() {
       )}
       {bytes !== null && nearlyFull && (
         <Banner
-          tone={full >= 1 ? 'danger' : 'warning'}
-          title={`The database is ${Math.floor(full * 100)}% full`}
+          tone={refusing || full >= 1 ? 'danger' : sizeProblem ? 'warning' : undefined}
+          title={
+            refusing
+              ? 'The database is full, so new events are refused'
+              : `The database is ${Math.floor(full * 100)}% full`
+          }
         >
-          It takes {formatSize(bytes)} of {formatSize(maxBytes)}. A full database stores no new
-          events. To make room, keep events for fewer days with retention.eventDays. If your
-          database can hold more, such as D1 on the paid plan, set limits.maxDatabaseBytes.
+          It takes {formatSize(bytes)} of {formatSize(maxBytes)}.{' '}
+          {whenFull === 'delete-oldest' &&
+            'From 90%, the hourly cleanup deletes the oldest events to make room.'}
+          {whenFull === 'refuse' && 'From 90%, new events are refused until there is room.'}
+          {whenFull === null &&
+            'A full database stores no new events. Set limits.whenFull to delete-oldest or refuse.'}{' '}
+          To make room, keep events for fewer days with retention.eventDays. If your database can
+          hold more, such as D1 on the paid plan, set limits.maxDatabaseBytes.
+        </Banner>
+      )}
+      {bytes !== null && !nearlyFull && whenFull === null && (
+        <Banner title="Choose what happens when the database is full">
+          In bugtrail.config.ts, set limits.whenFull to delete-oldest, which makes room for new
+          events, or to refuse, which keeps the stored ones. Until then, nothing is deleted early.
         </Banner>
       )}
       {cleanup === null && (
@@ -133,7 +154,13 @@ export function HealthPage() {
             icon="clock"
             label="Last cleanup"
             value={cleanup ? timeAgo(cleanup.at) : 'Never'}
-            note={cleanup ? `${formatNumber(cleanup.events)} old events deleted` : undefined}
+            note={
+              cleanup
+                ? `${formatNumber(cleanup.events)} old events deleted${
+                    cleanup.forSpace ? `, ${formatNumber(cleanup.forSpace)} of them for space` : ''
+                  }`
+                : undefined
+            }
           />
         </div>
       </div>

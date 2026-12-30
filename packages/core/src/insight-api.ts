@@ -106,7 +106,11 @@ export const insightRoutes: Route[] = [
           count,
         })),
         maxEventsPerDay: limits.maxEventsPerDay,
-        database: { bytes: databaseBytes, maxBytes: limits.maxDatabaseBytes },
+        database: {
+          bytes: databaseBytes,
+          maxBytes: limits.maxDatabaseBytes,
+          whenFull: limits.whenFull ?? null,
+        },
         projects: projects.map(({ id, name }) => {
           const today = usage.find((row) => row.projectId === id);
           return {

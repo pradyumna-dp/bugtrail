@@ -300,11 +300,29 @@ it.each([
     lastMaintenance: null,
     failures: [],
     maxEventsPerDay: 5000,
-    database: { bytes, maxBytes: 500_000_000 },
+    database: { bytes, maxBytes: 500_000_000, whenFull: 'delete-oldest' },
     projects: [],
   };
   await open('#/health', { 'GET health': health });
   expect(container.textContent).toContain('of 500 MB');
   if (warning) expect(container.textContent).toContain(warning);
   else expect(container.textContent).not.toContain('% full');
+});
+
+it.each([
+  [100_000_000, null, 'Choose what happens when the database is full'],
+  [480_000_000, 'refuse', 'so new events are refused'],
+  [480_000_000, 'delete-oldest', 'deletes the oldest events'],
+  [480_000_000, null, 'Set limits.whenFull'],
+] as const)('says what a database of %i bytes does with %s', async (bytes, whenFull, text) => {
+  const health = {
+    usesQueue: false,
+    lastMaintenance: null,
+    failures: [],
+    maxEventsPerDay: 5000,
+    database: { bytes, maxBytes: 500_000_000, whenFull },
+    projects: [],
+  };
+  await open('#/health', { 'GET health': health });
+  expect(container.textContent).toContain(text);
 });

@@ -171,6 +171,18 @@ export function d1Storage(db: D1Database): StorageAdapter {
       return meta.size_after ?? null;
     },
 
+    async deleteOldestEvents(limit) {
+      const { meta } = await db
+        .prepare(
+          `DELETE FROM bugtrail_events WHERE rowid IN (
+             SELECT rowid FROM bugtrail_events ORDER BY received_at LIMIT ?)`,
+        )
+        .bind(limit)
+        .run();
+      // D1 gives the freed space back at once, so this is already smaller.
+      return { events: meta.changes, bytes: meta.size_after ?? null };
+    },
+
     async createProject({ id, name, createdAt }) {
       await db
         .prepare('INSERT INTO bugtrail_projects (id, name, created_at) VALUES (?, ?, ?)')

@@ -198,6 +198,12 @@ export interface StorageAdapter extends AccountStorage {
    * this method, the health page shows no size.
    */
   getDatabaseSize?(): Promise<number | null>;
+  /**
+   * Deletes up to `limit` events, oldest first, from all projects, and tells the size of the
+   * database afterwards. Issues and their counts stay. Without this method, `delete-oldest` does
+   * nothing.
+   */
+  deleteOldestEvents?(limit: number): Promise<{ events: number; bytes: number | null }>;
 
   createProject(project: Project): Promise<void>;
   createKey(key: KeyRecord): Promise<void>;

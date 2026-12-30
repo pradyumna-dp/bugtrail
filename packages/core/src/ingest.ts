@@ -2,6 +2,7 @@ import { authenticate, cachedKeyLookup } from './auth.js';
 import type { Limits, ResolvedConfig } from './config.js';
 import { createDropCounter, DAY_MS } from './drops.js';
 import { type BugtrailEvent, type ParsedBatch, parseBatch } from './event.js';
+import { createFullGate } from './full.js';
 import type { HandlerContext } from './handler.js';
 import { HttpError, json, readTextWithLimit } from './http.js';
 import { isEventJob, processEvent } from './process.js';
@@ -45,6 +46,7 @@ export function createPipeline(config: ResolvedConfig): Pipeline {
   const findKey = cachedKeyLookup(storage, onError);
   const countDropped = createDropCounter(storage);
   const quota = createQuotaGate(storage, limits.maxEventsPerDay, onError);
+  const isStorageFull = createFullGate(storage, limits, onError);
 
   /** Failures not saved yet. They can only be saved once the database works again. */
   let failures = 0;
@@ -110,6 +112,10 @@ export function createPipeline(config: ResolvedConfig): Pipeline {
     if (await quota.isFull(projectId, receivedAt)) {
       const untilTomorrow = Math.ceil((DAY_MS - (receivedAt % DAY_MS)) / 1000);
       throw await drop(1, 'quota_exceeded', 'The daily event quota is used up', untilTomorrow);
+    }
+    // 429, because SDKs wait as long as it asks instead of trying again at once.
+    if (await isStorageFull(receivedAt)) {
+      throw await drop(1, 'storage_full', 'The database is full', 3600);
     }
 
     const { events, rejected } = await readBatch(request, limits);

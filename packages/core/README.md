@@ -66,7 +66,19 @@ hour while the database is down.
 
 **Database size**: the health page shows how much space the database takes, and warns at 80% of
 `limits.maxDatabaseBytes`. The default is 500 MB, which is what D1 holds on Cloudflare's free plan; on the paid plan,
-set it to `10_000_000_000`. Bugtrail only warns: it deletes and refuses nothing because of the size.
+set it to `10_000_000_000`.
+
+**When the database is nearly full**: `limits.whenFull` says what happens at 90% of that maximum.
+
+| `whenFull`        | What happens                                                                            |
+| ----------------- | --------------------------------------------------------------------------------------- |
+| `'delete-oldest'` | The cleanup deletes the oldest events of all projects. Issues, counts and history stay. |
+| `'refuse'`        | New events get status 429 with the code `storage_full`, and are counted as dropped.     |
+| not set           | Nothing is deleted or refused. The health page asks you to choose.                      |
+
+Deleting happens when the cleanup runs, so the database can pass 90% between runs. Source maps take room too, but
+are never deleted for space: if they alone fill the database, `delete-oldest` deletes every event. The
+[capacity guide](https://github.com/pradyumna-dp/bugtrail/blob/main/docs/capacity.md) helps you work out the size you need.
 
 **Retention**: call `bugtrail.runMaintenance()` on a schedule. It deletes events 30 days after they
 arrived (`retention.eventDays`) and issues 90 days after they were last seen

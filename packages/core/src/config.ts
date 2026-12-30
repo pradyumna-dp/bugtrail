@@ -25,10 +25,16 @@ const limitsSchema = z.strictObject({
   /** Longer messages and attribute values are cut. */
   maxTextLength: positive.max(16_384).default(4096),
   /**
-   * The most the database can hold, in bytes. Nothing is deleted or refused at this size; the health
-   * page warns at 80%. The default is what D1 allows on the free plan.
+   * The most the database can hold, in bytes. The health page warns at 80%. The default is what D1
+   * allows on the free plan.
    */
   maxDatabaseBytes: positive.default(500_000_000),
+  /**
+   * What happens when the database is 90% of maxDatabaseBytes: `delete-oldest` has the hourly
+   * cleanup delete the oldest events, and `refuse` turns new events away. Without it, nothing is
+   * deleted or refused.
+   */
+  whenFull: z.enum(['delete-oldest', 'refuse']).optional(),
 });
 
 const retentionSchema = z

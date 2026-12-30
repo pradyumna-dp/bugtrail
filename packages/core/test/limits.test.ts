@@ -184,6 +184,73 @@ describe('retention', () => {
     expect(await start().app.runMaintenance()).toMatchObject({ events: 40_000, complete: false });
   });
 
+  describe('a full database', () => {
+    const limits = (whenFull?: 'delete-oldest' | 'refuse') => ({
+      maxDatabaseBytes: 1000,
+      ...(whenFull && { whenFull }),
+    });
+    /** A database whose size falls by `freed` bytes each time events are deleted. */
+    function sized(bytes: number, freed: number) {
+      let size = bytes;
+      memory.storage.getDatabaseSize = async () => size;
+      return vi.fn(async (_limit: number) => {
+        size -= freed;
+        return { events: 10, bytes: size };
+      });
+    }
+
+    it('has the oldest events deleted until there is room', async () => {
+      const deleteOldest = sized(1000, 60);
+      memory.storage.deleteOldestEvents = deleteOldest;
+      const { app } = start({ limits: limits('delete-oldest') });
+      expect(await app.runMaintenance()).toMatchObject({ events: 20, forSpace: 20 });
+      expect(deleteOldest).toHaveBeenCalledTimes(2);
+    });
+
+    it('stops when deleting frees nothing', async () => {
+      const deleteOldest = sized(1000, 0);
+      memory.storage.deleteOldestEvents = deleteOldest;
+      await start({ limits: limits('delete-oldest') }).app.runMaintenance();
+      expect(deleteOldest).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves a large excess to the next run', async () => {
+      memory.storage.deleteOldestEvents = sized(100_000, 1);
+      const { app } = start({ limits: limits('delete-oldest') });
+      // Forty queries in all, one of which found nothing expired.
+      expect(await app.runMaintenance()).toMatchObject({ forSpace: 390, complete: false });
+    });
+
+    it.each([undefined, 'refuse'] as const)('deletes nothing early with %s', async (whenFull) => {
+      const deleteOldest = sized(1000, 60);
+      memory.storage.deleteOldestEvents = deleteOldest;
+      await start({ limits: limits(whenFull) }).app.runMaintenance();
+      expect(deleteOldest).not.toHaveBeenCalled();
+    });
+
+    it('refuses new events only with refuse, from 90%, until there is room', async () => {
+      let size = 899;
+      memory.storage.getDatabaseSize = async () => size;
+      const { send } = start({ limits: limits('refuse') });
+      expect((await send()).status).toBe(202);
+
+      size = 900;
+      // The size is read once a minute.
+      expect((await send()).status).toBe(202);
+      vi.setSystemTime(NOON + 60_000);
+      const refused = await send();
+      expect(refused.status).toBe(429);
+      expect(refused.headers.get('retry-after')).toBe('3600');
+      expect(await errorCode(refused)).toBe('storage_full');
+      expect(memory.events).toHaveLength(2);
+      expect((await start({ limits: limits('delete-oldest') }).send()).status).toBe(202);
+
+      size = 100;
+      vi.setSystemTime(NOON + 120_000);
+      expect((await send()).status).toBe(202);
+    });
+  });
+
   it('rejects settings that would delete issues before their events', () => {
     expect(() => start({ retention: { eventDays: 30, issueDays: 7 } })).toThrow('issueDays');
   });

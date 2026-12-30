@@ -40,7 +40,8 @@ Without `--remote`, every command except `deploy` uses a local database.
 
 ## Change settings
 
-Limits and retention are in `bugtrail.config.ts`. The rate limit is in both
+Limits and retention are in `bugtrail.config.ts`, including how much the database holds and what happens when it
+is full. The rate limit is in both
 `bugtrail.config.ts` and `wrangler.toml`; keep them the same. Run
 `npx bugtrail deploy` afterwards.
 

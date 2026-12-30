@@ -139,11 +139,22 @@ export interface AuditEntry {
 
 export interface Health {
   usesQueue: boolean;
-  lastMaintenance: { at: string; events: number; issues: number; complete: boolean } | null;
+  lastMaintenance: {
+    at: string;
+    events: number;
+    issues: number;
+    complete: boolean;
+    forSpace?: number;
+  } | null;
   failures: { from: string; count: number }[];
   maxEventsPerDay: number;
   /** `bytes` is null when the storage cannot tell its size. */
-  database: { bytes: number | null; maxBytes: number };
+  database: {
+    bytes: number | null;
+    maxBytes: number;
+    /** Null when the install has not chosen. */
+    whenFull: 'delete-oldest' | 'refuse' | null;
+  };
   projects: { id: string; name: string; stored: number; repeated: number; dropped: number }[];
 }
 

@@ -15,8 +15,10 @@ export const config = (env: Env): BugtrailConfig => ({
   rateLimiter: workersRateLimiter(env.INGEST_LIMITER, { eventsPerMinute: 100 }),
   limits: {
     maxEventsPerDay: 5000,
-    // What D1 holds on the free plan. On the paid plan, use 10_000_000_000.
+    // What D1 holds: 500_000_000 on the free plan, 10_000_000_000 on the paid plan.
     maxDatabaseBytes: 500_000_000,
+    // At 90% of that: 'delete-oldest' deletes the oldest events, 'refuse' turns new ones away.
+    whenFull: 'delete-oldest',
   },
   retention: { eventDays: 30, issueDays: 90 },
 });

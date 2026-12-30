@@ -405,6 +405,29 @@ export function runStorageAdapterTests({ name, createStorage }: StorageAdapterTe
       expect(await storage.getEvent(late.event.id, [project.id])).not.toBeNull();
     });
 
+    it('deletes the oldest events of all projects to make room', async () => {
+      if (!storage.deleteOldestEvents) return;
+      const projects = [await newProject(), await newProject('Other')];
+      // Older than anything another test stores, so these go first.
+      const inputs = [3, 1, 2].map((time) =>
+        occurrence(projects[time % 2]?.id ?? '', { occurredAt: time, receivedAt: time }),
+      );
+      for (const input of inputs) await record(input);
+
+      const deleted = await storage.deleteOldestEvents(2);
+      expect(deleted.events).toBe(2);
+      const size = await storage.getDatabaseSize?.();
+      expect(deleted.bytes === null || (size !== null && deleted.bytes > 0)).toBe(true);
+
+      const left = await Promise.all(
+        inputs.map(async ({ event }) => (await storage.getEvent(event.id, 'all')) !== null),
+      );
+      expect(left).toEqual([true, false, false]);
+      // The issues keep their counts.
+      const emptied = await storage.getIssue(inputs[1]?.issue.id ?? '');
+      expect(emptied).toMatchObject({ eventCount: 1 });
+    });
+
     it('finds the part of a source map that covers a position', async () => {
       const project = await newProject();
       const other = await newProject('Other');
