@@ -174,7 +174,7 @@ function Keys({ project }: { project: Project }) {
               <Input
                 required
                 maxLength={100}
-                placeholder={type === 'ingest' ? 'web' : 'weekly report'}
+                placeholder={{ ingest: 'web', read: 'weekly report', agent: 'claude code' }[type]}
                 value={name}
                 onChange={(event) => setName(event.target.value)}
               />
