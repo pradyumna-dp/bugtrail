@@ -9,7 +9,7 @@ plugins {
 subprojects {
     group = "io.github.pradyumna-dp"
     // Keep this the same as the version of the npm packages.
-    version = "0.1.1"
+    version = "0.1.0"
 
     plugins.withId("com.vanniktech.maven.publish") {
         configure<MavenPublishBaseExtension> {

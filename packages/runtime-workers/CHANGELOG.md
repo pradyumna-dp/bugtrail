@@ -1,12 +1,5 @@
 # bugtrail-runtime-workers
 
-## 0.1.1
-
-### Patch Changes
-
-- Updated dependencies [76bc3eb]
-  - bugtrail-core@0.1.1
-
 ## 0.1.0
 
 ### Minor Changes

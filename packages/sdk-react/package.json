@@ -1,6 +1,6 @@
 {
   "name": "bugtrail-sdk-react",
-  "version": "0.1.1",
+  "version": "0.1.0",
   "description": "Bugtrail error reporting for React apps",
   "license": "MIT",
   "repository": {

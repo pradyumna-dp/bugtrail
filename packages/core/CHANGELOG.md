@@ -1,11 +1,5 @@
 # bugtrail-core
 
-## 0.1.1
-
-### Patch Changes
-
-- 76bc3eb: The health page shows the size of the database and warns when it is 80% full. Set `limits.maxDatabaseBytes` on Cloudflare's paid plan; the default is the free plan's 500 MB.
-
 ## 0.1.0
 
 ### Minor Changes

@@ -1,14 +1,5 @@
 # bugtrail-cli
 
-## 0.1.1
-
-### Patch Changes
-
-- f4f7b3c: With `--remote --json`, commands now print only JSON. A status line from wrangler came before it.
-- Updated dependencies [76bc3eb]
-  - bugtrail-core@0.1.1
-  - bugtrail-storage-d1@0.1.1
-
 ## 0.1.0
 
 ### Minor Changes

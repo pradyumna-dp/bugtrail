@@ -102,7 +102,7 @@ bugtrail.captureException(error, { tags: { feature: 'checkout' } });
 Add the SDK to your app's `build.gradle.kts`:
 
 ```kotlin
-implementation("io.github.pradyumna-dp:bugtrail-android:0.1.1")
+implementation("io.github.pradyumna-dp:bugtrail-android:0.1.0")
 ```
 
 Then start it in your `Application` class, and name that class in the manifest (`android:name=".ShopApp"`):
@@ -153,7 +153,7 @@ The goal: any platform, any cloud, any database. The order may change, and there
 
 **Next**
 
-- A choice of what happens when your database is full
+- A warning before your database is full, and a choice of what happens then
 - Readable stack traces for Android apps minified with R8
 - An MCP server, so that coding agents can read your errors and help fix them
 - Setup from one prompt to your coding agent
