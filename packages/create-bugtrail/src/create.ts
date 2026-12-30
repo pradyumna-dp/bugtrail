@@ -6,21 +6,38 @@ import { parseArgs } from 'node:util';
 /** A problem the person running the command can fix. */
 export class CreateError extends Error {}
 
-const HELP = `Usage: create-bugtrail <folder> [--queue]
+/** What D1 holds on each of Cloudflare's plans, in bytes. */
+const PLANS: Record<string, string> = { free: '500_000_000', paid: '10_000_000_000' };
+const WHEN_FULL = ['delete-oldest', 'refuse'];
+
+const HELP = `Usage: create-bugtrail <folder> [--queue] [--plan free|paid] [--when-full delete-oldest|refuse]
 
 Creates a small project that runs Bugtrail on your own Cloudflare account.
 
-  --queue   Queue events, so a short database failure does not lose them. Meant for Cloudflare's
-            paid plan; the free plan's queue covers about 3,300 events a day.`;
+  --queue      Queue events, so a short database failure does not lose them. Meant for Cloudflare's
+               paid plan; the free plan's queue covers about 3,300 events a day.
+  --plan       Your Cloudflare plan, which sets how much the database holds. Default: free.
+  --when-full  What happens when the database is nearly full. Default: delete-oldest.
+
+In a terminal, it asks for the last two when they are not given.`;
 
 const TEMPLATE = fileURLToPath(new URL('../template/', import.meta.url));
 const TEXT_FILES = ['package.json', 'wrangler.toml', 'README.md'];
 
-/** Writes the project and returns what to tell the person. Nothing is installed or deployed. */
-export function create(args: string[], cwd: string): string {
-  const { folder, queue, help } = parse(args);
-  if (help) return HELP;
+/**
+ * Throws what is wrong with the command before anything is asked or written. False when there is
+ * only help to print.
+ */
+export function check(args: string[], cwd: string): boolean {
+  const { folder, plan, help, 'when-full': whenFull } = parse(args);
+  if (help) return false;
   if (!folder) throw new CreateError(`Name a folder.\n\n${HELP}`);
+  if (plan !== undefined && !Object.hasOwn(PLANS, plan)) {
+    throw new CreateError(`--plan has to be free or paid.\n\n${HELP}`);
+  }
+  if (whenFull !== undefined && !WHEN_FULL.includes(whenFull)) {
+    throw new CreateError(`--when-full has to be delete-oldest or refuse.\n\n${HELP}`);
+  }
 
   const target = resolve(cwd, folder);
   const name = basename(target);
@@ -33,6 +50,20 @@ export function create(args: string[], cwd: string): string {
   if (existsSync(target) && readdirSync(target).length > 0) {
     throw new CreateError(`${target} already has files in it.`);
   }
+  return true;
+}
+
+/** Writes the project and returns what to tell the person. Nothing is installed or deployed. */
+export function create(args: string[], cwd: string): string {
+  if (!check(args, cwd)) return HELP;
+  const {
+    folder = '',
+    queue,
+    plan = 'free',
+    'when-full': whenFull = 'delete-oldest',
+  } = parse(args);
+  const target = resolve(cwd, folder);
+  const name = basename(target);
 
   cpSync(join(TEMPLATE, 'base'), target, { recursive: true });
   if (queue) cpSync(join(TEMPLATE, 'queue'), target, { recursive: true, force: true });
@@ -54,6 +85,14 @@ export function create(args: string[], cwd: string): string {
     });
     writeFileSync(path, text);
   }
+
+  const config = join(target, 'bugtrail.config.ts');
+  writeFileSync(
+    config,
+    readFileSync(config, 'utf8')
+      .replace('maxDatabaseBytes: 500_000_000', `maxDatabaseBytes: ${PLANS[plan]}`)
+      .replace("whenFull: 'delete-oldest'", `whenFull: '${whenFull}'`),
+  );
 
   if (queue) {
     const path = join(target, 'package.json');
@@ -84,6 +123,8 @@ function parse(args: string[]) {
       options: {
         help: { type: 'boolean', short: 'h', default: false },
         queue: { type: 'boolean', default: false },
+        plan: { type: 'string' },
+        'when-full': { type: 'string' },
       },
     });
     if (positionals.length > 1) throw new Error(`Unexpected "${positionals[1]}"`);

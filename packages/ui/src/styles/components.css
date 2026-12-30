@@ -953,6 +953,15 @@
   height: 18px;
 }
 @container (max-width: 860px) {
+  /* The chart gives up its column, so that the error and where it happened stay readable. */
+  .bt-ihead,
+  .bt-irow {
+    grid-template-columns: 20px minmax(0, 1fr) 56px 80px 148px;
+    gap: 16px;
+  }
+  .bt-issues .bt-c-trend {
+    display: none;
+  }
   .bt-compact .bt-c-err small {
     display: none;
   }

@@ -1,5 +1,21 @@
 # bugtrail-runtime-workers
 
+## 0.2.0
+
+From this version on, the licence is Apache 2.0. Version 0.1.0 stays under the MIT licence.
+
+### Patch Changes
+
+- Updated dependencies [9adf046]
+- Updated dependencies [2517d35]
+- Updated dependencies [7fcd8fe]
+- Updated dependencies [5ef9fd0]
+- Updated dependencies [6db0cbc]
+- Updated dependencies [e26bfa9]
+- Updated dependencies [4f81b3c]
+- Updated dependencies [33f4317]
+  - bugtrail-core@0.2.0
+
 ## 0.1.0
 
 ### Minor Changes

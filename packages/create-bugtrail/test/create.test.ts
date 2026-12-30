@@ -11,6 +11,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
+import { askForChoices } from '../src/ask.js';
 import { create } from '../src/create.js';
 
 let cwd: string;
@@ -51,6 +52,35 @@ it.each([
   expect('bugtrail-queue-cloudflare' in dependencies).toBe(queued);
   expect(read('wrangler.toml').includes('my-errors-events-dead')).toBe(queued);
   expect(read('bugtrail.config.ts').includes('cloudflareQueue')).toBe(queued);
+});
+
+it.each([
+  [[], '500_000_000', 'delete-oldest'],
+  [['--plan', 'paid', '--when-full', 'refuse'], '10_000_000_000', 'refuse'],
+])('writes the chosen storage limit: %j', (options, bytes, whenFull) => {
+  for (const queue of [[], ['--queue']]) {
+    create(['my-errors', ...queue, ...options], cwd);
+    expect(read('bugtrail.config.ts')).toContain(`maxDatabaseBytes: ${bytes},`);
+    expect(read('bugtrail.config.ts')).toContain(`whenFull: '${whenFull}',`);
+    rmSync(join(cwd, 'my-errors'), { recursive: true });
+  }
+});
+
+it('asks only for what the flags left out', async () => {
+  const answers = ['3', '2'];
+  const ask = async () => answers.shift() ?? '';
+  expect(await askForChoices(['my-errors', '--when-full=refuse'], ask)).toEqual(['--plan', 'paid']);
+  expect(await askForChoices(['my-errors'], async () => '')).toEqual([
+    '--plan',
+    'free',
+    '--when-full',
+    'delete-oldest',
+  ]);
+});
+
+it('refuses a plan it does not know', () => {
+  expect(() => create(['my-errors', '--plan', 'gold'], cwd)).toThrow('free or paid');
+  expect(readdirSync(cwd)).toEqual([]);
 });
 
 it('never writes into a folder with files in it', () => {

@@ -47,6 +47,11 @@ public final class BugtrailClient {
         this.userId = userId;
     }
 
+    /** The random ID of this installation that is sent with its events, or null. */
+    public String getInstallId() {
+        return installId;
+    }
+
     /** Reports an error you caught yourself. Returns at once and never throws. */
     public void captureException(Throwable error, Map<String, String> tags) {
         try {

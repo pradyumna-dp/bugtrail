@@ -1,8 +1,17 @@
 {
   "name": "create-bugtrail",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Creates a small project that runs Bugtrail on your own Cloudflare account",
-  "license": "MIT",
+  "keywords": [
+    "bugtrail",
+    "error-tracking",
+    "error-monitoring",
+    "create",
+    "self-hosted",
+    "cloudflare"
+  ],
+  "homepage": "https://github.com/pradyumna-dp/bugtrail/tree/main/packages/create-bugtrail#readme",
+  "license": "Apache-2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/pradyumna-dp/bugtrail.git",

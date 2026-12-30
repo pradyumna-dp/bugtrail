@@ -238,6 +238,9 @@ const key = {
   name: 'web',
   publicKey: 'bt_ingest_abc',
   allowedOrigins: null,
+  allowedApps: null,
+  permissions: null,
+  projectIds: ['p1'],
   createdAt: 0,
   revokedAt: null,
 };
@@ -288,4 +291,104 @@ it('has setup code for each platform, and warns when a key cannot work there', a
   expect(container.textContent).toContain('bt_ingest_abc');
   expect(container.textContent).toContain('does not work for Android');
   expect(container.textContent).not.toContain('sourcemaps upload');
+});
+
+it('offers a key for one Android app only to that app', async () => {
+  const android = { ...key, id: 'k2', name: 'android', publicKey: 'bt_ingest_droid' };
+  const limited = { ...android, allowedApps: ['com.example.shop'] };
+  const setup = (items: object[]) =>
+    open('#/p/p1/setup', { ...nothingYet, 'GET projects/p1/keys': { items } });
+  await setup([key, limited]);
+  expect(container.textContent).toContain('bt_ingest_abc');
+  expect(container.textContent).not.toContain('bt_ingest_droid');
+  expect(container.textContent).toContain('android: com.example.shop');
+  await click(container.querySelector('input[aria-label=Android]') as HTMLElement);
+  expect(container.textContent).toContain('Public ingest key: bt_ingest_abc');
+  expect(container.textContent).toContain('only works in the app com.example.shop');
+
+  await act(async () => root.unmount());
+  root = createRoot(container);
+  await setup([limited]);
+  expect(container.textContent).toContain('only works in the Android app com.example.shop');
+  await click(container.querySelector('input[aria-label=React]') as HTMLElement);
+  expect(container.textContent).toContain('This key does not work for React');
+});
+
+it.each([
+  [100_000_000, null],
+  [400_000_000, 'The database is 80% full'],
+  [500_000_000, 'The database is 100% full'],
+])('warns about a database of %i bytes only from 80%%', async (bytes, warning) => {
+  const health = {
+    usesQueue: false,
+    lastMaintenance: null,
+    failures: [],
+    maxEventsPerDay: 5000,
+    database: { bytes, maxBytes: 500_000_000, whenFull: 'delete-oldest' },
+    projects: [],
+  };
+  await open('#/health', { 'GET health': health });
+  expect(container.textContent).toContain('of 500 MB');
+  if (warning) expect(container.textContent).toContain(warning);
+  else expect(container.textContent).not.toContain('% full');
+});
+
+it('saves the limits of a project and deletes it after its name', async () => {
+  const limits = {
+    limits: { maxEventsPerDay: null, eventDays: 7, samplePercent: null },
+    defaults: { maxEventsPerDay: 5000, eventDays: 30, samplePercent: 100 },
+  };
+  let rounds = 0;
+  await open('#/p/p1/settings/general', {
+    'GET projects/p1/limits': limits,
+    'PUT projects/p1/limits': limits,
+    // Two requests are needed for this one.
+    'DELETE projects/p1': () => Response.json({ done: ++rounds === 2 }),
+  });
+  await click(button('Save limits'));
+  expect(requests.find((r) => r.method === 'PUT')?.body).toEqual(limits.limits);
+
+  await click(button('Delete project'));
+  await click(button('Delete for good'));
+  expect(requests.filter((r) => r.method === 'DELETE')).toHaveLength(2);
+  expect(window.location.hash).toBe('#/projects');
+});
+
+it('shows what matches before deleting anyone’s events', async () => {
+  let rounds = 0;
+  await open('#/p/p1/settings/data', {
+    'POST projects/p1/data/search': { events: 3, issues: 1 },
+    'POST projects/p1/data/delete': () =>
+      Response.json({ events: 2, issues: 0, done: ++rounds === 2 }),
+  });
+  const value = container.querySelector('input[maxlength="200"]') as HTMLInputElement;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(value, 'u-7');
+    value.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await click(button('Find events'));
+  expect(container.textContent).toContain('3 events in 1 issue match');
+  expect(requests.at(-1)?.body).toEqual({ userId: 'u-7' });
+
+  await click(button('Delete them'));
+  await click(button('Delete for good'));
+  expect(container.textContent).toContain('4 events deleted');
+});
+
+it.each([
+  [100_000_000, null, 'Choose what happens when the database is full'],
+  [480_000_000, 'refuse', 'so new events are refused'],
+  [480_000_000, 'delete-oldest', 'deletes the oldest events'],
+  [480_000_000, null, 'Set limits.whenFull'],
+] as const)('says what a database of %i bytes does with %s', async (bytes, whenFull, text) => {
+  const health = {
+    usesQueue: false,
+    lastMaintenance: null,
+    failures: [],
+    maxEventsPerDay: 5000,
+    database: { bytes, maxBytes: 500_000_000, whenFull },
+    projects: [],
+  };
+  await open('#/health', { 'GET health': health });
+  expect(container.textContent).toContain(text);
 });

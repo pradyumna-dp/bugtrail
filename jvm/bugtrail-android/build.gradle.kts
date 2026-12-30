@@ -3,7 +3,7 @@ plugins {
     id("com.vanniktech.maven.publish")
 }
 
-description = "Bugtrail error reporting for Android apps"
+description = "Crash and error reporting for Android apps, sent to your own self-hosted Bugtrail. Keeps crashes while offline and adds no other libraries"
 
 android {
     namespace = "io.github.pradyumnadp.bugtrail.android"

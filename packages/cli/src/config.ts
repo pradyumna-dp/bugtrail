@@ -6,12 +6,17 @@ import { CliError } from './error.js';
 /** The ID in a new project's wrangler.toml, until deploy creates the real database. */
 export const PLACEHOLDER_ID = '00000000-0000-0000-0000-000000000000';
 
+/** The database binding that "init" adds. */
+export const MOUNTED_BINDING = 'BUGTRAIL_DB';
+
 export interface ProjectConfig {
   path: string;
   name: string;
   accountId: string | undefined;
   compatibilityDate: string | undefined;
   database: { binding: string; name: string; id: string };
+  /** Whether "init" added Bugtrail to an app's own Worker, so that the app decides how to deploy. */
+  isMounted: boolean;
   /** Every queue the Worker uses, dead-letter queues included. */
   queues: string[];
 }
@@ -24,7 +29,11 @@ export function readProject(cwd: string): ProjectConfig {
 
   const config = unstable_readConfig({ config: path });
   const databases = config.d1_databases;
-  const database = databases.find((d) => d.binding === 'DB') ?? databases[0];
+  // In an app that "init" added Bugtrail to, DB may well be the app's own.
+  const database =
+    databases.find((d) => d.binding === MOUNTED_BINDING) ??
+    databases.find((d) => d.binding === 'DB') ??
+    databases[0];
   if (!database?.database_name) {
     throw new CliError(`${path} has no D1 database with a database_name.`);
   }
@@ -44,6 +53,7 @@ export function readProject(cwd: string): ProjectConfig {
       name: database.database_name,
       id: database.database_id ?? PLACEHOLDER_ID,
     },
+    isMounted: database.binding === MOUNTED_BINDING,
     queues: [...new Set(queues)],
   };
 }

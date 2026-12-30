@@ -129,6 +129,7 @@ describe('daily quota', () => {
       stored: 2,
       repeated: 0,
       dropped: 1,
+      sampled: 0,
       maxEventsPerDay: 2,
     });
 
@@ -173,6 +174,7 @@ describe('retention', () => {
     expect(await app.runMaintenance()).toEqual({ events: 1020, issues: 4, complete: true });
     expect(deleteExpired).toHaveBeenCalledTimes(2);
     expect(deleteExpired).toHaveBeenCalledWith({
+      now: NOON,
       eventsBefore: NOON - 7 * DAY,
       issuesBefore: NOON - 14 * DAY,
       limit: 1000,
@@ -182,6 +184,149 @@ describe('retention', () => {
   it('leaves the rest of a large backlog to the next run', async () => {
     vi.spyOn(memory.storage, 'deleteExpired').mockResolvedValue({ events: 1000, issues: 0 });
     expect(await start().app.runMaintenance()).toMatchObject({ events: 40_000, complete: false });
+  });
+
+  describe('a full database', () => {
+    const limits = (whenFull?: 'delete-oldest' | 'refuse') => ({
+      maxDatabaseBytes: 1000,
+      ...(whenFull && { whenFull }),
+    });
+    /** A database whose size falls by `freed` bytes each time events are deleted. */
+    function sized(bytes: number, freed: number) {
+      let size = bytes;
+      memory.storage.getDatabaseSize = async () => size;
+      return vi.fn(async (_limit: number) => {
+        size -= freed;
+        return { events: 10, bytes: size };
+      });
+    }
+
+    it('has the oldest events deleted until there is room', async () => {
+      const deleteOldest = sized(1000, 60);
+      memory.storage.deleteOldestEvents = deleteOldest;
+      const { app } = start({ limits: limits('delete-oldest') });
+      expect(await app.runMaintenance()).toMatchObject({ events: 20, forSpace: 20 });
+      expect(deleteOldest).toHaveBeenCalledTimes(2);
+    });
+
+    it('stops when deleting frees nothing', async () => {
+      const deleteOldest = sized(1000, 0);
+      memory.storage.deleteOldestEvents = deleteOldest;
+      await start({ limits: limits('delete-oldest') }).app.runMaintenance();
+      expect(deleteOldest).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves a large excess to the next run', async () => {
+      memory.storage.deleteOldestEvents = sized(100_000, 1);
+      const { app } = start({ limits: limits('delete-oldest') });
+      // Forty queries in all, one of which found nothing expired.
+      expect(await app.runMaintenance()).toMatchObject({ forSpace: 390, complete: false });
+    });
+
+    it.each([undefined, 'refuse'] as const)('deletes nothing early with %s', async (whenFull) => {
+      const deleteOldest = sized(1000, 60);
+      memory.storage.deleteOldestEvents = deleteOldest;
+      await start({ limits: limits(whenFull) }).app.runMaintenance();
+      expect(deleteOldest).not.toHaveBeenCalled();
+    });
+
+    it('refuses new events only with refuse, from 90%, until there is room', async () => {
+      let size = 899;
+      memory.storage.getDatabaseSize = async () => size;
+      const { send } = start({ limits: limits('refuse') });
+      expect((await send()).status).toBe(202);
+
+      size = 900;
+      // The size is read once a minute.
+      expect((await send()).status).toBe(202);
+      vi.setSystemTime(NOON + 60_000);
+      const refused = await send();
+      expect(refused.status).toBe(429);
+      expect(refused.headers.get('retry-after')).toBe('3600');
+      expect(await errorCode(refused)).toBe('storage_full');
+      expect(memory.events).toHaveLength(2);
+      expect((await start({ limits: limits('delete-oldest') }).send()).status).toBe(202);
+
+      size = 100;
+      vi.setSystemTime(NOON + 120_000);
+      expect((await send()).status).toBe(202);
+    });
+  });
+
+  describe('limits of one project', () => {
+    it('uses its daily limit instead of the install one', async () => {
+      await memory.storage.setProjectLimits(projectId, { maxEventsPerDay: 2 });
+      const { send } = start();
+      for (let i = 0; i < 3; i++) await send();
+      expect(await errorCode(await send())).toBe('quota_exceeded');
+      expect(memory.events).toHaveLength(2);
+    });
+
+    it('stores only the sampled share, and tells the SDK all were accepted', async () => {
+      await memory.storage.setProjectLimits(projectId, { samplePercent: 25 });
+      const { app } = start();
+      // The first eight characters of an ID decide: 0 to 99 after the remainder.
+      const ids = ['00000000', '00000018', '00000019', '00000063'];
+      const response = await app.fetch(
+        new Request(`${BASE}/events`, {
+          method: 'POST',
+          headers: { 'x-bugtrail-key': key },
+          body: JSON.stringify({
+            events: ids.map((start) => ({
+              eventId: `${start}-0000-4000-8000-000000000000`,
+              timestamp: new Date().toISOString(),
+              platform: 'web',
+              error: { type: 'Error', message: 'boom' },
+            })),
+          }),
+        }),
+      );
+      expect(response.status).toBe(202);
+      expect(await response.json()).toEqual({ accepted: 4, rejected: [] });
+      expect(memory.events.map((e) => e.id.slice(0, 8))).toEqual(['00000000', '00000018']);
+      expect(memory.usage.sampled).toBe(2);
+    });
+  });
+
+  it('accepts only the Android apps a key names', async () => {
+    const { key: androidKey } = await createKey(memory.storage, {
+      type: 'ingest',
+      name: 'android',
+      projectIds: [projectId],
+      allowedApps: ['com.example.shop'],
+    });
+    const event = (app?: string) => ({
+      eventId: crypto.randomUUID(),
+      timestamp: new Date().toISOString(),
+      platform: 'android',
+      error: { type: 'Error', message: 'boom' },
+      ...(app && { context: { app } }),
+    });
+    const post = (events: unknown[]) =>
+      start().app.fetch(
+        new Request(`${BASE}/events`, {
+          method: 'POST',
+          headers: { 'x-bugtrail-key': androidKey },
+          body: JSON.stringify({ events }),
+        }),
+      );
+
+    const mixed = await post([event('com.example.shop'), event('com.other'), event()]);
+    expect(mixed.status).toBe(202);
+    expect(await mixed.json()).toMatchObject({
+      accepted: 1,
+      rejected: [{ index: 1 }, { index: 2 }],
+    });
+    expect((await post([event('com.other')])).status).toBe(400);
+    expect(memory.events).toHaveLength(1);
+    await expect(
+      createKey(memory.storage, {
+        type: 'ingest',
+        name: 'x',
+        projectIds: [projectId],
+        allowedApps: ['shop'],
+      }),
+    ).rejects.toThrow('not a package name');
   });
 
   it('rejects settings that would delete issues before their events', () => {

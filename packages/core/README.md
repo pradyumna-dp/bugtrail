@@ -1,6 +1,32 @@
-# bugtrail-core
+<div align="center">
 
-The server side of Bugtrail as one web-standard handler. It uses no Node-only APIs.
+<img src="https://raw.githubusercontent.com/pradyumna-dp/bugtrail/main/docs/images/logo.png" width="72" height="72" alt="">
+
+<h1>bugtrail-core</h1>
+
+<p><strong>The server side of Bugtrail, as one web-standard handler.</strong></p>
+
+<p>
+<a href="https://www.npmjs.com/package/bugtrail-core"><img src="https://img.shields.io/npm/v/bugtrail-core?color=2c5bf2" alt="Version on npm"></a>
+<a href="https://github.com/pradyumna-dp/bugtrail/actions/workflows/ci.yml"><img src="https://github.com/pradyumna-dp/bugtrail/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+<a href="https://github.com/pradyumna-dp/bugtrail/blob/main/LICENSE"><img src="https://img.shields.io/badge/licence-Apache%202.0-green" alt="Licence: Apache 2.0"></a>
+</p>
+
+<p>
+<a href="https://github.com/pradyumna-dp/bugtrail#readme">What is Bugtrail?</a> ·
+<a href="https://github.com/pradyumna-dp/bugtrail#get-started">Get started</a> ·
+<a href="https://github.com/pradyumna-dp/bugtrail#packages">All packages</a> ·
+<a href="https://github.com/pradyumna-dp/bugtrail/issues">Report a problem</a>
+</p>
+
+</div>
+
+> Part of [Bugtrail](https://github.com/pradyumna-dp/bugtrail), open-source error tracking that runs in your own cloud. Your errors stay with you.
+
+> **Just want Bugtrail running?** Use [create-bugtrail](https://www.npmjs.com/package/create-bugtrail). This package is for mounting it in an
+> app of your own, and is installed for you otherwise.
+
+## In three lines
 
 ```ts
 import { createBugtrail } from 'bugtrail-core';
@@ -8,6 +34,23 @@ import { createBugtrail } from 'bugtrail-core';
 const bugtrail = createBugtrail({ storage, basePath: '/bugtrail' });
 const response = await bugtrail.fetch(request, { waitUntil });
 ```
+
+It uses no Node-only APIs. For storage, take [bugtrail-storage-d1](https://www.npmjs.com/package/bugtrail-storage-d1).
+
+## What it does
+
+- **Takes errors in** with per-project keys, rate limits, daily quotas and size limits.
+- **Cleans them** of emails, passwords, tokens and card-like numbers before storing.
+- **Groups them** into issues, and notices when a resolved one comes back.
+- **Explains them** with source maps and R8 mappings.
+- **Serves them** to the dashboard, to scripts, and to coding agents over MCP.
+- **Forgets on request,** by deleting one person's errors, and by expiring old data on its own.
+
+![One issue in Bugtrail: counts, a chart, releases, environments and the stack trace](https://raw.githubusercontent.com/pradyumna-dp/bugtrail/main/docs/images/issue-light.png)
+
+## Reference
+
+### Endpoints
 
 Every address below starts with `/api/v1/`, except `/healthz`.
 
@@ -18,6 +61,8 @@ Every address below starts with `/api/v1/`, except `/healthz`.
 | `GET issues/{id}`, `issues/{id}/events`, `stats`, `history`, `GET events/{id}`, `GET health` | Viewer                          |
 | `POST projects/{id}/issues/status`, `DELETE issues/{id}/history/{change}` (undo)             | Member                          |
 | `PATCH projects/{id}`, and `projects/{id}/keys`, `statuses`, `members`, `audit`              | Admin                           |
+| `GET` and `PUT projects/{id}/limits`, `DELETE projects/{id}`                                 | Admin                           |
+| `POST projects/{id}/data/search` and `data/delete`                                           | Admin                           |
 | `POST projects`, `users`                                                                     | Owner                           |
 | `auth/login`, `logout`, `me`, `invite`, `accept`, `salt`                                     | Anyone                          |
 | `GET /healthz`                                                                               | Anyone                          |
@@ -64,8 +109,44 @@ counted approximately and shown by the usage endpoint. Someone who copies a key 
 project's quota for the day, and a revoked ingest key can keep working for up to a minute, or an
 hour while the database is down.
 
+**One project**: an admin can give a project its own daily limit, days to keep events and sampling rate, on its
+Settings page; what is left empty follows these settings. Sampling keeps that share of events and counts the rest,
+so a rare error may not be stored at all. A project can also be deleted there, with everything in it except the log
+of changes.
+
+**Deleting someone's data**: under Settings > Delete data, or with `POST projects/{id}/data/search` and then
+`.../data/delete`, an admin finds events by `userId`, `installId` or a `text` of at least three characters,
+optionally with `from` and `to` times, and deletes them. An issue left without events goes too, and an issue
+that keeps some takes its title from one of them and counts that much less; the hourly charts stay as they were. The log of changes notes how many, never what was searched for.
+Events still in a queue are stored after the deletion, and an issue whose events had already expired keeps its
+title until it expires.
+
+**Android apps**: an ingest key can name the package names it is for, when you create it. Events that name
+another app, or none, are refused, so give the Android app a key of its own. A package name can be faked: this stops
+casual misuse, and the rate limit and quota stop floods.
+
+**Coding agents**: `/mcp` answers the [Model Context Protocol](https://modelcontextprotocol.io) over HTTP. An agent
+key, sent as `Authorization: Bearer`, reads errors and changes issue statuses, and with the setup permission creates
+projects and ingest keys. It deletes nothing. See [bugtrail-mcp](https://www.npmjs.com/package/bugtrail-mcp).
+
+**Database size**: the health page shows how much space the database takes, and warns at 80% of
+`limits.maxDatabaseBytes`. The default is 500 MB, which is what D1 holds on Cloudflare's free plan; on the paid plan,
+set it to `10_000_000_000`.
+
+**When the database is nearly full**: `limits.whenFull` says what happens at 90% of that maximum.
+
+| `whenFull`        | What happens                                                                            |
+| ----------------- | --------------------------------------------------------------------------------------- |
+| `'delete-oldest'` | The cleanup deletes the oldest events of all projects. Issues, counts and history stay. |
+| `'refuse'`        | New events get status 429 with the code `storage_full`, and are counted as dropped.     |
+| not set           | Nothing is deleted or refused. The health page asks you to choose.                      |
+
+Deleting happens when the cleanup runs, so the database can pass 90% between runs. Source maps take room too, but
+are never deleted for space: if they alone fill the database, `delete-oldest` deletes every event. The
+[capacity guide](https://github.com/pradyumna-dp/bugtrail/blob/main/docs/capacity.md) helps you work out the size you need.
+
 **Retention**: call `bugtrail.runMaintenance()` on a schedule. It deletes events 30 days after they
-arrived (`retention.eventDays`) and issues 90 days after they were last seen
+arrived (`retention.eventDays`, or the project's own) and issues 90 days after they were last seen
 (`retention.issueDays`). An issue's `eventCount` still includes its deleted events.
 
 **Scrubbing** removes emails, passwords, tokens and card-like numbers from messages, URLs, stack

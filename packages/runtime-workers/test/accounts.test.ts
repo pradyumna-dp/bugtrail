@@ -202,6 +202,27 @@ describe('settings', () => {
     expect(revoke.status).toBe(404);
   });
 
+  it('shows an agent key without projects to owners only, who can revoke it', async () => {
+    const owner = (await t.person({ isOwner: true })).client;
+    const admin = (await t.withRole('admin')).client;
+    const other = await owner.ok('POST', 'projects', { name: 'Gone' });
+    const { id } = await owner.ok('POST', `projects/${other.id}/keys`, {
+      type: 'agent',
+      name: 'setup',
+      permissions: ['setup'],
+    });
+    await owner.ok('DELETE', `projects/${other.id}`, { name: 'Gone' });
+
+    const keys = `projects/${t.project.id}/keys`;
+    const listed = async (client: typeof owner) =>
+      (await client.ok('GET', keys)).items.find((key: { id: string }) => key.id === id);
+    expect(await listed(admin)).toBeUndefined();
+    expect((await admin.post(`${keys}/${id}/revoke`)).status).toBe(404);
+    expect(await listed(owner)).toMatchObject({ projectIds: [], revokedAt: null });
+    await owner.ok('POST', `${keys}/${id}/revoke`);
+    expect((await listed(owner)).revokedAt).not.toBeNull();
+  });
+
   it('invites a new person and gives a known one access', async () => {
     const { client } = await t.withRole('admin');
     const members = `projects/${t.project.id}/members`;

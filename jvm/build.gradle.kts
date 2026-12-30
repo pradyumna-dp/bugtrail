@@ -9,7 +9,7 @@ plugins {
 subprojects {
     group = "io.github.pradyumna-dp"
     // Keep this the same as the version of the npm packages.
-    version = "0.1.0"
+    version = "0.2.0"
 
     plugins.withId("com.vanniktech.maven.publish") {
         configure<MavenPublishBaseExtension> {
@@ -19,11 +19,11 @@ subprojects {
             pom {
                 name = project.name
                 description = provider { project.description }
-                url = "https://github.com/pradyumna-dp/bugtrail"
+                url = "https://github.com/pradyumna-dp/bugtrail/tree/main/jvm/${project.name}"
                 licenses {
                     license {
-                        name = "MIT"
-                        url = "https://opensource.org/license/mit"
+                        name = "Apache-2.0"
+                        url = "https://www.apache.org/licenses/LICENSE-2.0.txt"
                     }
                 }
                 developers {

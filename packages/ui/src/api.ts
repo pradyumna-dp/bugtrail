@@ -108,11 +108,17 @@ export interface IssueStats {
 
 export interface Key {
   id: string;
-  type: 'ingest' | 'read';
+  type: 'ingest' | 'read' | 'agent';
+  /** Agent keys only. */
+  permissions: ('read' | 'triage' | 'setup')[] | null;
   name: string;
+  /** Empty for an agent key that may set up projects and covers none yet. */
+  projectIds: string[];
   /** The key itself. Null for read keys, and for ingest keys made by older versions. */
   publicKey: string | null;
   allowedOrigins: string[] | null;
+  /** Android package names. */
+  allowedApps: string[] | null;
   createdAt: number;
   revokedAt: number | null;
 }
@@ -139,10 +145,36 @@ export interface AuditEntry {
 
 export interface Health {
   usesQueue: boolean;
-  lastMaintenance: { at: string; events: number; issues: number; complete: boolean } | null;
+  lastMaintenance: {
+    at: string;
+    events: number;
+    issues: number;
+    complete: boolean;
+    forSpace?: number;
+  } | null;
   failures: { from: string; count: number }[];
-  maxEventsPerDay: number;
-  projects: { id: string; name: string; stored: number; repeated: number; dropped: number }[];
+  /** `bytes` is null when the storage cannot tell its size. */
+  database: {
+    bytes: number | null;
+    maxBytes: number;
+    /** Null when the install has not chosen. */
+    whenFull: 'delete-oldest' | 'refuse' | null;
+  };
+  projects: {
+    id: string;
+    name: string;
+    maxEventsPerDay: number;
+    stored: number;
+    repeated: number;
+    dropped: number;
+    sampled: number;
+  }[];
+}
+
+export interface ProjectLimits {
+  /** Null follows the install. */
+  limits: Record<'maxEventsPerDay' | 'eventDays' | 'samplePercent', number | null>;
+  defaults: Record<'maxEventsPerDay' | 'eventDays' | 'samplePercent', number>;
 }
 
 export class ApiError extends Error {

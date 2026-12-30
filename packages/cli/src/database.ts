@@ -18,7 +18,11 @@ export async function openDatabase(project: ProjectConfig, remote: boolean): Pro
   if (!remote) return connect(project.path, binding, state);
 
   if (project.database.id === PLACEHOLDER_ID) {
-    throw new CliError('There is no database on Cloudflare yet. Run "bugtrail deploy" first.');
+    throw new CliError(
+      project.isMounted
+        ? `There is no database on Cloudflare yet. Run "npx wrangler d1 create ${project.database.name}" and put its ID in ${project.path}.`
+        : 'There is no database on Cloudflare yet. Run "bugtrail deploy" first.',
+    );
   }
   // A config of its own, with only the database in it, so that nothing else is connected.
   const path = join(folder, `bugtrail-remote-${process.pid}.json`);
@@ -39,11 +43,28 @@ export async function openDatabase(project: ProjectConfig, remote: boolean): Pro
       ],
     }),
   );
+  const restore = quietWrangler();
   try {
-    return await connect(path, binding, state);
+    const { db, close } = await connect(path, binding, state);
+    return { db, close: () => close().finally(restore) };
+  } catch (error) {
+    restore();
+    throw error;
   } finally {
     rmSync(path, { force: true });
   }
+}
+
+/**
+ * Wrangler announces a remote connection on stdout, which would break the output of `--json`. Put
+ * back what was there, so that the wrangler that deploys still says what it does.
+ */
+function quietWrangler(): () => void {
+  const before = process.env.WRANGLER_LOG;
+  process.env.WRANGLER_LOG ??= 'warn';
+  return () => {
+    if (before === undefined) delete process.env.WRANGLER_LOG;
+  };
 }
 
 async function connect(

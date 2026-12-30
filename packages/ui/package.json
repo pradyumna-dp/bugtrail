@@ -1,8 +1,15 @@
 {
   "name": "bugtrail-ui",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "The Bugtrail web interface, as static files",
-  "license": "MIT",
+  "keywords": [
+    "bugtrail",
+    "error-tracking",
+    "error-monitoring",
+    "dashboard"
+  ],
+  "homepage": "https://github.com/pradyumna-dp/bugtrail/tree/main/packages/ui#readme",
+  "license": "Apache-2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/pradyumna-dp/bugtrail.git",

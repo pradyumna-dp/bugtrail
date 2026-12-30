@@ -63,8 +63,9 @@ export const readRoutes: Route[] = [
     'projects',
     async ({ config, who }) => {
       const { limits, storage } = config;
-      const [projects, statuses, usage] = await Promise.all([
+      const [projects, ownLimits, statuses, usage] = await Promise.all([
         storage.listProjects(who.projects),
+        storage.listProjectLimits(),
         storage.countByStatus(who.projects),
         storage.listUsage(Math.floor(Date.now() / DAY_MS)),
       ]);
@@ -82,7 +83,9 @@ export const readRoutes: Route[] = [
           // Repeats have a daily limit of their own, of the same size.
           repeatedToday: today?.repeated ?? 0,
           droppedToday: today?.dropped ?? 0,
-          maxEventsPerDay: limits.maxEventsPerDay,
+          maxEventsPerDay:
+            ownLimits.find((row) => row.projectId === project.id)?.maxEventsPerDay ??
+            limits.maxEventsPerDay,
         };
       });
       return json({ items });
@@ -115,9 +118,13 @@ export const readRoutes: Route[] = [
       requireRole(call, id, 'viewer');
       const { limits, storage } = call.config;
       const day = Math.floor(Date.now() / DAY_MS);
-      const usage = await storage.getUsage(id, day);
+      const [usage, own] = await Promise.all([
+        storage.getUsage(id, day),
+        storage.getProjectLimits(id),
+      ]);
       const date = iso(day * DAY_MS).slice(0, 10);
-      return json({ date, ...usage, maxEventsPerDay: limits.maxEventsPerDay });
+      const maxEventsPerDay = own?.maxEventsPerDay ?? limits.maxEventsPerDay;
+      return json({ date, ...usage, maxEventsPerDay });
     },
   ],
   [

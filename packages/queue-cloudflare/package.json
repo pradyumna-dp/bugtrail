@@ -1,8 +1,16 @@
 {
   "name": "bugtrail-queue-cloudflare",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Queues Bugtrail events with Cloudflare Queues",
-  "license": "MIT",
+  "keywords": [
+    "bugtrail",
+    "error-tracking",
+    "error-monitoring",
+    "cloudflare",
+    "queues"
+  ],
+  "homepage": "https://github.com/pradyumna-dp/bugtrail/tree/main/packages/queue-cloudflare#readme",
+  "license": "Apache-2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/pradyumna-dp/bugtrail.git",

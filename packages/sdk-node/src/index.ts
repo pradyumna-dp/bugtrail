@@ -1,3 +1,4 @@
+import { pathToFileURL } from 'node:url';
 import {
   type CaptureOptions,
   type Context,
@@ -50,6 +51,7 @@ export function init(options: BugtrailOptions): BugtrailClient {
     platform: 'node',
     patient: true,
     context: (): Context => ({ runtime, os: process.platform }),
+    fileName: relativeTo(process.cwd()),
   });
 
   let exiting = false;
@@ -79,6 +81,26 @@ export function init(options: BugtrailOptions): BugtrailClient {
     close() {
       process.off('uncaughtException', onUncaught);
     },
+  };
+}
+
+/**
+ * Names files from the app's folder, such as "src/orders.ts". Full paths often hold a user name, and
+ * would give one error a separate issue on every machine. A dependency outside the folder is named
+ * from its `node_modules`.
+ */
+function relativeTo(folder: string) {
+  const comparable = (path: string) => (process.platform === 'win32' ? path.toLowerCase() : path);
+  // ES modules name their files as URLs, and CommonJS as paths.
+  const roots = [folder, pathToFileURL(folder).href].map(
+    (root) => `${root.replaceAll('\\', '/').replace(/\/$/, '')}/`,
+  );
+  return (file: string): string => {
+    const path = file.replaceAll('\\', '/');
+    const root = roots.find((root) => comparable(path).startsWith(comparable(root)));
+    if (root) return path.slice(root.length);
+    const dependency = path.indexOf('/node_modules/');
+    return dependency === -1 ? file : path.slice(dependency + 1);
   };
 }
 

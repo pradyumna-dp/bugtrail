@@ -6,15 +6,18 @@ import {
   type Member,
   type Person,
   type Project,
+  type ProjectLimits,
   post,
   type Role,
   type Status,
+  serviceUrl,
 } from '../api';
 import {
   Avatar,
   Banner,
   Button,
   Card,
+  Checkbox,
   CopyButton,
   CopyField,
   DataTable,
@@ -40,6 +43,7 @@ const TABS = [
   { id: 'statuses', label: 'Statuses' },
   { id: 'people', label: 'People' },
   { id: 'general', label: 'General' },
+  { id: 'data', label: 'Delete data' },
   { id: 'activity', label: 'Activity' },
 ] as const;
 type Tab = (typeof TABS)[number]['id'];
@@ -71,6 +75,7 @@ export function SettingsPage({ project, tab }: { project: Project; tab: string |
       {current === 'statuses' && <Statuses project={project} />}
       {current === 'people' && <People project={project} />}
       {current === 'general' && <General project={project} />}
+      {current === 'data' && <DeleteData project={project} />}
       {current === 'activity' && <Activity project={project} />}
     </div>
   );
@@ -85,6 +90,10 @@ function Keys({ project }: { project: Project }) {
   const [type, setType] = useState<Key['type']>('ingest');
   const [name, setName] = useState('');
   const [origins, setOrigins] = useState('');
+  const [apps, setApps] = useState('');
+  const [triage, setTriage] = useState(true);
+  const [setup, setSetup] = useState(false);
+  const { me } = useSession();
   const [created, setCreated] = useState<(Key & { key: string }) | null>(null);
   const [leaving, setLeaving] = useState<Key | null>(null);
   const [showRevoked, setShowRevoked] = useState(false);
@@ -93,10 +102,20 @@ function Keys({ project }: { project: Project }) {
   function create(event: FormEvent) {
     event.preventDefault();
     void adding.run(async () => {
-      const allowedOrigins = origins.split(/[\s,]+/).filter(Boolean);
-      setCreated(await post(path, { type, name, ...(type === 'ingest' && { allowedOrigins }) }));
+      const list = (text: string) => text.split(/[\s,]+/).filter(Boolean);
+      const limits = { allowedOrigins: list(origins), allowedApps: list(apps) };
+      const permissions = [...(triage ? ['triage'] : []), ...(setup ? ['setup'] : [])];
+      setCreated(
+        await post(path, {
+          type,
+          name,
+          ...(type === 'ingest' && limits),
+          ...(type === 'agent' && { permissions }),
+        }),
+      );
       setName('');
       setOrigins('');
+      setApps('');
       keys.reload();
     });
   }
@@ -116,14 +135,22 @@ function Keys({ project }: { project: Project }) {
           <div className="app-stack">
             <CopyField
               label={
-                created.type === 'read'
-                  ? 'Read key. Keep it secret: it can read every error of this project.'
-                  : 'Ingest key. It is public, so it may ship in your app.'
+                {
+                  ingest: 'Ingest key. It is public, so it may ship in your app.',
+                  read: 'Read key. Keep it secret: it can read every error of this project.',
+                  agent: 'Agent key. Keep it secret, and out of files you commit.',
+                }[created.type]
               }
               value={created.key}
-              secret={created.type === 'read'}
+              secret={created.type !== 'ingest'}
             />
-            {created.type === 'read' && (
+            {created.type === 'agent' && (
+              <CopyField
+                label="Connect your coding agent to this address, with the key as a Bearer token"
+                value={`${serviceUrl()}/mcp`}
+              />
+            )}
+            {created.type !== 'ingest' && (
               <span className="bt-muted">Copy it now. It is not shown again.</span>
             )}
           </div>
@@ -139,6 +166,7 @@ function Keys({ project }: { project: Project }) {
                 options={[
                   { value: 'ingest', label: 'Ingest: apps send errors' },
                   { value: 'read', label: 'Read: scripts read errors' },
+                  { value: 'agent', label: 'Agent: a coding agent fixes bugs' },
                 ]}
               />
             </Field>
@@ -146,19 +174,50 @@ function Keys({ project }: { project: Project }) {
               <Input
                 required
                 maxLength={100}
-                placeholder={type === 'ingest' ? 'web' : 'weekly report'}
+                placeholder={{ ingest: 'web', read: 'weekly report', agent: 'claude code' }[type]}
                 value={name}
                 onChange={(event) => setName(event.target.value)}
               />
             </Field>
           </div>
+          {type === 'agent' && (
+            <div className="app-stack">
+              <span className="bt-muted">It can always read the errors of this project.</span>
+              <div className="app-row">
+                <Checkbox
+                  label="May change the status of issues"
+                  checked={triage}
+                  onChange={(event) => setTriage(event.target.checked)}
+                />
+                <span>May change the status of issues</span>
+              </div>
+              {me.isOwner && (
+                <div className="app-row">
+                  <Checkbox
+                    label="May create projects and ingest keys"
+                    checked={setup}
+                    onChange={(event) => setSetup(event.target.checked)}
+                  />
+                  <span>May create projects and ingest keys</span>
+                </div>
+              )}
+            </div>
+          )}
           {type === 'ingest' && (
-            <Field
-              label="Web addresses that may use it"
-              help="Such as https://shop.example.com. Separate several with commas. Empty means anywhere."
-            >
-              <Input value={origins} onChange={(event) => setOrigins(event.target.value)} />
-            </Field>
+            <>
+              <Field
+                label="Web addresses that may use it"
+                help="Such as https://shop.example.com. Separate several with commas. Empty means anywhere."
+              >
+                <Input value={origins} onChange={(event) => setOrigins(event.target.value)} />
+              </Field>
+              <Field
+                label="Android apps that may use it"
+                help="Package names, such as com.example.shop. Give the Android app its own key: with a name here, events from anything else are refused."
+              >
+                <Input value={apps} onChange={(event) => setApps(event.target.value)} />
+              </Field>
+            </>
           )}
           {adding.error && <Banner tone="danger" title={adding.error} />}
           <div>
@@ -182,10 +241,16 @@ function Keys({ project }: { project: Project }) {
                     <div>
                       <b>{key.name}</b>
                       <span className="bt-muted">
-                        {key.type === 'ingest' ? 'Ingest' : 'Read'} · created{' '}
+                        {{ ingest: 'Ingest', read: 'Read', agent: 'Agent' }[key.type]} · created{' '}
                         {timeAgo(key.createdAt)}
+                        {key.type === 'agent' && ` · may ${key.permissions?.join(', ')}`}
+                        {key.projectIds.length === 0 && ' · covers no project'}
                         {key.type === 'ingest' &&
-                          ` · ${key.allowedOrigins?.join(', ') ?? 'usable from anywhere'}`}
+                          ` · ${
+                            [...(key.allowedOrigins ?? []), ...(key.allowedApps ?? [])].join(
+                              ', ',
+                            ) || 'usable from anywhere'
+                          }`}
                       </span>
                     </div>
                   </div>
@@ -560,19 +625,276 @@ function General({ project }: { project: Project }) {
           </div>
         </div>
       </Card>
-      <Card title="Limits and retention">
-        <span className="bt-muted">
-          These apply to every project and are set in <code>bugtrail.config.ts</code>. Deploy after
-          changing them.
-        </span>
-      </Card>
+      <Limits project={project} />
+      <DeleteProject project={project} />
     </>
   );
 }
 
+const LIMIT_FIELDS = [
+  { id: 'maxEventsPerDay', label: 'Events a day', max: undefined },
+  { id: 'eventDays', label: 'Days to keep events', max: 3650 },
+  { id: 'samplePercent', label: 'Sampling, percent kept', max: 100 },
+] as const;
+
+function Limits({ project }: { project: Project }) {
+  const path = `projects/${project.id}/limits`;
+  const { data, reload } = useGet<ProjectLimits>(path);
+  const notify = useNotify();
+  const { busy, error, run } = useAction();
+  // Only what was typed; the rest shows what is saved.
+  const [typed, setTyped] = useState<Partial<Record<keyof ProjectLimits['limits'], string>>>({});
+  if (!data) return <LoadingCard />;
+  const shown = (id: keyof ProjectLimits['limits']) => typed[id] ?? String(data.limits[id] ?? '');
+
+  return (
+    <Card title="Limits and retention">
+      <form
+        className="app-stack"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void run(async () => {
+            const body = Object.fromEntries(
+              LIMIT_FIELDS.map(({ id }) => [id, shown(id) === '' ? null : Number(shown(id))]),
+            );
+            await call('PUT', path, body);
+            setTyped({});
+            reload();
+            notify('Limits saved. They apply within a minute.');
+          });
+        }}
+      >
+        <span className="bt-muted">
+          Leave a box empty to follow <code>bugtrail.config.ts</code>. With sampling below 100, a
+          rare error may not be stored at all.
+        </span>
+        <div className="app-row">
+          {LIMIT_FIELDS.map(({ id, label, max }) => (
+            <Field key={id} label={label}>
+              <Input
+                type="number"
+                min={1}
+                max={max}
+                placeholder={`${data.defaults[id]}`}
+                value={shown(id)}
+                onChange={(event) => setTyped({ ...typed, [id]: event.target.value })}
+              />
+            </Field>
+          ))}
+        </div>
+        {error && <Banner tone="danger" title={error} />}
+        <div>
+          <Button type="submit" variant="primary" busy={busy}>
+            Save limits
+          </Button>
+        </div>
+      </form>
+    </Card>
+  );
+}
+
+function DeleteProject({ project }: { project: Project }) {
+  const { reloadProjects } = useSession();
+  const notify = useNotify();
+  const { busy, error, run } = useAction();
+  const [asking, setAsking] = useState(false);
+  const [typed, setTyped] = useState('');
+
+  const remove = () =>
+    run(async () => {
+      // A large project is deleted over several requests.
+      let done = false;
+      while (!done) {
+        ({ done } = await call<{ done: boolean }>('DELETE', `projects/${project.id}`, {
+          name: typed,
+        }));
+      }
+      notify(`“${project.name}” was deleted`);
+      navigate(href(['projects']));
+      reloadProjects();
+    });
+
+  return (
+    <Card title="Delete the project">
+      <div className="app-stack">
+        <span className="bt-muted">
+          Removes its errors, keys, source maps and settings. Apps that send to it get an error.
+        </span>
+        <div>
+          <Button variant="danger" onClick={() => setAsking(true)}>
+            Delete project
+          </Button>
+        </div>
+      </div>
+      {asking && (
+        <Dialog
+          title={`Delete “${project.name}”?`}
+          confirmLabel="Delete for good"
+          tone="danger"
+          busy={busy}
+          onConfirm={remove}
+          onClose={() => {
+            setAsking(false);
+            setTyped('');
+          }}
+        >
+          <p>This cannot be undone. Type the name of the project to confirm.</p>
+          <div className="app-gap">
+            <Input
+              aria-label="Name of the project to delete"
+              autoFocus
+              value={typed}
+              onChange={(event) => setTyped(event.target.value)}
+            />
+          </div>
+          {error && <Banner tone="danger" title={error} />}
+        </Dialog>
+      )}
+    </Card>
+  );
+}
+
+const FIND_BY = [
+  { value: 'userId', label: 'User ID' },
+  { value: 'installId', label: 'Install ID' },
+  { value: 'text', label: 'Text in the event' },
+];
+interface Found {
+  events: number;
+  issues: number;
+}
+const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
+
+function DeleteData({ project }: { project: Project }) {
+  const path = `projects/${project.id}/data`;
+  const notify = useNotify();
+  const { busy, error, run } = useAction();
+  const [form, setForm] = useState({ by: 'userId', value: '', from: '', to: '' });
+  /** What the last search matched, for exactly the values in the form. */
+  const [found, setFound] = useState<Found | null>(null);
+  const [asking, setAsking] = useState(false);
+  const change = (part: Partial<typeof form>) => {
+    setForm({ ...form, ...part });
+    setFound(null);
+  };
+  // Whole days on this computer's clock.
+  const filter = () => ({
+    [form.by]: form.value,
+    ...(form.from && { from: new Date(`${form.from}T00:00:00`).toISOString() }),
+    ...(form.to && { to: new Date(`${form.to}T23:59:59.999`).toISOString() }),
+  });
+
+  const remove = () =>
+    run(async () => {
+      // A large number of events is deleted over several requests.
+      let events = 0;
+      let done = false;
+      while (!done) {
+        const deleted = await post<Found & { done: boolean }>(`${path}/delete`, filter());
+        events += deleted.events;
+        done = deleted.done;
+      }
+      setAsking(false);
+      setFound(null);
+      setForm({ ...form, value: '' });
+      notify(`${count(events, 'event')} deleted`);
+    });
+
+  return (
+    <Card title="Delete someone’s data">
+      <form
+        className="app-stack"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void run(async () => setFound(await post<Found>(`${path}/search`, filter())));
+        }}
+      >
+        <span className="bt-muted">
+          For requests to erase data. Emails are removed before events are stored, so searching for
+          one finds nothing.
+        </span>
+        <div className="app-row">
+          <Field label="Find by">
+            <Select
+              value={form.by}
+              onChange={(event) => change({ by: event.target.value })}
+              options={FIND_BY}
+            />
+          </Field>
+          <Field label="Value">
+            <Input
+              required
+              minLength={form.by === 'text' ? 3 : 1}
+              maxLength={200}
+              value={form.value}
+              onChange={(event) => change({ value: event.target.value })}
+            />
+          </Field>
+        </div>
+        <div className="app-row">
+          <Field label="From day, optional">
+            <Input
+              type="date"
+              value={form.from}
+              onChange={(event) => change({ from: event.target.value })}
+            />
+          </Field>
+          <Field label="To day, optional">
+            <Input
+              type="date"
+              value={form.to}
+              onChange={(event) => change({ to: event.target.value })}
+            />
+          </Field>
+        </div>
+        {error && !asking && <Banner tone="danger" title={error} />}
+        <div>
+          <Button type="submit" busy={busy}>
+            Find events
+          </Button>
+        </div>
+      </form>
+      {found && (
+        <div className="app-stack app-gap">
+          <b>
+            {found.events === 0
+              ? 'No events match'
+              : `${count(found.events, 'event')} in ${count(found.issues, 'issue')} match`}
+          </b>
+          {found.events > 0 && (
+            <div>
+              <Button variant="danger" onClick={() => setAsking(true)}>
+                Delete them
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+      {asking && found && (
+        <Dialog
+          title={`Delete ${count(found.events, 'event')}?`}
+          confirmLabel="Delete for good"
+          tone="danger"
+          busy={busy}
+          onConfirm={remove}
+          onClose={() => setAsking(false)}
+        >
+          <p>
+            This cannot be undone. An issue with no other events is deleted too. An app that is
+            still sending can add new ones.
+          </p>
+          {error && <Banner tone="danger" title={error} />}
+        </Dialog>
+      )}
+    </Card>
+  );
+}
+
 const ACTIONS: Record<string, string> = {
+  'data.delete': 'Deleted events',
   'project.create': 'Created the project',
   'project.rename': 'Renamed the project',
+  'project.limits': 'Changed the limits',
   'key.create': 'Created a key',
   'key.revoke': 'Revoked a key',
   'member.add': 'Added someone',

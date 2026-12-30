@@ -12,6 +12,7 @@ export interface SdkEvent {
   release?: string;
   environment?: string;
   userId?: string;
+  installId?: string;
   error: { type: string; message: string; frames: Frame[] };
   context: Context;
   tags?: Record<string, string>;

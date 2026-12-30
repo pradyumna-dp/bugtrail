@@ -5,7 +5,7 @@ plugins {
     id("com.android.lint")
 }
 
-description = "Shared by the Bugtrail SDKs for the JVM and Android"
+description = "The event format, offline storage and sending shared by the Bugtrail SDKs for Android and the JVM. Installed for you with bugtrail-android"
 
 tasks.compileJava {
     // The oldest Android versions Bugtrail supports know Java 8 only.

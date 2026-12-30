@@ -1,6 +1,33 @@
-# bugtrail-sdk-web
+<div align="center">
 
-Reports errors from web apps to your own [Bugtrail](https://github.com/pradyumna-dp/bugtrail).
+<img src="https://raw.githubusercontent.com/pradyumna-dp/bugtrail/main/docs/images/logo.png" width="72" height="72" alt="">
+
+<h1>bugtrail-sdk-web</h1>
+
+<p><strong>See what breaks in your users’ browsers.</strong></p>
+
+<p>
+<a href="https://www.npmjs.com/package/bugtrail-sdk-web"><img src="https://img.shields.io/npm/v/bugtrail-sdk-web?color=2c5bf2" alt="Version on npm"></a>
+<a href="https://github.com/pradyumna-dp/bugtrail/actions/workflows/ci.yml"><img src="https://github.com/pradyumna-dp/bugtrail/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+<a href="https://github.com/pradyumna-dp/bugtrail/blob/main/LICENSE"><img src="https://img.shields.io/badge/licence-Apache%202.0-green" alt="Licence: Apache 2.0"></a>
+</p>
+
+<p>
+<a href="https://github.com/pradyumna-dp/bugtrail#readme">What is Bugtrail?</a> ·
+<a href="https://github.com/pradyumna-dp/bugtrail#get-started">Get started</a> ·
+<a href="https://github.com/pradyumna-dp/bugtrail#packages">All packages</a> ·
+<a href="https://github.com/pradyumna-dp/bugtrail/issues">Report a problem</a>
+</p>
+
+</div>
+
+> Part of [Bugtrail](https://github.com/pradyumna-dp/bugtrail), open-source error tracking that runs in your own cloud. Your errors stay with you.
+
+- **One call to start.** Uncaught errors and rejected promises are reported on their own.
+- **Survives a bad network.** It retries, waits while offline, and backs off when asked.
+- **Readable traces.** Upload source maps, with a Vite plugin for development.
+
+## Set up
 
 ```sh
 npm install bugtrail-sdk-web
@@ -34,8 +61,17 @@ stays open. At most 30 events wait in memory; more are dropped.
 Private data is removed on the server, after the event has left the browser. `beforeSend` sees every event first and
 can change it, or drop it by returning null.
 
+**Install ID:** each browser gets a random ID, kept in `localStorage` and sent with its errors. When someone asks
+you to delete their data and you sent no user ID, `bugtrail.getInstallId()` gives the ID to delete by, under
+Settings > Delete data. It is not built from anything about the device. Pass `installId: false` to store none; your
+privacy notice may need to mention it otherwise.
+
 **Readable stack traces, optional:** a minified app reports minified names. Upload source maps to see your own
 files and lines, and add the plugin from `bugtrail-sdk-web/vite` for exact lines during development. See
 [the guide](https://github.com/pradyumna-dp/bugtrail/blob/main/docs/source-maps.md).
 
 Using React? Take [bugtrail-sdk-react](https://www.npmjs.com/package/bugtrail-sdk-react) instead.
+
+## What you see
+
+![One issue in Bugtrail: counts, a chart, releases, environments and the stack trace](https://raw.githubusercontent.com/pradyumna-dp/bugtrail/main/docs/images/issue-light.png)

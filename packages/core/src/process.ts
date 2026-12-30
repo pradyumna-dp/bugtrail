@@ -11,14 +11,17 @@ import type { RecordEventResult } from './storage.js';
 export async function processEvent(
   job: EventJob,
   config: ResolvedConfig,
+  maxEventsPerDay: number,
 ): Promise<RecordEventResult> {
   const { projectId, receivedAt } = job;
-  const { maxEventsPerDay, repeatWindowSeconds } = config.limits;
+  const { maxStackFrames, repeatWindowSeconds } = config.limits;
   // An error in the wrong words is still worth more than none.
-  const event = await translateEvent(job.event, projectId, config.storage).catch((error) => {
-    config.onError(error);
-    return job.event;
-  });
+  const event = await translateEvent(job.event, projectId, config.storage, maxStackFrames).catch(
+    (error) => {
+      config.onError(error);
+      return job.event;
+    },
+  );
   // After translating, so that an issue stays the same from one build to the next.
   const hash = await fingerprint(event, config.fingerprintRules);
   // Derived rather than random, so concurrent first events agree on the ID.

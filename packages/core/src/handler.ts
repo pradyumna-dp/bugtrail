@@ -6,6 +6,7 @@ import { errorResponse, HttpError, json } from './http.js';
 import { createPipeline, INGEST_CORS, ingestPreflight } from './ingest.js';
 import { insightRoutes } from './insight-api.js';
 import { type MaintenanceResult, runMaintenance } from './maintenance.js';
+import { createMcp } from './mcp.js';
 import { readRoutes } from './read.js';
 import { match, type Route } from './router.js';
 import { settingsRoutes } from './settings-api.js';
@@ -40,6 +41,7 @@ export function createBugtrail(input: BugtrailConfig): Bugtrail {
   const config = resolveConfig(input);
   const pipeline = createPipeline(config);
   const authApi = createAuthApi(config);
+  const mcp = createMcp(config);
   let schemaReady = false;
 
   async function requireSchema() {
@@ -76,6 +78,7 @@ export function createBugtrail(input: BugtrailConfig): Bugtrail {
           if (request.method !== 'POST') throw new HttpError(405, 'method_not_allowed', 'Use POST');
           return await pipeline.ingest(request, context);
         }
+        if (path === '/mcp') return await mcp(request);
         if (path.startsWith(AUTH)) return await authApi(request, path.slice(AUTH.length));
         return await route(request, path, config);
       } catch (error) {

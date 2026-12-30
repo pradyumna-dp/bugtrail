@@ -1,5 +1,9 @@
+import { compress, decompress } from './compress.js';
 import type { BugtrailEvent, StackFrame } from './event.js';
+import { translateR8 } from './r8.js';
 import type { StorageAdapter } from './storage.js';
+
+export { encodeR8Mapping, R8_FILE } from './r8.js';
 
 /**
  * One position in a built file, and what it was built from. Lines count from 1 and columns from 0,
@@ -108,7 +112,13 @@ export async function translateEvent(
   event: BugtrailEvent,
   projectId: string,
   storage: StorageAdapter,
+  /** The most frames to keep, because R8 mappings can turn one into several. */
+  maxStackFrames?: number,
 ): Promise<BugtrailEvent> {
+  // Android and Java names come from R8, not from a JavaScript build.
+  if (event.platform === 'android' || event.platform === 'java') {
+    return translateR8(event, projectId, storage, maxStackFrames);
+  }
   const { release } = event;
   const frames = event.error.frames ?? [];
   const cause = event.context?.cause;
@@ -169,21 +179,4 @@ export async function translateEvent(
       },
     }),
   };
-}
-
-async function compress(text: string): Promise<string> {
-  const stream = new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'));
-  const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
-  let binary = '';
-  for (let i = 0; i < bytes.length; i += 8192) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
-  }
-  return btoa(binary);
-}
-
-function decompress(data: string): Promise<string> {
-  const bytes = Uint8Array.from(atob(data), (char) => char.charCodeAt(0));
-  return new Response(
-    new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')),
-  ).text();
 }

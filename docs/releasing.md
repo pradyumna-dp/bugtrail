@@ -30,6 +30,19 @@ npm forgets this permission unless the workflow uses it within two days, so do t
 second release. Afterwards, choose "Require two-factor authentication and disallow tokens" in the publishing
 settings of each package.
 
+A new package, such as `bugtrail-mcp` in 0.2.0, has to go out once from your computer before the workflow can
+publish it. After the version is merged, and before step 2 below:
+
+```sh
+git switch main
+git pull
+pnpm install
+pnpm build
+npm login
+pnpm --filter bugtrail-mcp publish
+npm trust github bugtrail-mcp --repo pradyumna-dp/bugtrail --file release.yml --allow-stage-publish
+```
+
 ## Android
 
 `bugtrail-android` and `bugtrail-core` go to Maven Central, under `io.github.pradyumna-dp`. Their version is in
@@ -58,7 +71,9 @@ publishes. The packages appear on Maven Central some minutes later.
 
 ## Every later release
 
-1. On a branch, run `pnpm changeset version`. Check the notes, commit, and merge it into `main`.
+1. On a branch, run `pnpm changeset version`. Put the new number in `jvm/build.gradle.kts` and in the Android
+   install lines: `README.md`, `jvm/bugtrail-android/README.md`, `examples/android/build.gradle.kts` and
+   `packages/ui/src/setup-guides.ts`. Check the notes, commit, and merge it into `main`.
 2. On GitHub, open Actions > Release > Run workflow. It runs every check and sends the packages to npm.
 3. Look at them with `npm stage list` or on npmjs.com, and approve them there. Only then are they public.
 4. Release Android with the same version, as above.

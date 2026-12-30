@@ -7,15 +7,11 @@ const REFRESH_MS = 60_000;
  * Remembers which projects used up today's quota, so their events are refused without queueing
  * them. Storage enforces the quota itself; this may be up to a minute behind it.
  */
-export function createQuotaGate(
-  storage: StorageAdapter,
-  maxEventsPerDay: number,
-  onError: (error: unknown) => void,
-) {
+export function createQuotaGate(storage: StorageAdapter, onError: (error: unknown) => void) {
   const projects = new Map<string, { day: number; full: boolean; checkedAt: number }>();
 
   return {
-    async isFull(projectId: string, now: number): Promise<boolean> {
+    async isFull(projectId: string, now: number, maxEventsPerDay: number): Promise<boolean> {
       const day = Math.floor(now / DAY_MS);
       const known = projects.get(projectId);
       if (known?.day === day && now - known.checkedAt < REFRESH_MS) return known.full;

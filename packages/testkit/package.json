@@ -1,8 +1,16 @@
 {
   "name": "bugtrail-testkit",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Shared contract tests for Bugtrail adapters",
-  "license": "MIT",
+  "keywords": [
+    "bugtrail",
+    "error-tracking",
+    "error-monitoring",
+    "testing",
+    "adapter"
+  ],
+  "homepage": "https://github.com/pradyumna-dp/bugtrail/tree/main/packages/testkit#readme",
+  "license": "Apache-2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/pradyumna-dp/bugtrail.git",

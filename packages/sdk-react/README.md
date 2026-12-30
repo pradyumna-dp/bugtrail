@@ -1,7 +1,33 @@
-# bugtrail-sdk-react
+<div align="center">
 
-Reports errors from React apps to your own [Bugtrail](https://github.com/pradyumna-dp/bugtrail). For React 18
-and 19.
+<img src="https://raw.githubusercontent.com/pradyumna-dp/bugtrail/main/docs/images/logo.png" width="72" height="72" alt="">
+
+<h1>bugtrail-sdk-react</h1>
+
+<p><strong>Error boundaries that tell you what broke. For React 18 and 19.</strong></p>
+
+<p>
+<a href="https://www.npmjs.com/package/bugtrail-sdk-react"><img src="https://img.shields.io/npm/v/bugtrail-sdk-react?color=2c5bf2" alt="Version on npm"></a>
+<a href="https://github.com/pradyumna-dp/bugtrail/actions/workflows/ci.yml"><img src="https://github.com/pradyumna-dp/bugtrail/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+<a href="https://github.com/pradyumna-dp/bugtrail/blob/main/LICENSE"><img src="https://img.shields.io/badge/licence-Apache%202.0-green" alt="Licence: Apache 2.0"></a>
+</p>
+
+<p>
+<a href="https://github.com/pradyumna-dp/bugtrail#readme">What is Bugtrail?</a> ·
+<a href="https://github.com/pradyumna-dp/bugtrail#get-started">Get started</a> ·
+<a href="https://github.com/pradyumna-dp/bugtrail#packages">All packages</a> ·
+<a href="https://github.com/pradyumna-dp/bugtrail/issues">Report a problem</a>
+</p>
+
+</div>
+
+> Part of [Bugtrail](https://github.com/pradyumna-dp/bugtrail), open-source error tracking that runs in your own cloud. Your errors stay with you.
+
+- **`ErrorBoundary`** shows a fallback and reports the error with its components.
+- **Uncaught errors** and rejected promises are reported on their own.
+- **Readable traces** with source maps and a Vite plugin.
+
+## Set up
 
 ```sh
 npm install bugtrail-sdk-react
@@ -43,3 +69,7 @@ which this package includes. Call `init` in the browser only, not while renderin
 **Readable stack traces, optional:** upload source maps to see your own files and lines instead of minified ones, and
 add the plugin from `bugtrail-sdk-react/vite` for exact lines during development. See
 [the guide](https://github.com/pradyumna-dp/bugtrail/blob/main/docs/source-maps.md).
+
+## What you see
+
+![One issue in Bugtrail: counts, a chart, releases, environments and the stack trace](https://raw.githubusercontent.com/pradyumna-dp/bugtrail/main/docs/images/issue-light.png)

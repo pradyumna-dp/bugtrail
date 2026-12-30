@@ -1,5 +1,5 @@
 import type { D1Database } from '@cloudflare/workers-types';
-import type { Platform, StorageAdapter } from 'bugtrail-core';
+import type { Platform, StorageAdapter, Usage } from 'bugtrail-core';
 
 type InsightStorage = Pick<
   StorageAdapter,
@@ -94,11 +94,11 @@ export function insightStorage(db: D1Database): InsightStorage {
     async listUsage(day) {
       const { results } = await db
         .prepare(
-          `SELECT project_id AS projectId, stored, repeated, dropped FROM bugtrail_usage
+          `SELECT project_id AS projectId, stored, repeated, dropped, sampled FROM bugtrail_usage
            WHERE day = ? AND project_id IN (SELECT id FROM bugtrail_projects)`,
         )
         .bind(day)
-        .all<{ projectId: string; stored: number; repeated: number; dropped: number }>();
+        .all<Usage & { projectId: string }>();
       return results;
     },
 

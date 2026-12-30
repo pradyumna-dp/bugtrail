@@ -13,6 +13,17 @@ interface Account {
 /** The first deployment and every upgrade. Each step can be repeated after a failure. */
 export async function deploy(project: ProjectConfig, context: Context, yes: boolean) {
   const { terminal, wrangler } = context;
+  if (project.isMounted) {
+    throw new CliError(
+      [
+        'Bugtrail is part of your own Worker here, so deploy it the way you deploy your app.',
+        'To upgrade Bugtrail, update its packages and then run:',
+        '  npx bugtrail init               copies the new web interface',
+        '  npx bugtrail migrate --remote',
+        '  npx wrangler deploy',
+      ].join('\n'),
+    );
+  }
   const account = await findAccount(project, context);
   const isNew = project.database.id === PLACEHOLDER_ID;
   const existingId = isNew ? await findDatabase(project.database.name, context) : undefined;

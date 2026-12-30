@@ -62,10 +62,16 @@ it('sums up projects and health for whoever may see them', async () => {
   expect((await viewer.ok('GET', 'projects')).items).toMatchObject([
     { role: 'viewer', activeIssues: 2, eventsToday: 3, repeatedToday: 0, maxEventsPerDay: 5000 },
   ]);
+  await t.storage.setProjectLimits(t.project.id, { maxEventsPerDay: 100 });
+  expect((await viewer.ok('GET', 'projects')).items[0].maxEventsPerDay).toBe(100);
+  await t.storage.setProjectLimits(t.project.id, {});
+
   await t.app.runMaintenance();
   const health = await viewer.ok('GET', 'health');
   expect(health.projects).toMatchObject([{ id: t.project.id, stored: 3, dropped: 0 }]);
   expect(health.lastMaintenance).toMatchObject({ complete: true });
+  expect(health.database.maxBytes).toBe(500_000_000);
+  expect(health.database.bytes).toBeGreaterThan(0);
 
   const stranger = (await t.person()).client;
   expect((await stranger.ok('GET', 'health')).projects).toEqual([]);

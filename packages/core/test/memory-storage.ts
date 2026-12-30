@@ -3,6 +3,7 @@ import type {
   KeyRecord,
   Page,
   Project,
+  ProjectLimits,
   StorageAdapter,
   StoredEvent,
   Usage,
@@ -14,7 +15,8 @@ export function memoryStorage() {
   const keys: KeyRecord[] = [];
   const issues = new Map<string, Issue>();
   const events: StoredEvent[] = [];
-  const usage: Usage = { stored: 0, repeated: 0, dropped: 0 };
+  const usage: Usage = { stored: 0, repeated: 0, dropped: 0, sampled: 0 };
+  const limits = new Map<string, ProjectLimits>();
   const page = <T>(items: T[]): Page<T> => ({ items, next: null });
 
   const parts: Partial<StorageAdapter> = {
@@ -48,6 +50,13 @@ export function memoryStorage() {
       usage.dropped += count;
     },
     getUsage: async () => usage,
+    addSampled: async (_project, _day, count) => {
+      usage.sampled += count;
+    },
+    getProjectLimits: async (id) =>
+      projects.some((p) => p.id === id) ? (limits.get(id) ?? {}) : null,
+    setProjectLimits: async (id, own) => void limits.set(id, own),
+    listProjectLimits: async () => [...limits].map(([projectId, own]) => ({ projectId, ...own })),
     listUsage: async () => projects.map((project) => ({ ...usage, projectId: project.id })),
     countByStatus: async () => [],
     getIssueTrends: async () => [],

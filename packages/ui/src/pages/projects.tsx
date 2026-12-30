@@ -23,6 +23,7 @@ import { useAction, useGet, useSaved } from '../hooks';
 import { href, navigate } from '../router';
 import { useSession } from '../session';
 import {
+  agentPrompt,
   PLATFORM_IDS,
   SETUP_GUIDES,
   type SetupPlatform,
@@ -168,8 +169,12 @@ export function SetupPage({ project }: { project: Project }) {
   }
 
   const usable = keys.data.items.filter(canIngest);
-  // The newest one, unless someone picks another.
-  const key = usable.find(({ id }) => id === chosen) ?? usable.at(-1);
+  const guide = SETUP_GUIDES[platform];
+  const worksHere = ({ allowedOrigins, allowedApps }: Key) =>
+    (!allowedOrigins || guide.isWebPage) && (!allowedApps || platform === 'android');
+  // The newest one that works for this platform, unless someone picks another.
+  const key =
+    usable.find(({ id }) => id === chosen) ?? usable.filter(worksHere).at(-1) ?? usable.at(-1);
   if (!key || adding) {
     return (
       <div className="app-stack app-narrow">
@@ -187,10 +192,28 @@ export function SetupPage({ project }: { project: Project }) {
     );
   }
 
-  const guide = SETUP_GUIDES[platform];
+  // An agent sets up every platform it finds, so a key for one Android app is the last choice.
+  const promptKey = key.allowedApps ? (usable.filter((k) => !k.allowedApps).at(-1) ?? key) : key;
   return (
     <div className="app-stack app-narrow">
       {header}
+      <Card title="Let a coding agent do it">
+        <div className="app-stack">
+          <span className="bt-muted">
+            Paste this into Claude Code, Codex or another agent, in your app's folder. Or follow the
+            steps below yourself.
+          </span>
+          <CodeBlock
+            label="Prompt"
+            code={agentPrompt(
+              serviceUrl(),
+              project.id,
+              promptKey.publicKey ?? 'YOUR_INGEST_KEY',
+              promptKey.allowedApps,
+            )}
+          />
+        </div>
+      </Card>
       <SegmentedControl
         label="Your app"
         value={platform}
@@ -211,9 +234,12 @@ export function SetupPage({ project }: { project: Project }) {
               <Select
                 value={key.id}
                 onChange={(event) => setChosen(event.target.value)}
-                options={usable.map(({ id, name, allowedOrigins }) => ({
+                options={usable.map(({ id, name, allowedOrigins, allowedApps }) => ({
                   value: id,
-                  label: `${name}: ${allowedOrigins?.join(', ') ?? 'usable from anywhere'}`,
+                  label: `${name}: ${
+                    [...(allowedOrigins ?? []), ...(allowedApps ?? [])].join(', ') ||
+                    'usable from anywhere'
+                  }`,
                 }))}
               />
             </Field>
@@ -243,6 +269,16 @@ export function SetupPage({ project }: { project: Project }) {
               <Banner tone="warning" title={`This key does not work for ${guide.label}`}>
                 It only works on pages at {key.allowedOrigins.join(', ')}. Create a new key and
                 leave the address empty.
+              </Banner>
+            ))}
+          {key.allowedApps &&
+            (platform === 'android' ? (
+              <span className="bt-muted">
+                This key only works in the app {key.allowedApps.join(', ')}.
+              </span>
+            ) : (
+              <Banner tone="warning" title={`This key does not work for ${guide.label}`}>
+                It only works in the Android app {key.allowedApps.join(', ')}. Create a new key.
               </Banner>
             ))}
         </div>

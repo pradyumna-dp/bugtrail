@@ -10,7 +10,7 @@ export { ROLES } from './account-storage.js';
 export type { Invitation } from './accounts.js';
 export { derivePasswordProof, inviteUser, renewInvitation } from './accounts.js';
 export type { CreatedKey, CreateKeyInput } from './admin.js';
-export { createKey, createProject, isOrigin } from './admin.js';
+export { createKey, createProject, isOrigin, isPackageName } from './admin.js';
 export type { BugtrailConfig, Limits } from './config.js';
 export { ConfigError } from './config.js';
 export type { BugtrailEvent, EventError, Platform, StackFrame } from './event.js';
@@ -25,8 +25,10 @@ export { memoryRateLimiter } from './rate-limit.js';
 export type { ScrubRule } from './scrub.js';
 export type { CustomStatus, IssueState, StatusChange, StatusView } from './status.js';
 export type {
+  AgentPermission,
   Cursor,
   Day,
+  EventFilter,
   ExpiryRequest,
   Facets,
   Hour,
@@ -41,6 +43,7 @@ export type {
   Page,
   PageRequest,
   Project,
+  ProjectLimits,
   RecordEventInput,
   RecordEventResult,
   SourceMapQuery,
@@ -50,4 +53,4 @@ export type {
   TrendPoint,
   Usage,
 } from './storage.js';
-export { SchemaOutdatedError } from './storage.js';
+export { AGENT_PERMISSIONS, SchemaOutdatedError } from './storage.js';

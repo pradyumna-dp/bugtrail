@@ -16,6 +16,16 @@ import { exactTime, timeAgo } from '../time';
 const REFRESH_MS = 30_000;
 /** The cleanup runs every hour; this leaves room for one missed run. */
 const CLEANUP_LATE_MS = 3 * 3_600_000;
+const DATABASE_WARNING = 0.8;
+/** Where bugtrail-core starts to delete or refuse. */
+const DATABASE_FULL = 0.9;
+
+/** In powers of ten, as Cloudflare counts D1's limits. */
+function formatSize(bytes: number) {
+  if (bytes >= 1e9) return `${formatNumber(Math.round(bytes / 1e8) / 10)} GB`;
+  if (bytes >= 1e6) return `${formatNumber(Math.round(bytes / 1e5) / 10)} MB`;
+  return `${formatNumber(Math.ceil(bytes / 1e3))} KB`;
+}
 
 export function HealthPage() {
   const { data, error } = useGet<Health>('health', { everyMs: REFRESH_MS });
@@ -46,7 +56,15 @@ export function HealthPage() {
   const cleanupIsLate =
     cleanup !== null && Date.now() - new Date(cleanup.at).getTime() > CLEANUP_LATE_MS;
 
-  const hasProblem = lost > 0 || cleanupIsLate;
+  const { bytes, maxBytes, whenFull } = data.database;
+  const full = bytes === null ? 0 : bytes / maxBytes;
+  const nearlyFull = full >= DATABASE_WARNING;
+
+  const refusing = whenFull === 'refuse' && full >= DATABASE_FULL;
+  // With delete-oldest, staying near the maximum is how it is meant to work.
+  const sizeProblem = whenFull === 'delete-oldest' ? full >= 1 : nearlyFull;
+
+  const hasProblem = lost > 0 || cleanupIsLate || sizeProblem;
 
   return (
     <>
@@ -76,6 +94,31 @@ export function HealthPage() {
           {data.usesQueue && ' The queue tries each one again for about a day.'}
         </Banner>
       )}
+      {bytes !== null && nearlyFull && (
+        <Banner
+          tone={refusing || full >= 1 ? 'danger' : sizeProblem ? 'warning' : undefined}
+          title={
+            refusing
+              ? 'The database is full, so new events are refused'
+              : `The database is ${Math.floor(full * 100)}% full`
+          }
+        >
+          It takes {formatSize(bytes)} of {formatSize(maxBytes)}.{' '}
+          {whenFull === 'delete-oldest' &&
+            'From 90%, the hourly cleanup deletes the oldest events to make room.'}
+          {whenFull === 'refuse' && 'From 90%, new events are refused until there is room.'}
+          {whenFull === null &&
+            'A full database stores no new events. Set limits.whenFull to delete-oldest or refuse.'}{' '}
+          To make room, keep events for fewer days with retention.eventDays. If your database can
+          hold more, such as D1 on the paid plan, set limits.maxDatabaseBytes.
+        </Banner>
+      )}
+      {bytes !== null && !nearlyFull && whenFull === null && (
+        <Banner title="Choose what happens when the database is full">
+          In bugtrail.config.ts, set limits.whenFull to delete-oldest, which makes room for new
+          events, or to refuse, which keeps the stored ones. Until then, nothing is deleted early.
+        </Banner>
+      )}
       {cleanup === null && (
         <Banner title="The hourly cleanup has not run yet">
           That is normal in the first hour. If this is still here later, check that wrangler.toml
@@ -89,7 +132,12 @@ export function HealthPage() {
       )}
       <div className="bt-card">
         <div className="app-metrics">
-          <StatTile icon="database" label="Database" value="Working" note="It answers" />
+          <StatTile
+            icon="database"
+            label="Database"
+            value={bytes === null ? 'Working' : formatSize(bytes)}
+            note={bytes === null ? 'It answers' : `of ${formatSize(maxBytes)}`}
+          />
           <StatTile
             icon="zap"
             label="Events today"
@@ -100,13 +148,23 @@ export function HealthPage() {
             icon="circle-alert"
             label="Dropped today"
             value={sum((p) => p.dropped)}
-            note="Over a limit. Approximate."
+            note={
+              sum((p) => p.sampled) > 0
+                ? `Over a limit. ${formatNumber(sum((p) => p.sampled))} more left out by sampling.`
+                : 'Over a limit. Approximate.'
+            }
           />
           <StatTile
             icon="clock"
             label="Last cleanup"
             value={cleanup ? timeAgo(cleanup.at) : 'Never'}
-            note={cleanup ? `${formatNumber(cleanup.events)} old events deleted` : undefined}
+            note={
+              cleanup
+                ? `${formatNumber(cleanup.events)} old events deleted${
+                    cleanup.forSpace ? `, ${formatNumber(cleanup.forSpace)} of them for space` : ''
+                  }`
+                : undefined
+            }
           />
         </div>
       </div>
@@ -118,8 +176,16 @@ export function HealthPage() {
             {data.projects.map((project) => (
               <li key={project.id}>
                 <b>{project.name}</b>
-                <UsageMeter label="New events" used={project.stored} limit={data.maxEventsPerDay} />
-                <UsageMeter label="Repeats" used={project.repeated} limit={data.maxEventsPerDay} />
+                <UsageMeter
+                  label="New events"
+                  used={project.stored}
+                  limit={project.maxEventsPerDay}
+                />
+                <UsageMeter
+                  label="Repeats"
+                  used={project.repeated}
+                  limit={project.maxEventsPerDay}
+                />
               </li>
             ))}
           </ul>

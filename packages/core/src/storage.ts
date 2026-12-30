@@ -10,7 +10,36 @@ export interface Project {
   createdAt: number;
 }
 
-export type KeyType = 'ingest' | 'read';
+/** A project's own settings. What is left out follows the settings of the whole install. */
+export interface ProjectLimits {
+  maxEventsPerDay?: number;
+  /** Events are deleted this many days after they arrived. */
+  eventDays?: number;
+  /** The share of events that is stored, from 1 to 100. */
+  samplePercent?: number;
+}
+
+/** Picks the events of one person, or those that say something. Every part given has to match. */
+export interface EventFilter {
+  userId?: string;
+  installId?: string;
+  /** Part of any text in the event, such as its message, a tag or the page address, in any case. */
+  text?: string;
+  /** Received at or after this time. */
+  from?: number;
+  /** Received at or before this time. */
+  to?: number;
+}
+
+/** `ingest` keys send errors, `read` keys read them, and `agent` keys are for coding agents. */
+export type KeyType = 'ingest' | 'read' | 'agent';
+
+/**
+ * What an agent key may do: read errors, change the status of issues, or set up new projects and
+ * ingest keys.
+ */
+export const AGENT_PERMISSIONS = ['read', 'triage', 'setup'] as const;
+export type AgentPermission = (typeof AGENT_PERMISSIONS)[number];
 
 export interface KeyRecord {
   id: string;
@@ -25,8 +54,12 @@ export interface KeyRecord {
   publicKey: string | null;
   /** The projects the key may touch. An ingest key has exactly one. */
   projectIds: string[];
+  /** Agent keys only; null for the others. */
+  permissions: AgentPermission[] | null;
   /** Web origins allowed to send with this key. Null means no restriction. */
   allowedOrigins: string[] | null;
+  /** Android package names whose events this key accepts. Null means no restriction. */
+  allowedApps: string[] | null;
   createdAt: number;
   expiresAt: number | null;
   revokedAt: number | null;
@@ -81,9 +114,10 @@ export interface RecordEventInput {
  * - `repeated`: it was counted on its issue, but only its ID was kept.
  * - `duplicate`: this event ID was recorded before, so nothing changed.
  * - `over_quota`, `over_repeat_quota`: the day's limit was reached, so nothing changed.
+ * - `no_project`: the project was deleted, so nothing changed.
  */
 export type RecordEventResult =
-  'stored' | 'repeated' | 'duplicate' | 'over_quota' | 'over_repeat_quota';
+  'stored' | 'repeated' | 'duplicate' | 'over_quota' | 'over_repeat_quota' | 'no_project';
 
 export type NewStatusChange = Omit<StatusChange, 'from'> & {
   /** Change the issue only while it has this status. */
@@ -101,10 +135,14 @@ export interface Usage {
   repeated: number;
   /** Approximate: drops are counted in groups, to keep a flood from causing database writes. */
   dropped: number;
+  /** Approximate, like `dropped`: events left out by sampling. */
+  sampled: number;
 }
 
 export interface ExpiryRequest {
-  /** Delete events received before this time. */
+  /** Now, to work out the age limit of a project with its own `eventDays`. */
+  now: number;
+  /** Delete events received before this time, in projects without their own `eventDays`. */
   eventsBefore: number;
   /** Delete issues last seen before this time, unless they still have events. */
   issuesBefore: number;
@@ -193,6 +231,17 @@ export class SchemaOutdatedError extends Error {
 export interface StorageAdapter extends AccountStorage {
   /** Throws SchemaOutdatedError, naming the fix, when migrations are missing. */
   checkSchema(): Promise<void>;
+  /**
+   * The space the whole database takes, in bytes, or null when the database cannot tell. Without
+   * this method, the health page shows no size.
+   */
+  getDatabaseSize?(): Promise<number | null>;
+  /**
+   * Deletes up to `limit` events, oldest first, from all projects, and tells the size of the
+   * database afterwards. Issues and their counts stay. Without this method, `delete-oldest` does
+   * nothing.
+   */
+  deleteOldestEvents?(limit: number): Promise<{ events: number; bytes: number | null }>;
 
   createProject(project: Project): Promise<void>;
   createKey(key: KeyRecord): Promise<void>;
@@ -201,6 +250,8 @@ export interface StorageAdapter extends AccountStorage {
   listKeys(): Promise<KeyRecord[]>;
   /** Returns false when there is no such key, or it was revoked before. */
   revokeKey(id: string, revokedAt: number): Promise<boolean>;
+  /** Lets a key cover one more project, such as one an agent has just created. */
+  addKeyProject(keyId: string, projectId: string): Promise<void>;
 
   /**
    * Records an event and adds it to its issue, creating the issue if needed, in one transaction.
@@ -209,6 +260,31 @@ export interface StorageAdapter extends AccountStorage {
     input: RecordEventInput,
   ): Promise<{ result: RecordEventResult; issue: IssueState | null }>;
   addDropped(projectId: string, day: Day, count: number): Promise<void>;
+  addSampled(projectId: string, day: Day, count: number): Promise<void>;
+
+  /** Null when there is no such project. */
+  getProjectLimits(projectId: string): Promise<ProjectLimits | null>;
+  /** Replaces all of them. */
+  setProjectLimits(projectId: string, limits: ProjectLimits): Promise<void>;
+  /** Every project that has limits of its own. */
+  listProjectLimits(): Promise<(ProjectLimits & { projectId: string })[]>;
+  /**
+   * Deletes a project and everything in it, except the audit log. Deletes at most `limit` events in
+   * one call, after the keys, and returns false while some are left: call it again until true.
+   */
+  deleteProject(projectId: string, limit: number): Promise<boolean>;
+
+  /** How many events of a project match, and in how many issues. */
+  countEvents(projectId: string, filter: EventFilter): Promise<{ events: number; issues: number }>;
+  /**
+   * Deletes up to `limit` matching events. An issue left without events is deleted with them, and
+   * any other takes its message from an event that stays. `done` is false while some may be left.
+   */
+  deleteEvents(
+    projectId: string,
+    filter: EventFilter,
+    limit: number,
+  ): Promise<{ events: number; issues: number; done: boolean }>;
   getUsage(projectId: string, day: Day): Promise<Usage>;
   /**
    * Deletes one batch of old data, and source maps not used since `issuesBefore`. The caller repeats it until less than `limit` is deleted.
