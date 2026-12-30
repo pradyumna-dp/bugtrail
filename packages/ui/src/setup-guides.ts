@@ -135,7 +135,7 @@ export default withBugtrail(${options(url, key)}, {
     label: 'Android',
     isWebPage: false,
     installLabel: 'In your app’s build.gradle.kts',
-    install: 'implementation("io.github.pradyumna-dp:bugtrail-android:0.1.0")',
+    install: 'implementation("io.github.pradyumna-dp:bugtrail-android:0.2.0")',
     codeLabel: 'In your Application class, in onCreate',
     code: (url, key) => `Bugtrail.init(
     this,

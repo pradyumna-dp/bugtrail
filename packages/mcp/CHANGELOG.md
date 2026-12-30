@@ -1,0 +1,9 @@
+# bugtrail-mcp
+
+## 0.2.0
+
+### Minor Changes
+
+- 5ef9fd0: Coding agents can read errors and change the status of issues over MCP, at your Bugtrail's address
+  plus `/mcp`, or through `npx bugtrail-mcp`. They sign in with a new kind of key, the agent key. Run
+  `bugtrail deploy` to apply the new migration. Storage adapters have one new method, `addKeyProject`.

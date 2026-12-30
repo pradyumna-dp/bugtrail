@@ -1,6 +1,6 @@
 {
   "name": "bugtrail-sdk-core",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Shared by the Bugtrail SDKs: the event format, stack traces and sending",
   "license": "MIT",
   "repository": {

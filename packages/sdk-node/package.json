@@ -1,6 +1,6 @@
 {
   "name": "bugtrail-sdk-node",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Bugtrail error reporting for Node.js servers and scripts",
   "license": "MIT",
   "repository": {

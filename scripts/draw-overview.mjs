@@ -17,7 +17,7 @@ const STEPS = [
   'Groups errors into issues',
   'Notices when a bug returns',
 ];
-const VIEWS = [['Dashboard'], ['Command line'], ['API'], ['Coding agents', SOON], ['Alerts', SOON]];
+const VIEWS = [['Dashboard'], ['Command line'], ['API'], ['Coding agents'], ['Alerts', SOON]];
 const PLACES = [
   [['Cloudflare Workers'], ['AWS Lambda', SOON]],
   [

@@ -32,13 +32,17 @@ where and how often. You run it on your own Cloudflare account, so your errors s
   when it was first and last seen.
 - **Errors from every side.** Web, React, Node.js, Cloudflare Workers and Android report to the same place.
 - **Stack traces you can read.** Your own code stands out from libraries. Upload
-  [source maps](docs/source-maps.md) to see your real files and lines for minified code; this is optional.
+  [source maps](docs/source-maps.md) to see your real files and lines for minified code, or the
+  [R8 mapping](jvm/bugtrail-android#readable-stack-traces-with-r8) for Android; both are optional.
+- **Help from your coding agent.** It can set Bugtrail up from one prompt, read your errors over
+  [MCP](packages/mcp) and mark what it is working on.
 - **A way to work through them.** Mark issues as resolved or ignored, or add statuses of your own. A resolved issue that
   happens again comes back by itself.
 - **Room for a team.** Separate projects, with admins, members and viewers for each.
-- **Privacy by default.** Emails, passwords, tokens and card-like numbers are removed before anything is stored.
+- **Privacy by default.** Emails, passwords, tokens and card-like numbers are removed before anything is stored, and
+  one person's errors can be found and deleted when they ask.
 - **Limits by default.** Rate limits, a daily quota for each project and automatic deletion of old data keep a flood of
-  errors in check.
+  errors in check. You choose what happens when the [database is nearly full](docs/capacity.md).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/issue-dark.png">
@@ -105,7 +109,7 @@ bugtrail.captureException(error, { tags: { feature: 'checkout' } });
 Add the SDK to your app's `build.gradle.kts`:
 
 ```kotlin
-implementation("io.github.pradyumna-dp:bugtrail-android:0.1.0")
+implementation("io.github.pradyumna-dp:bugtrail-android:0.2.0")
 ```
 
 Then start it in your `Application` class, and name that class in the manifest (`android:name=".ShopApp"`):
@@ -137,7 +141,7 @@ you already have, or run it on its own, and point every app you own at it.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.svg">
-  <img src="docs/images/overview-light.svg" alt="Web, React, Node.js, Workers and Android apps send errors to Bugtrail, with iOS, Spring Boot, Go and Rust coming. Bugtrail checks keys and limits, removes private data, groups errors into issues and notices when a bug returns. You see the result in a dashboard, on the command line or through an API, with coding agents and alerts coming. It runs on Cloudflare Workers with a D1 database today; AWS Lambda, Docker, Kubernetes, your own servers, Postgres, SQLite and ClickHouse are coming.">
+  <img src="docs/images/overview-light.svg" alt="Web, React, Node.js, Workers and Android apps send errors to Bugtrail, with iOS, Spring Boot, Go and Rust coming. Bugtrail checks keys and limits, removes private data, groups errors into issues and notices when a bug returns. You see the result in a dashboard, on the command line, through an API or with a coding agent, with alerts coming. It runs on Cloudflare Workers with a D1 database today; AWS Lambda, Docker, Kubernetes, your own servers, Postgres, SQLite and ClickHouse are coming.">
 </picture>
 
 - **Run it anywhere.** The core uses only web standards, so it is not tied to one cloud. Serverless, a container or a
@@ -147,7 +151,7 @@ you already have, or run it on its own, and point every app you own at it.
 - **Keep what is yours.** Every error stays in your own infrastructure. Nothing is sent to the makers of Bugtrail.
 
 > [!IMPORTANT]
-> **0.1.0 is where it starts: Cloudflare Workers with a D1 database.** Next, you choose. Go serverless on any cloud, start
+> **Today it runs on Cloudflare Workers with a D1 database.** Next, you choose. Go serverless on any cloud, start
 > one image in your own containers, or run it directly on your own servers, with the database you already use.
 
 ## Coming soon

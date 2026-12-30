@@ -18,6 +18,8 @@ Every address below starts with `/api/v1/`, except `/healthz`.
 | `GET issues/{id}`, `issues/{id}/events`, `stats`, `history`, `GET events/{id}`, `GET health` | Viewer                          |
 | `POST projects/{id}/issues/status`, `DELETE issues/{id}/history/{change}` (undo)             | Member                          |
 | `PATCH projects/{id}`, and `projects/{id}/keys`, `statuses`, `members`, `audit`              | Admin                           |
+| `GET` and `PUT projects/{id}/limits`, `DELETE projects/{id}`                                 | Admin                           |
+| `POST projects/{id}/data/search` and `data/delete`                                           | Admin                           |
 | `POST projects`, `users`                                                                     | Owner                           |
 | `auth/login`, `logout`, `me`, `invite`, `accept`, `salt`                                     | Anyone                          |
 | `GET /healthz`                                                                               | Anyone                          |
