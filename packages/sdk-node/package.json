@@ -2,6 +2,15 @@
   "name": "bugtrail-sdk-node",
   "version": "0.2.0",
   "description": "Bugtrail error reporting for Node.js servers and scripts",
+  "keywords": [
+    "bugtrail",
+    "error-tracking",
+    "error-monitoring",
+    "sdk",
+    "nodejs",
+    "express"
+  ],
+  "homepage": "https://github.com/pradyumna-dp/bugtrail/tree/main/packages/sdk-node#readme",
   "license": "MIT",
   "repository": {
     "type": "git",

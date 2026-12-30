@@ -2,6 +2,14 @@
   "name": "bugtrail-storage-d1",
   "version": "0.2.0",
   "description": "Bugtrail storage adapter for Cloudflare D1",
+  "keywords": [
+    "bugtrail",
+    "error-tracking",
+    "error-monitoring",
+    "cloudflare",
+    "d1"
+  ],
+  "homepage": "https://github.com/pradyumna-dp/bugtrail/tree/main/packages/storage-d1#readme",
   "license": "MIT",
   "repository": {
     "type": "git",

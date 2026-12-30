@@ -2,6 +2,15 @@
   "name": "bugtrail-mcp",
   "version": "0.2.0",
   "description": "Connects a coding agent that only starts local tools to your Bugtrail",
+  "keywords": [
+    "bugtrail",
+    "error-tracking",
+    "error-monitoring",
+    "mcp",
+    "model-context-protocol",
+    "ai-agent"
+  ],
+  "homepage": "https://github.com/pradyumna-dp/bugtrail/tree/main/packages/mcp#readme",
   "license": "MIT",
   "repository": {
     "type": "git",

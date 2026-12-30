@@ -2,6 +2,14 @@
   "name": "bugtrail-cli",
   "version": "0.2.0",
   "description": "Deploys Bugtrail and manages its projects and keys",
+  "keywords": [
+    "bugtrail",
+    "error-tracking",
+    "error-monitoring",
+    "deploy",
+    "cli"
+  ],
+  "homepage": "https://github.com/pradyumna-dp/bugtrail/tree/main/packages/cli#readme",
   "license": "MIT",
   "repository": {
     "type": "git",

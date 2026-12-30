@@ -19,7 +19,7 @@ subprojects {
             pom {
                 name = project.name
                 description = provider { project.description }
-                url = "https://github.com/pradyumna-dp/bugtrail"
+                url = "https://github.com/pradyumna-dp/bugtrail/tree/main/jvm/${project.name}"
                 licenses {
                     license {
                         name = "MIT"

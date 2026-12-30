@@ -1,6 +1,33 @@
-# bugtrail-sdk-workers
+<div align="center">
 
-Reports errors from Cloudflare Workers to your own [Bugtrail](https://github.com/pradyumna-dp/bugtrail).
+<img src="https://raw.githubusercontent.com/pradyumna-dp/bugtrail/main/docs/images/logo.png" width="72" height="72" alt="">
+
+<h1>bugtrail-sdk-workers</h1>
+
+<p><strong>Error reporting for Cloudflare Workers that never slows the response.</strong></p>
+
+<p>
+<a href="https://www.npmjs.com/package/bugtrail-sdk-workers"><img src="https://img.shields.io/npm/v/bugtrail-sdk-workers?color=2c5bf2" alt="Version on npm"></a>
+<a href="https://github.com/pradyumna-dp/bugtrail/actions/workflows/ci.yml"><img src="https://github.com/pradyumna-dp/bugtrail/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+<a href="https://github.com/pradyumna-dp/bugtrail/blob/main/LICENSE"><img src="https://img.shields.io/badge/licence-MIT-green" alt="Licence: MIT"></a>
+</p>
+
+<p>
+<a href="https://github.com/pradyumna-dp/bugtrail#readme">What is Bugtrail?</a> ·
+<a href="https://github.com/pradyumna-dp/bugtrail#get-started">Get started</a> ·
+<a href="https://github.com/pradyumna-dp/bugtrail#packages">All packages</a> ·
+<a href="https://github.com/pradyumna-dp/bugtrail/issues">Report a problem</a>
+</p>
+
+</div>
+
+> Part of [Bugtrail](https://github.com/pradyumna-dp/bugtrail), open-source error tracking that runs in your own cloud. Your errors stay with you.
+
+- **Wraps every handler:** `fetch`, `scheduled`, `queue` and more.
+- **Sends after the response,** with `waitUntil`.
+- **Same account?** Works through a service binding.
+
+## Set up
 
 ```sh
 npm install bugtrail-sdk-workers
@@ -60,3 +87,7 @@ Optional: upload your Worker's source map to see your own files and lines. See
 They have no handlers to wrap. Make a client yourself: `createClient(options, this.ctx).captureException(error)`.
 
 Events show up under the platform Node, with `cloudflare-workers` as the runtime.
+
+## What you see
+
+![One issue in Bugtrail: counts, a chart, releases, environments and the stack trace](https://raw.githubusercontent.com/pradyumna-dp/bugtrail/main/docs/images/issue-light.png)

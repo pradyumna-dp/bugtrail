@@ -2,6 +2,13 @@
   "name": "bugtrail-runtime-workers",
   "version": "0.2.0",
   "description": "Runs Bugtrail on Cloudflare Workers",
+  "keywords": [
+    "bugtrail",
+    "error-tracking",
+    "error-monitoring",
+    "cloudflare-workers"
+  ],
+  "homepage": "https://github.com/pradyumna-dp/bugtrail/tree/main/packages/runtime-workers#readme",
   "license": "MIT",
   "repository": {
     "type": "git",

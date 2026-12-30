@@ -2,6 +2,14 @@
   "name": "bugtrail-sdk-web",
   "version": "0.2.0",
   "description": "Bugtrail error reporting for web apps",
+  "keywords": [
+    "bugtrail",
+    "error-tracking",
+    "error-monitoring",
+    "sdk",
+    "browser"
+  ],
+  "homepage": "https://github.com/pradyumna-dp/bugtrail/tree/main/packages/sdk-web#readme",
   "license": "MIT",
   "repository": {
     "type": "git",

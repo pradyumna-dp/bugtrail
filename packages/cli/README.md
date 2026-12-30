@@ -1,26 +1,57 @@
-# bugtrail-cli
+<div align="center">
 
-Deploys Bugtrail to your own Cloudflare account and manages its projects and keys. Run it in a folder
-made by `create-bugtrail`.
+<img src="https://raw.githubusercontent.com/pradyumna-dp/bugtrail/main/docs/images/logo.png" width="72" height="72" alt="">
+
+<h1>bugtrail-cli</h1>
+
+<p><strong>Deploy Bugtrail and manage it, from your terminal.</strong></p>
+
+<p>
+<a href="https://www.npmjs.com/package/bugtrail-cli"><img src="https://img.shields.io/npm/v/bugtrail-cli?color=2c5bf2" alt="Version on npm"></a>
+<a href="https://github.com/pradyumna-dp/bugtrail/actions/workflows/ci.yml"><img src="https://github.com/pradyumna-dp/bugtrail/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+<a href="https://github.com/pradyumna-dp/bugtrail/blob/main/LICENSE"><img src="https://img.shields.io/badge/licence-MIT-green" alt="Licence: MIT"></a>
+</p>
+
+<p>
+<a href="https://github.com/pradyumna-dp/bugtrail#readme">What is Bugtrail?</a> ·
+<a href="https://github.com/pradyumna-dp/bugtrail#get-started">Get started</a> ·
+<a href="https://github.com/pradyumna-dp/bugtrail#packages">All packages</a> ·
+<a href="https://github.com/pradyumna-dp/bugtrail/issues">Report a problem</a>
+</p>
+
+</div>
+
+> Part of [Bugtrail](https://github.com/pradyumna-dp/bugtrail), open-source error tracking that runs in your own cloud. Your errors stay with you.
+
+New here? Start with [create-bugtrail](https://www.npmjs.com/package/create-bugtrail), which makes the folder these commands run in.
+
+## Everyday commands
 
 ```sh
-npx bugtrail deploy
+npx bugtrail deploy                                  # create or upgrade; asks first
 npx bugtrail user invite you@example.com --owner --remote
 npx bugtrail project create "My app" --origin https://app.example.com --remote
-npx bugtrail key create --name android --android-app com.example.shop --remote
-npx bugtrail mappings upload mapping.txt --release 1.0.0 --remote
-npx bugtrail init                                    # in an existing Worker, adds Bugtrail on /bugtrail
-npx bugtrail-cli mcp add claude --url https://errors.example.com   # in your app's folder
-npx bugtrail issues --remote
-npx bugtrail sourcemaps upload ../my-app/dist --release 1.0.0 --remote
+npx bugtrail issues --remote                         # what is broken right now
 ```
 
-`npx bugtrail --help` lists every command. `sourcemaps` is optional and makes errors from minified code readable; see
-[the guide](https://github.com/pradyumna-dp/bugtrail/blob/main/docs/source-maps.md).
+## Keys, stack traces and agents
 
-- It runs the project's own wrangler, with your Cloudflare login. It never asks for a token.
-- Every command except `deploy` uses the local database unless you pass `--remote`.
-- `deploy` lists what it will create and asks first. It is also how you upgrade, and it is safe to run
-  again after a failure.
-- In a script, pass `--yes` to skip questions and `--json` for output to parse. `project create` and
-  `key create` print secret keys, so keep their output out of logs.
+```sh
+npx bugtrail key create --name android --android-app com.example.shop --remote
+npx bugtrail sourcemaps upload ../my-app/dist --release 1.0.0 --remote
+npx bugtrail mappings upload mapping.txt --release 1.0.0 --remote
+npx bugtrail init                                    # add Bugtrail to an existing Worker, on /bugtrail
+npx bugtrail-cli mcp add claude --url https://errors.example.com   # in your app's folder
+```
+
+`npx bugtrail --help` lists every command. [Source maps](https://github.com/pradyumna-dp/bugtrail/blob/main/docs/source-maps.md) are optional and make
+errors from minified code readable.
+
+![One issue in Bugtrail: counts, a chart, releases, environments and the stack trace](https://raw.githubusercontent.com/pradyumna-dp/bugtrail/main/docs/images/issue-light.png)
+
+## Good to know
+
+- **Your login, no tokens.** It runs the project's own wrangler, with your Cloudflare login.
+- **Safe by default.** Every command except `deploy` uses the local database unless you pass `--remote`.
+- **Safe to repeat.** `deploy` lists what it will create and asks first. It is also how you upgrade.
+- **Made for scripts.** `--yes` skips questions and `--json` prints output to parse. New keys are printed, so keep that output out of logs.

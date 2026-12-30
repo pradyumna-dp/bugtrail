@@ -2,6 +2,15 @@
   "name": "bugtrail-sdk-react",
   "version": "0.2.0",
   "description": "Bugtrail error reporting for React apps",
+  "keywords": [
+    "bugtrail",
+    "error-tracking",
+    "error-monitoring",
+    "sdk",
+    "react",
+    "error-boundary"
+  ],
+  "homepage": "https://github.com/pradyumna-dp/bugtrail/tree/main/packages/sdk-react#readme",
   "license": "MIT",
   "repository": {
     "type": "git",

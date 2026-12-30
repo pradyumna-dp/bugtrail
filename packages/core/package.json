@@ -2,6 +2,14 @@
   "name": "bugtrail-core",
   "version": "0.2.0",
   "description": "Bugtrail core: ingest, grouping, scrubbing and the read API",
+  "keywords": [
+    "bugtrail",
+    "error-tracking",
+    "error-monitoring",
+    "server",
+    "self-hosted"
+  ],
+  "homepage": "https://github.com/pradyumna-dp/bugtrail/tree/main/packages/core#readme",
   "license": "MIT",
   "repository": {
     "type": "git",

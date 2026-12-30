@@ -1,8 +1,34 @@
-# bugtrail-android
+<div align="center">
 
-Reports crashes and caught errors from Android apps to your own
-[Bugtrail](https://github.com/pradyumna-dp/bugtrail). For Android 6 (API 23) and newer, in Kotlin or Java. It adds no
-other libraries.
+<img src="https://raw.githubusercontent.com/pradyumna-dp/bugtrail/main/docs/images/logo.png" width="72" height="72" alt="">
+
+<h1>bugtrail-android</h1>
+
+<p><strong>Crashes from your users’ phones, in your own error tracker.</strong></p>
+
+<p>
+<a href="https://central.sonatype.com/artifact/io.github.pradyumna-dp/bugtrail-android"><img src="https://img.shields.io/maven-central/v/io.github.pradyumna-dp/bugtrail-android?color=2c5bf2" alt="Version on Maven Central"></a>
+<img src="https://img.shields.io/badge/Android-6%2B-3ddc84" alt="Android 6 and newer">
+<a href="https://github.com/pradyumna-dp/bugtrail/blob/main/LICENSE"><img src="https://img.shields.io/badge/licence-MIT-green" alt="Licence: MIT"></a>
+</p>
+
+<p>
+<a href="https://github.com/pradyumna-dp/bugtrail#readme">What is Bugtrail?</a> ·
+<a href="https://github.com/pradyumna-dp/bugtrail#get-started">Get started</a> ·
+<a href="https://github.com/pradyumna-dp/bugtrail#packages">All packages</a> ·
+<a href="https://github.com/pradyumna-dp/bugtrail/issues">Report a problem</a>
+</p>
+
+</div>
+
+> Part of [Bugtrail](https://github.com/pradyumna-dp/bugtrail), open-source error tracking that runs in your own cloud. Your errors stay with you.
+
+- **Crashes are kept** on the device and sent at the next start.
+- **Works offline,** and adds no other libraries.
+- **Readable with R8:** upload the mapping and see your own classes and lines.
+- **Kotlin or Java,** Android 6 and newer.
+
+## Set up
 
 ```kotlin
 implementation("io.github.pradyumna-dp:bugtrail-android:0.2.0")

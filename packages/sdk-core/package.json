@@ -2,6 +2,13 @@
   "name": "bugtrail-sdk-core",
   "version": "0.2.0",
   "description": "Shared by the Bugtrail SDKs: the event format, stack traces and sending",
+  "keywords": [
+    "bugtrail",
+    "error-tracking",
+    "error-monitoring",
+    "sdk"
+  ],
+  "homepage": "https://github.com/pradyumna-dp/bugtrail/tree/main/packages/sdk-core#readme",
   "license": "MIT",
   "repository": {
     "type": "git",

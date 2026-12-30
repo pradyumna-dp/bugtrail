@@ -1,6 +1,32 @@
-# bugtrail-core
+<div align="center">
 
-The server side of Bugtrail as one web-standard handler. It uses no Node-only APIs.
+<img src="https://raw.githubusercontent.com/pradyumna-dp/bugtrail/main/docs/images/logo.png" width="72" height="72" alt="">
+
+<h1>bugtrail-core</h1>
+
+<p><strong>The server side of Bugtrail, as one web-standard handler.</strong></p>
+
+<p>
+<a href="https://www.npmjs.com/package/bugtrail-core"><img src="https://img.shields.io/npm/v/bugtrail-core?color=2c5bf2" alt="Version on npm"></a>
+<a href="https://github.com/pradyumna-dp/bugtrail/actions/workflows/ci.yml"><img src="https://github.com/pradyumna-dp/bugtrail/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+<a href="https://github.com/pradyumna-dp/bugtrail/blob/main/LICENSE"><img src="https://img.shields.io/badge/licence-MIT-green" alt="Licence: MIT"></a>
+</p>
+
+<p>
+<a href="https://github.com/pradyumna-dp/bugtrail#readme">What is Bugtrail?</a> ·
+<a href="https://github.com/pradyumna-dp/bugtrail#get-started">Get started</a> ·
+<a href="https://github.com/pradyumna-dp/bugtrail#packages">All packages</a> ·
+<a href="https://github.com/pradyumna-dp/bugtrail/issues">Report a problem</a>
+</p>
+
+</div>
+
+> Part of [Bugtrail](https://github.com/pradyumna-dp/bugtrail), open-source error tracking that runs in your own cloud. Your errors stay with you.
+
+> **Just want Bugtrail running?** Use [create-bugtrail](https://www.npmjs.com/package/create-bugtrail). This package is for mounting it in an
+> app of your own, and is installed for you otherwise.
+
+## In three lines
 
 ```ts
 import { createBugtrail } from 'bugtrail-core';
@@ -8,6 +34,23 @@ import { createBugtrail } from 'bugtrail-core';
 const bugtrail = createBugtrail({ storage, basePath: '/bugtrail' });
 const response = await bugtrail.fetch(request, { waitUntil });
 ```
+
+It uses no Node-only APIs. For storage, take [bugtrail-storage-d1](https://www.npmjs.com/package/bugtrail-storage-d1).
+
+## What it does
+
+- **Takes errors in** with per-project keys, rate limits, daily quotas and size limits.
+- **Cleans them** of emails, passwords, tokens and card-like numbers before storing.
+- **Groups them** into issues, and notices when a resolved one comes back.
+- **Explains them** with source maps and R8 mappings.
+- **Serves them** to the dashboard, to scripts, and to coding agents over MCP.
+- **Forgets on request,** by deleting one person's errors, and by expiring old data on its own.
+
+![One issue in Bugtrail: counts, a chart, releases, environments and the stack trace](https://raw.githubusercontent.com/pradyumna-dp/bugtrail/main/docs/images/issue-light.png)
+
+## Reference
+
+### Endpoints
 
 Every address below starts with `/api/v1/`, except `/healthz`.
 

@@ -2,6 +2,14 @@
   "name": "bugtrail-sdk-workers",
   "version": "0.2.0",
   "description": "Bugtrail error reporting for Cloudflare Workers",
+  "keywords": [
+    "bugtrail",
+    "error-tracking",
+    "error-monitoring",
+    "sdk",
+    "cloudflare-workers"
+  ],
+  "homepage": "https://github.com/pradyumna-dp/bugtrail/tree/main/packages/sdk-workers#readme",
   "license": "MIT",
   "repository": {
     "type": "git",
