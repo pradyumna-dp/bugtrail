@@ -239,6 +239,7 @@ const key = {
   publicKey: 'bt_ingest_abc',
   allowedOrigins: null,
   allowedApps: null,
+  permissions: null,
   createdAt: 0,
   revokedAt: null,
 };

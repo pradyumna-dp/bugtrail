@@ -25,6 +25,7 @@ export { memoryRateLimiter } from './rate-limit.js';
 export type { ScrubRule } from './scrub.js';
 export type { CustomStatus, IssueState, StatusChange, StatusView } from './status.js';
 export type {
+  AgentPermission,
   Cursor,
   Day,
   EventFilter,
@@ -52,4 +53,4 @@ export type {
   TrendPoint,
   Usage,
 } from './storage.js';
-export { SchemaOutdatedError } from './storage.js';
+export { AGENT_PERMISSIONS, SchemaOutdatedError } from './storage.js';

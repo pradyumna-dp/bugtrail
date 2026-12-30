@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import {
+  type AgentPermission,
   createKey,
   createProject,
   inviteUser,
@@ -40,7 +41,7 @@ const HELP = `Usage: bugtrail <command>
   migrate                        Apply missing migrations to the database
   project create <name>          Create a project with an ingest key and a read key
   project list
-  key create --project <id>      Create one more key
+  key create --project <id>      Create one more key; --type agent for a coding agent
   key list
   key revoke <key id>
   user invite <email>            Print a link to create or reset a login
@@ -55,9 +56,11 @@ Options
   --remote           Use the real database on Cloudflare; without it, the local one
   --origin <origin>  Web origin that may use the ingest key; repeat it for several
   --android-app <name>  Android package the ingest key is for; repeat it for several
-  --type <type>      ingest (default) or read, for key create
+  --type <type>      ingest (default), read or agent, for key create
+  --allow setup      Let an agent key create projects and ingest keys
+  --read-only        Do not let an agent key change the status of issues
   --name <name>      A name to recognise the key by
-  --project <id>     The project, when there are several
+  --project <id>     The project, when there are several; repeat it for an agent key
   --release <name>   The release the build is for, the same as in init()
   --owner            Let the invited person manage everything, for user invite
   --json             Print JSON, for scripts
@@ -72,7 +75,9 @@ interface Options {
   owner: boolean;
   origin: string[];
   'android-app': string[];
-  project?: string | undefined;
+  project?: string[] | undefined;
+  allow: string[];
+  'read-only': boolean;
   release?: string | undefined;
   type?: string | undefined;
   name?: string | undefined;
@@ -149,7 +154,9 @@ function parse(args: string[]) {
         owner: { type: 'boolean', default: false },
         origin: { type: 'string', multiple: true, default: [] },
         'android-app': { type: 'string', multiple: true, default: [] },
-        project: { type: 'string' },
+        project: { type: 'string', multiple: true },
+        allow: { type: 'string', multiple: true, default: [] },
+        'read-only': { type: 'boolean', default: false },
         release: { type: 'string' },
         type: { type: 'string' },
         name: { type: 'string' },
@@ -215,29 +222,58 @@ async function manage(
     }
     case 'key create': {
       const type = options.type ?? 'ingest';
-      if (type !== 'ingest' && type !== 'read')
-        throw new CliError('--type must be ingest or read.');
-      if (type === 'read' && options.origin.length > 0) {
+      if (type !== 'ingest' && type !== 'read' && type !== 'agent')
+        throw new CliError('--type must be ingest, read or agent.');
+      if (options.allow.some((permission) => permission !== 'setup')) {
+        throw new CliError('--allow takes only setup.');
+      }
+      if (type !== 'agent' && (options.allow.length > 0 || options['read-only'])) {
+        throw new CliError('--allow and --read-only only apply to agent keys.');
+      }
+      if (type !== 'ingest' && options.origin.length > 0) {
         throw new CliError('--origin only applies to ingest keys.');
       }
-      if (type === 'read' && options['android-app'].length > 0) {
+      if (type !== 'ingest' && options['android-app'].length > 0) {
         throw new CliError('--android-app only applies to ingest keys.');
       }
       checkOrigins(options.origin);
       checkApps(options['android-app']);
-      const project = await findProject(storage, options.project);
+      const setsUp = options.allow.includes('setup');
+      // An agent that sets up projects may start before there is one.
+      const startsEmpty =
+        setsUp && !options.project && (await storage.listProjects('all')).length === 0;
+      const chosen = startsEmpty
+        ? []
+        : await Promise.all(
+            (type === 'agent' && options.project ? options.project : [options.project?.[0]]).map(
+              (id) => findProject(storage, id),
+            ),
+          );
+      const permissions: AgentPermission[] = [
+        ...(options['read-only'] ? [] : (['triage'] as const)),
+        ...(setsUp ? (['setup'] as const) : []),
+      ];
       const { key, record } = await createKey(storage, {
         type,
         name: options.name ?? type,
-        projectIds: [project.id],
+        projectIds: chosen.map((project) => project.id),
+        ...(type === 'agent' && { permissions }),
         ...(options.origin.length > 0 && { allowedOrigins: options.origin }),
         ...(options['android-app'].length > 0 && { allowedApps: options['android-app'] }),
       });
       return output({ id: record.id, key }, [
-        `Created the ${type} key ${record.id} for "${printable(project.name)}":`,
+        `Created the ${type} key ${record.id} for ${
+          chosen.map((project) => `"${printable(project.name)}"`).join(', ') || 'new projects'
+        }:`,
         '',
         `  ${key}`,
-        ...(type === 'read' ? ['', 'It is not shown again.'] : []),
+        ...(type === 'ingest' ? [] : ['', 'It is not shown again.']),
+        ...(type === 'agent'
+          ? [
+              `May: ${record.permissions?.join(', ')}. Connect your agent to ${url ?? 'your Bugtrail'}/mcp`,
+              'with the header "Authorization: Bearer <the key>".',
+            ]
+          : []),
       ]);
     }
     case 'key list': {
@@ -309,7 +345,7 @@ async function manage(
         );
       }
       if (release.length > 200) throw new CliError('--release can have at most 200 characters.');
-      const project = await findProject(storage, options.project);
+      const project = await findProject(storage, options.project?.[0]);
       const { maps, skipped } = await readSourceMaps(resolve(context.cwd, operand));
       const uploadedAt = Date.now();
       for (const { file, parts } of maps) {
@@ -343,7 +379,7 @@ async function manage(
         throw new CliError("Add --release with your app's versionName, such as 1.0.0");
       }
       if (release.length > 200) throw new CliError('--release can have at most 200 characters.');
-      const project = await findProject(storage, options.project);
+      const project = await findProject(storage, options.project?.[0]);
       const parts = await readR8Mapping(resolve(context.cwd, operand));
       await storage.saveSourceMap({
         id: crypto.randomUUID(),
@@ -361,7 +397,7 @@ async function manage(
       ]);
     }
     case 'sourcemaps list': {
-      const project = await findProject(storage, options.project);
+      const project = await findProject(storage, options.project?.[0]);
       const releases = await storage.listSourceMaps(project.id);
       return output(
         releases,
@@ -377,7 +413,7 @@ async function manage(
     }
     case 'sourcemaps delete': {
       if (!operand) throw new CliError('Name the release: bugtrail sourcemaps delete 1.0.0');
-      const project = await findProject(storage, options.project);
+      const project = await findProject(storage, options.project?.[0]);
       const files = await storage.deleteSourceMaps(project.id, operand);
       if (files === 0) throw new CliError(`There are no source maps for release "${operand}".`);
       return output({ files }, [`Deleted the source maps of release ${printable(operand)}.`]);

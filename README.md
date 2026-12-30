@@ -153,7 +153,6 @@ The goal: any platform, any cloud, any database. The order may change, and there
 
 **Next**
 
-- An MCP server, so that coding agents can read your errors and help fix them
 - Setup from one prompt to your coding agent
 
 **More places to run it**
@@ -204,6 +203,7 @@ and its keys, keep Bugtrail running, and start `pnpm --dir examples/web dev` in 
 | [create-bugtrail](packages/create-bugtrail)            | Creates a project to deploy                    |
 | [bugtrail-cli](packages/cli)                           | Deploys Bugtrail and manages projects and keys |
 | [bugtrail-ui](packages/ui)                             | The dashboard                                  |
+| [bugtrail-mcp](packages/mcp)                           | Connects local coding agents to Bugtrail       |
 | [bugtrail-core](packages/core)                         | Ingest, scrubbing, grouping and the read API   |
 | [bugtrail-storage-d1](packages/storage-d1)             | Stores data in Cloudflare D1                   |
 | [bugtrail-runtime-workers](packages/runtime-workers)   | Runs the core on Cloudflare Workers            |

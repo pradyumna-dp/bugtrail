@@ -10,12 +10,14 @@ import {
   post,
   type Role,
   type Status,
+  serviceUrl,
 } from '../api';
 import {
   Avatar,
   Banner,
   Button,
   Card,
+  Checkbox,
   CopyButton,
   CopyField,
   DataTable,
@@ -89,6 +91,9 @@ function Keys({ project }: { project: Project }) {
   const [name, setName] = useState('');
   const [origins, setOrigins] = useState('');
   const [apps, setApps] = useState('');
+  const [triage, setTriage] = useState(true);
+  const [setup, setSetup] = useState(false);
+  const { me } = useSession();
   const [created, setCreated] = useState<(Key & { key: string }) | null>(null);
   const [leaving, setLeaving] = useState<Key | null>(null);
   const [showRevoked, setShowRevoked] = useState(false);
@@ -99,7 +104,15 @@ function Keys({ project }: { project: Project }) {
     void adding.run(async () => {
       const list = (text: string) => text.split(/[\s,]+/).filter(Boolean);
       const limits = { allowedOrigins: list(origins), allowedApps: list(apps) };
-      setCreated(await post(path, { type, name, ...(type === 'ingest' && limits) }));
+      const permissions = [...(triage ? ['triage'] : []), ...(setup ? ['setup'] : [])];
+      setCreated(
+        await post(path, {
+          type,
+          name,
+          ...(type === 'ingest' && limits),
+          ...(type === 'agent' && { permissions }),
+        }),
+      );
       setName('');
       setOrigins('');
       setApps('');
@@ -122,14 +135,22 @@ function Keys({ project }: { project: Project }) {
           <div className="app-stack">
             <CopyField
               label={
-                created.type === 'read'
-                  ? 'Read key. Keep it secret: it can read every error of this project.'
-                  : 'Ingest key. It is public, so it may ship in your app.'
+                {
+                  ingest: 'Ingest key. It is public, so it may ship in your app.',
+                  read: 'Read key. Keep it secret: it can read every error of this project.',
+                  agent: 'Agent key. Keep it secret, and out of files you commit.',
+                }[created.type]
               }
               value={created.key}
-              secret={created.type === 'read'}
+              secret={created.type !== 'ingest'}
             />
-            {created.type === 'read' && (
+            {created.type === 'agent' && (
+              <CopyField
+                label="Connect your coding agent to this address, with the key as a Bearer token"
+                value={`${serviceUrl()}/mcp`}
+              />
+            )}
+            {created.type !== 'ingest' && (
               <span className="bt-muted">Copy it now. It is not shown again.</span>
             )}
           </div>
@@ -145,6 +166,7 @@ function Keys({ project }: { project: Project }) {
                 options={[
                   { value: 'ingest', label: 'Ingest: apps send errors' },
                   { value: 'read', label: 'Read: scripts read errors' },
+                  { value: 'agent', label: 'Agent: a coding agent fixes bugs' },
                 ]}
               />
             </Field>
@@ -158,6 +180,29 @@ function Keys({ project }: { project: Project }) {
               />
             </Field>
           </div>
+          {type === 'agent' && (
+            <div className="app-stack">
+              <span className="bt-muted">It can always read the errors of this project.</span>
+              <div className="app-row">
+                <Checkbox
+                  label="May change the status of issues"
+                  checked={triage}
+                  onChange={(event) => setTriage(event.target.checked)}
+                />
+                <span>May change the status of issues</span>
+              </div>
+              {me.isOwner && (
+                <div className="app-row">
+                  <Checkbox
+                    label="May create projects and ingest keys"
+                    checked={setup}
+                    onChange={(event) => setSetup(event.target.checked)}
+                  />
+                  <span>May create projects and ingest keys</span>
+                </div>
+              )}
+            </div>
+          )}
           {type === 'ingest' && (
             <>
               <Field
@@ -196,8 +241,9 @@ function Keys({ project }: { project: Project }) {
                     <div>
                       <b>{key.name}</b>
                       <span className="bt-muted">
-                        {key.type === 'ingest' ? 'Ingest' : 'Read'} · created{' '}
+                        {{ ingest: 'Ingest', read: 'Read', agent: 'Agent' }[key.type]} · created{' '}
                         {timeAgo(key.createdAt)}
+                        {key.type === 'agent' && ` · may ${key.permissions?.join(', ')}`}
                         {key.type === 'ingest' &&
                           ` · ${
                             [...(key.allowedOrigins ?? []), ...(key.allowedApps ?? [])].join(

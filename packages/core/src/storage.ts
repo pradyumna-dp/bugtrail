@@ -31,7 +31,15 @@ export interface EventFilter {
   to?: number;
 }
 
-export type KeyType = 'ingest' | 'read';
+/** `ingest` keys send errors, `read` keys read them, and `agent` keys are for coding agents. */
+export type KeyType = 'ingest' | 'read' | 'agent';
+
+/**
+ * What an agent key may do: read errors, change the status of issues, or set up new projects and
+ * ingest keys.
+ */
+export const AGENT_PERMISSIONS = ['read', 'triage', 'setup'] as const;
+export type AgentPermission = (typeof AGENT_PERMISSIONS)[number];
 
 export interface KeyRecord {
   id: string;
@@ -46,6 +54,8 @@ export interface KeyRecord {
   publicKey: string | null;
   /** The projects the key may touch. An ingest key has exactly one. */
   projectIds: string[];
+  /** Agent keys only; null for the others. */
+  permissions: AgentPermission[] | null;
   /** Web origins allowed to send with this key. Null means no restriction. */
   allowedOrigins: string[] | null;
   /** Android package names whose events this key accepts. Null means no restriction. */
@@ -240,6 +250,8 @@ export interface StorageAdapter extends AccountStorage {
   listKeys(): Promise<KeyRecord[]>;
   /** Returns false when there is no such key, or it was revoked before. */
   revokeKey(id: string, revokedAt: number): Promise<boolean>;
+  /** Lets a key cover one more project, such as one an agent has just created. */
+  addKeyProject(keyId: string, projectId: string): Promise<void>;
 
   /**
    * Records an event and adds it to its issue, creating the issue if needed, in one transaction.

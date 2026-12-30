@@ -30,6 +30,10 @@ npm forgets this permission unless the workflow uses it within two days, so do t
 second release. Afterwards, choose "Require two-factor authentication and disallow tokens" in the publishing
 settings of each package.
 
+A package that was never published, such as `bugtrail-mcp` in 0.2.0, has to go out once from your computer, as
+in the first release, before the workflow can publish it: `npm login`, then `pnpm --filter bugtrail-mcp publish`,
+then `npm trust github bugtrail-mcp` as above.
+
 ## Android
 
 `bugtrail-android` and `bugtrail-core` go to Maven Central, under `io.github.pradyumna-dp`. Their version is in

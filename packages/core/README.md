@@ -80,6 +80,10 @@ title until it expires.
 another app, or none, are refused, so give the Android app a key of its own. A package name can be faked: this stops
 casual misuse, and the rate limit and quota stop floods.
 
+**Coding agents**: `/mcp` answers the [Model Context Protocol](https://modelcontextprotocol.io) over HTTP. An agent
+key, sent as `Authorization: Bearer`, reads errors and changes issue statuses, and with the setup permission creates
+projects and ingest keys. It deletes nothing. See [bugtrail-mcp](https://www.npmjs.com/package/bugtrail-mcp).
+
 **Database size**: the health page shows how much space the database takes, and warns at 80% of
 `limits.maxDatabaseBytes`. The default is 500 MB, which is what D1 holds on Cloudflare's free plan; on the paid plan,
 set it to `10_000_000_000`.

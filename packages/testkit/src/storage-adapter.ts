@@ -121,6 +121,7 @@ export function runStorageAdapterTests({ name, createStorage }: StorageAdapterTe
         projectIds: [project.id],
         allowedOrigins: ['https://shop.example.com'],
         allowedApps: ['com.example.shop'],
+        permissions: null,
         createdAt: T0,
         expiresAt: T0 + 1,
         revokedAt: T0 + 2,
@@ -133,6 +134,7 @@ export function runStorageAdapterTests({ name, createStorage }: StorageAdapterTe
         publicKey: null,
         allowedOrigins: null,
         allowedApps: null,
+        permissions: null,
         expiresAt: null,
         revokedAt: null,
       };
@@ -154,6 +156,7 @@ export function runStorageAdapterTests({ name, createStorage }: StorageAdapterTe
         projectIds: [project.id],
         allowedOrigins: null,
         allowedApps: null,
+        permissions: null,
         createdAt,
         expiresAt: null,
         revokedAt: null,
@@ -169,6 +172,36 @@ export function runStorageAdapterTests({ name, createStorage }: StorageAdapterTe
       expect(await storage.revokeKey(older.id, T0 + 9)).toBe(false);
       expect(await storage.revokeKey('missing', T0)).toBe(false);
       expect(await own()).toEqual([{ ...older, revokedAt: T0 + 5 }, newer]);
+    });
+
+    it('keeps what an agent key may do, and lets it cover one more project', async () => {
+      const [first, second] = [await newProject(), await newProject('Second')];
+      const hash = hexId();
+      const key: KeyRecord = {
+        id: crypto.randomUUID(),
+        type: 'agent',
+        name: 'claude',
+        hash,
+        publicKey: null,
+        projectIds: [first.id],
+        allowedOrigins: null,
+        allowedApps: null,
+        permissions: ['read', 'setup'],
+        createdAt: T0,
+        expiresAt: null,
+        revokedAt: null,
+      };
+      await storage.createKey(key);
+      expect(await storage.findKeyByHash(hash)).toEqual(key);
+      await storage.addKeyProject(key.id, second.id);
+      await storage.addKeyProject(key.id, second.id);
+      expect(await storage.findKeyByHash(hash)).toMatchObject({
+        projectIds: [first.id, second.id],
+      });
+      // Deleting its projects leaves an agent key, which may set up new ones.
+      while (!(await storage.deleteProject(first.id, 10)));
+      while (!(await storage.deleteProject(second.id, 10)));
+      expect(await storage.findKeyByHash(hash)).toMatchObject({ projectIds: [] });
     });
 
     it('creates an issue from its first event', async () => {
@@ -479,6 +512,7 @@ export function runStorageAdapterTests({ name, createStorage }: StorageAdapterTe
         projectIds: [gone.id],
         allowedOrigins: null,
         allowedApps: null,
+        permissions: null,
         createdAt: T0,
         expiresAt: null,
         revokedAt: null,

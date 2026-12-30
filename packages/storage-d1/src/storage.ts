@@ -1,5 +1,6 @@
 import type { D1Database } from '@cloudflare/workers-types';
 import {
+  type AgentPermission,
   type BugtrailEvent,
   type EventFilter,
   type Issue,
@@ -70,6 +71,7 @@ interface KeyRow {
   project_ids: string;
   allowed_origins: string | null;
   allowed_apps: string | null;
+  permissions: string | null;
   created_at: number;
   expires_at: number | null;
   revoked_at: number | null;
@@ -122,6 +124,7 @@ const toKey = (row: KeyRow): KeyRecord => ({
   allowedOrigins:
     row.allowed_origins === null ? null : (JSON.parse(row.allowed_origins) as string[]),
   allowedApps: row.allowed_apps === null ? null : (JSON.parse(row.allowed_apps) as string[]),
+  permissions: row.permissions === null ? null : (JSON.parse(row.permissions) as AgentPermission[]),
   createdAt: row.created_at,
   expiresAt: row.expires_at,
   revokedAt: row.revoked_at,
@@ -228,8 +231,8 @@ export function d1Storage(db: D1Database): StorageAdapter {
         .prepare(
           `INSERT INTO bugtrail_project_keys
              (id, type, name, key_hash, public_key, project_ids,
-              allowed_origins, allowed_apps, created_at, expires_at, revoked_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              allowed_origins, allowed_apps, permissions, created_at, expires_at, revoked_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .bind(
           key.id,
@@ -240,10 +243,22 @@ export function d1Storage(db: D1Database): StorageAdapter {
           JSON.stringify(key.projectIds),
           key.allowedOrigins && JSON.stringify(key.allowedOrigins),
           key.allowedApps && JSON.stringify(key.allowedApps),
+          key.permissions && JSON.stringify(key.permissions),
           key.createdAt,
           key.expiresAt,
           key.revokedAt,
         )
+        .run();
+    },
+
+    async addKeyProject(keyId, projectId) {
+      await db
+        .prepare(
+          `UPDATE bugtrail_project_keys SET project_ids = json_insert(project_ids, '$[#]', ?2)
+           WHERE id = ?1
+             AND NOT EXISTS (SELECT 1 FROM json_each(project_ids) WHERE value = ?2)`,
+        )
+        .bind(keyId, projectId)
         .run();
     },
 
@@ -481,7 +496,10 @@ export function d1Storage(db: D1Database): StorageAdapter {
         run(`UPDATE bugtrail_project_keys SET project_ids =
                (SELECT json_group_array(value) FROM json_each(project_ids) WHERE value <> ?1)
              WHERE EXISTS (SELECT 1 FROM json_each(project_ids) WHERE value = ?1)`),
-        db.prepare("DELETE FROM bugtrail_project_keys WHERE project_ids = '[]'"),
+        // An agent key without projects may still be one that sets up new ones.
+        db.prepare(
+          "DELETE FROM bugtrail_project_keys WHERE project_ids = '[]' AND type <> 'agent'",
+        ),
       ]);
       const { meta } = await db
         .prepare(

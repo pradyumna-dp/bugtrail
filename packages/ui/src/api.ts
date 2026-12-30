@@ -108,7 +108,9 @@ export interface IssueStats {
 
 export interface Key {
   id: string;
-  type: 'ingest' | 'read';
+  type: 'ingest' | 'read' | 'agent';
+  /** Agent keys only. */
+  permissions: ('read' | 'triage' | 'setup')[] | null;
   name: string;
   /** The key itself. Null for read keys, and for ingest keys made by older versions. */
   publicKey: string | null;

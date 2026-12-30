@@ -12,7 +12,7 @@ import {
   requireOwner,
   requireRole,
 } from './router.js';
-import type { EventFilter, ProjectLimits } from './storage.js';
+import { AGENT_PERMISSIONS, type EventFilter, type ProjectLimits } from './storage.js';
 
 const name = z.string().trim().min(1).max(100);
 const role = z.enum(ROLES);
@@ -70,8 +70,9 @@ function limitsView({ config }: Call, own: ProjectLimits) {
   };
 }
 const keyBody = z.object({
-  type: z.enum(['ingest', 'read']),
+  type: z.enum(['ingest', 'read', 'agent']),
   name,
+  permissions: z.array(z.enum(AGENT_PERMISSIONS)).optional(),
   allowedOrigins: z
     .array(z.string().refine(isOrigin, 'must be an origin, such as https://shop.example.com'))
     .max(50)
@@ -223,12 +224,18 @@ export const settingsRoutes: Route[] = [
     async (call) => {
       const [id = ''] = call.params;
       requireRole(call, id, 'admin');
-      const { allowedOrigins, allowedApps, ...body } = await readBody(call.request, keyBody);
+      const { allowedOrigins, allowedApps, permissions, ...body } = await readBody(
+        call.request,
+        keyBody,
+      );
+      // Setting up creates projects, which only an owner may do.
+      if (body.type === 'agent' && permissions?.includes('setup')) requireOwner(call);
       const { key, record } = await createKey(call.config.storage, {
         ...body,
         projectIds: [id],
         ...(body.type === 'ingest' && allowedOrigins?.length && { allowedOrigins }),
         ...(body.type === 'ingest' && allowedApps?.length && { allowedApps }),
+        ...(body.type === 'agent' && permissions && { permissions }),
       });
       await audit(call, 'key.create', id, `${record.type} key "${record.name}"`);
       const { hash: _hash, ...view } = record;
