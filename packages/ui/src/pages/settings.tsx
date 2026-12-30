@@ -244,6 +244,7 @@ function Keys({ project }: { project: Project }) {
                         {{ ingest: 'Ingest', read: 'Read', agent: 'Agent' }[key.type]} · created{' '}
                         {timeAgo(key.createdAt)}
                         {key.type === 'agent' && ` · may ${key.permissions?.join(', ')}`}
+                        {key.projectIds.length === 0 && ' · covers no project'}
                         {key.type === 'ingest' &&
                           ` · ${
                             [...(key.allowedOrigins ?? []), ...(key.allowedApps ?? [])].join(

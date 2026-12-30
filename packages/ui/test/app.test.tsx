@@ -240,6 +240,7 @@ const key = {
   allowedOrigins: null,
   allowedApps: null,
   permissions: null,
+  projectIds: ['p1'],
   createdAt: 0,
   revokedAt: null,
 };
@@ -290,6 +291,27 @@ it('has setup code for each platform, and warns when a key cannot work there', a
   expect(container.textContent).toContain('bt_ingest_abc');
   expect(container.textContent).toContain('does not work for Android');
   expect(container.textContent).not.toContain('sourcemaps upload');
+});
+
+it('offers a key for one Android app only to that app', async () => {
+  const android = { ...key, id: 'k2', name: 'android', publicKey: 'bt_ingest_droid' };
+  const limited = { ...android, allowedApps: ['com.example.shop'] };
+  const setup = (items: object[]) =>
+    open('#/p/p1/setup', { ...nothingYet, 'GET projects/p1/keys': { items } });
+  await setup([key, limited]);
+  expect(container.textContent).toContain('bt_ingest_abc');
+  expect(container.textContent).not.toContain('bt_ingest_droid');
+  expect(container.textContent).toContain('android: com.example.shop');
+  await click(container.querySelector('input[aria-label=Android]') as HTMLElement);
+  expect(container.textContent).toContain('Public ingest key: bt_ingest_abc');
+  expect(container.textContent).toContain('only works in the app com.example.shop');
+
+  await act(async () => root.unmount());
+  root = createRoot(container);
+  await setup([limited]);
+  expect(container.textContent).toContain('only works in the Android app com.example.shop');
+  await click(container.querySelector('input[aria-label=React]') as HTMLElement);
+  expect(container.textContent).toContain('This key does not work for React');
 });
 
 it.each([

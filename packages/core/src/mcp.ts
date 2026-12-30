@@ -17,6 +17,8 @@ const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05
 const MAX_BODY_BYTES = 64 * 1024;
 /** Keeps one answer from filling an agent's context. */
 const MAX_RESULT_CHARS = 40_000;
+/** Below that, with room for the indentation, so that a page of issues is never cut in the middle. */
+const MAX_PAGE_CHARS = 30_000;
 const CALLS_PER_MINUTE = 120;
 const HOUR_MS = 3_600_000;
 
@@ -93,6 +95,16 @@ const issueView = (issue: Issue) => ({
   lastRelease: issue.lastRelease,
 });
 
+const cut = (text: string, length: number) =>
+  text.length > length ? `${text.slice(0, length)}…` : text;
+
+/** An issue in a list, where long texts would leave no room for the others. */
+const issueSummary = (issue: Issue) => ({
+  ...issueView(issue),
+  message: cut(issue.message, 500),
+  culprit: issue.culprit && cut(issue.culprit, 300),
+});
+
 const eventView = ({ payload, issueId, occurredAt }: StoredEvent) => {
   const { eventId, timestamp: _timestamp, userId: _user, installId: _install, ...rest } = payload;
   // Who was affected is no help in fixing the bug, so it is not passed on.
@@ -114,7 +126,9 @@ const TOOLS: Tool[] = [
     name: 'search_issues',
     description:
       'Find issues of a project, newest first unless sorted otherwise. Statuses are open, progress, ' +
-      'resolved, ignored, regressed, or custom ones. Without a status filter, all are returned.',
+      'resolved, ignored, regressed, or custom ones. Without a status filter, all are returned. ' +
+      'Long messages are cut; get_issue has all of it. A page can hold fewer than limit: go on ' +
+      'with nextCursor until it is null.',
     permission: 'read',
     untrusted: true,
     input: z.object({
@@ -139,10 +153,21 @@ const TOOLS: Tool[] = [
         ...(status?.length && { statuses: status }),
         ...(after && { after: { value: Number(after[1]), id: after[2] as string } }),
       });
-      return {
-        issues: page.items.map(issueView),
-        nextCursor: page.next && `${page.next.value}_${page.next.id}`,
-      };
+      const issues: ReturnType<typeof issueSummary>[] = [];
+      let size = 0;
+      for (const issue of page.items) {
+        const summary = issueSummary(issue);
+        size += JSON.stringify(summary).length;
+        if (issues.length > 0 && size > MAX_PAGE_CHARS) break;
+        issues.push(summary);
+      }
+      // When not all of them fit, the next page starts after the last one that did.
+      const last = page.items[issues.length - 1];
+      const next =
+        last && issues.length < page.items.length
+          ? { value: last[input.sort ?? 'lastSeen'], id: last.id }
+          : page.next;
+      return { issues, nextCursor: next && `${next.value}_${next.id}` };
     },
   }),
   tool({
@@ -264,6 +289,12 @@ const TOOLS: Tool[] = [
       const [latest] = await storage.listStatusChanges(issue.id);
       if (latest?.by !== caller.label) {
         throw new ToolError('The latest change was not made by this key, so it stays.');
+      }
+      const statuses = await listStatuses(storage, issue.projectId);
+      if (!statuses.some((status) => status.id === latest.from)) {
+        throw new ToolError(
+          'The previous status no longer exists. Choose another with set_issue_status.',
+        );
       }
       if (!(await storage.undoStatusChange(issue.id, latest.id, Date.now()))) {
         throw new ToolError('Someone changed the status in the meantime.');

@@ -60,9 +60,17 @@ describe('init', () => {
 
   it('keeps the schedule and the asset folder the app already has', () => {
     app(`${APP}\n[assets]\ndirectory = "./public"\n\n[triggers]\ncrons = ["0 3 * * *"]\n`);
-    expect(init(cwd).join('\n')).toContain('empties that folder');
+    const said = init(cwd).join('\n');
+    expect(said).toContain('empties that folder');
+    expect(said).toContain('add "17 * * * *"');
+    expect(said).toContain("if (controller.cron === '17 * * * *')");
     expect(read('public/bugtrail/index.html')).toBe('<html>');
     expect(read('wrangler.toml').match(/\[triggers\]|\[assets\]/g)).toHaveLength(2);
+  });
+
+  it('is content with a schedule that runs every hour', () => {
+    app(`${APP}\n[triggers]\ncrons = ["0 3 * * *", "*/5 * * * *"]\n`);
+    expect(init(cwd).join('\n')).not.toContain('controller.cron');
   });
 
   it('writes nothing until the packages are installed', () => {

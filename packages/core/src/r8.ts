@@ -11,6 +11,7 @@ import type { StorageAdapter } from './storage.js';
 export const R8_FILE = 'mapping.txt';
 /** About this much text goes into one part, before it is compressed. */
 const PART_SIZE = 200_000;
+/** Frames that are looked up. Any after these stay as they are. */
 const MAX_FRAMES = 50;
 
 /**
@@ -173,10 +174,12 @@ export async function translateR8(
   event: BugtrailEvent,
   projectId: string,
   storage: StorageAdapter,
+  maxStackFrames = MAX_FRAMES,
 ): Promise<BugtrailEvent> {
   const { release } = event;
   if (!release) return event;
-  const frames = (event.error.frames ?? []).slice(0, MAX_FRAMES);
+  const all = event.error.frames ?? [];
+  const frames = all.slice(0, MAX_FRAMES);
   const split = (name: string) => {
     const dot = name.lastIndexOf('.');
     return { className: name.slice(0, dot), method: name.slice(dot + 1) };
@@ -217,7 +220,7 @@ export async function translateR8(
     error: {
       ...event.error,
       type: classes.get(event.error.type)?.entry[0] ?? event.error.type,
-      frames: translated.slice(0, MAX_FRAMES),
+      frames: [...translated, ...all.slice(MAX_FRAMES)].slice(0, maxStackFrames),
     },
   };
 }

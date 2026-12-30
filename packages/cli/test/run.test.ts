@@ -153,6 +153,20 @@ describe('deploy', () => {
     expect(confirm).toHaveBeenCalledOnce();
   });
 
+  it('leaves a Worker alone that Bugtrail is only a part of', async () => {
+    writeFileSync(
+      join(cwd, 'wrangler.toml'),
+      `${TOML}\n[[d1_databases]]\nbinding = "BUGTRAIL_DB"\ndatabase_name = "shop-bugtrail"\ndatabase_id = "${PLACEHOLDER_ID}"\n`,
+    );
+    const address = '{"url": "https://shop.example.com/bugtrail"}';
+    writeFileSync(join(cwd, 'bugtrail.json'), address);
+    const { wrangler, changes } = cloudflare();
+    await expect(start({ wrangler })('deploy', '--yes')).rejects.toThrow('migrate --remote');
+    expect(changes).toEqual([]);
+    expect(readFileSync(join(cwd, 'bugtrail.json'), 'utf8')).toBe(address);
+    await expect(start()('issues', '--remote')).rejects.toThrow('d1 create shop-bugtrail');
+  });
+
   it('uses a database that a failed attempt left behind', async () => {
     const { wrangler, changes } = cloudflare({ databases: ['my-errors'] });
     await start({ wrangler, openDatabase: remote(changes) })('deploy', '--yes');

@@ -129,7 +129,11 @@ export async function run(args: string[], context: Context): Promise<void> {
     await manage(command, operands[0], storage, options, context);
   } catch (error) {
     if (!(error instanceof SchemaOutdatedError)) throw error;
-    const fix = options.remote ? 'bugtrail deploy' : 'bugtrail migrate';
+    const fix = !options.remote
+      ? 'bugtrail migrate'
+      : project.isMounted
+        ? 'bugtrail migrate --remote'
+        : 'bugtrail deploy';
     throw new CliError(`The database is not up to date. Run "${fix}" first.`);
   } finally {
     await close();

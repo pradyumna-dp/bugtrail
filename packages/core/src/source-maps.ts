@@ -112,10 +112,12 @@ export async function translateEvent(
   event: BugtrailEvent,
   projectId: string,
   storage: StorageAdapter,
+  /** The most frames to keep, because R8 mappings can turn one into several. */
+  maxStackFrames?: number,
 ): Promise<BugtrailEvent> {
   // Android and Java names come from R8, not from a JavaScript build.
   if (event.platform === 'android' || event.platform === 'java') {
-    return translateR8(event, projectId, storage);
+    return translateR8(event, projectId, storage, maxStackFrames);
   }
   const { release } = event;
   const frames = event.error.frames ?? [];

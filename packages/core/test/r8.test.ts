@@ -27,7 +27,11 @@ com.example.shop.MainActivity$$ExternalSyntheticLambda2 -> a.b:
 
 async function translate(
   error: BugtrailEvent['error'],
-  { platform = 'android', release = '1.0.0' } = {},
+  {
+    platform = 'android',
+    release = '1.0.0',
+    maxStackFrames = undefined as number | undefined,
+  } = {},
 ) {
   const parts = await encodeR8Mapping(MAPPING);
   const storage = {
@@ -38,7 +42,7 @@ async function translate(
       }),
   } as unknown as StorageAdapter;
   const event = { platform, release, error } as BugtrailEvent;
-  return (await translateEvent(event, 'p', storage)).error;
+  return (await translateEvent(event, 'p', storage, maxStackFrames)).error;
 }
 
 const frame = (fn: string, line?: number) => ({
@@ -88,6 +92,19 @@ describe('R8 mappings', () => {
       'com.example.shop.Screen.close',
       'com.example.shop.MainActivity$$ExternalSyntheticLambda2.d',
     ]);
+  });
+
+  it('keeps the frames after those it translates, up to the limit', async () => {
+    const frames = [
+      frame('a.b.onClick', 16),
+      ...Array.from({ length: 79 }, (_, i) => frame(`x.y.z${i}`)),
+    ];
+    const error = { type: 'E', message: '', frames };
+    const all = (await translate(error, { maxStackFrames: 100 })).frames;
+    // The first one stands for three.
+    expect(all).toHaveLength(82);
+    expect(all?.at(-1)).toEqual(frames.at(-1));
+    expect((await translate(error, { maxStackFrames: 81 })).frames).toHaveLength(81);
   });
 
   it('leaves what it does not know', async () => {

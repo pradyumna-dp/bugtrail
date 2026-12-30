@@ -214,7 +214,11 @@ export const settingsRoutes: Route[] = [
       const [id = ''] = call.params;
       requireRole(call, id, 'admin');
       const keys = await call.config.storage.listKeys();
-      const own = keys.filter((key) => key.projectIds.includes(id));
+      // An owner also sees the keys that cover no project, which no other page would show.
+      const own = keys.filter(
+        ({ projectIds }) =>
+          projectIds.includes(id) || (projectIds.length === 0 && call.who.isOwner),
+      );
       return json({ items: own.map(({ hash: _hash, ...key }) => key) });
     },
   ],
@@ -250,7 +254,8 @@ export const settingsRoutes: Route[] = [
       requireRole(call, id, 'admin');
       const { storage } = call.config;
       const key = (await storage.listKeys()).find((k) => k.id === keyId);
-      if (!key?.projectIds.includes(id)) throw notFound();
+      const isOrphan = key?.projectIds.length === 0 && call.who.isOwner;
+      if (!key || !(key.projectIds.includes(id) || isOrphan)) throw notFound();
       // A key that also covers other projects is not this admin's alone to take away.
       for (const projectId of key.projectIds) requireRole(call, projectId, 'admin');
       if (await storage.revokeKey(key.id, Date.now())) {

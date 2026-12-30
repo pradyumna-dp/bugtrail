@@ -128,6 +128,59 @@ describe('MCP', () => {
     expect((await outsider.call('search_issues', { projectId: 5 })).error).toContain('projectId');
   });
 
+  it('does not bring back a status that was deleted', async () => {
+    const { call } = await agent();
+    const { data } = await call('search_issues', { projectId: t.project.id });
+    const issueId = data.issues[0].id;
+    const custom = { projectId: t.project.id, id: 'custom-1', label: 'Triage' };
+    await t.storage.saveStatus({ ...custom, color: 1, position: 1 });
+    await call('set_issue_status', { issueId, status: custom.id });
+    await call('set_issue_status', { issueId, status: 'progress' });
+    expect(await t.storage.deleteStatus(t.project.id, custom.id)).toBe(true);
+    expect((await call('undo_status_change', { issueId })).error).toContain('no longer exists');
+    expect((await call('get_issue', { issueId })).data.status).toBe('progress');
+  });
+
+  it.each(['lastSeen', 'eventCount'])('pages through long issues by %s', async (sort) => {
+    const project = await createProject(t.storage, { name: 'Long' });
+    const { key } = await createKey(t.storage, {
+      type: 'ingest',
+      name: 'web',
+      projectIds: [project.id],
+    });
+    // Quotes, because JSON makes them longer.
+    const events = Array.from({ length: 40 }, (_, i) => ({
+      eventId: crypto.randomUUID(),
+      timestamp: new Date(Date.now() - i * 1000).toISOString(),
+      platform: 'web',
+      error: { type: `Error${i}`, message: '"'.repeat(4000) },
+    }));
+    for (let i = 0; i < events.length; i += 10) {
+      const sent = await t.app.fetch(
+        new Request(`${ORIGIN}/api/v1/events`, {
+          method: 'POST',
+          headers: { 'x-bugtrail-key': key },
+          body: JSON.stringify({ events: events.slice(i, i + 10) }),
+        }),
+      );
+      expect(sent.status).toBe(202);
+    }
+    const { call } = await agent({ projects: [project.id] });
+    const types: string[] = [];
+    let pages = 0;
+    let cursor: string | null = null;
+    do {
+      const search = { projectId: project.id, sort, limit: 50, ...(cursor && { cursor }) };
+      const { data } = await call('search_issues', search);
+      types.push(...data.issues.map((issue: { type: string }) => issue.type));
+      cursor = data.nextCursor;
+      pages += 1;
+    } while (cursor && pages < 20);
+    expect(pages).toBeGreaterThan(1);
+    expect(types).toHaveLength(40);
+    expect(new Set(types).size).toBe(40);
+  });
+
   it('sets up a new app when allowed to', async () => {
     const setup = await agent({ permissions: ['setup'], projects: [] });
     const made = await setup.call('create_project', { name: 'New app' });

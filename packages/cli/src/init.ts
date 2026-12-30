@@ -5,11 +5,13 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, join, relative, resolve } from 'node:path';
 import { unstable_readConfig } from 'wrangler';
-import { PLACEHOLDER_ID } from './config.js';
+import { MOUNTED_BINDING, PLACEHOLDER_ID } from './config.js';
 import { CliError } from './error.js';
 
 const NEEDED = ['bugtrail-core', 'bugtrail-runtime-workers', 'bugtrail-storage-d1', 'bugtrail-ui'];
 const ASSETS = 'bugtrail-public';
+/** The schedule of Bugtrail's cleanup. */
+const HOURLY = '17 * * * *';
 
 /** Where an installed package is, looking upwards the way Node does. */
 function installed(name: string, from: string): string | undefined {
@@ -85,7 +87,7 @@ export function init(cwd: string): string[] {
   // Wrangler gives the folder as written, relative to the config.
   const assets = resolve(cwd, worker.assets?.directory ?? ASSETS);
   const blocks: string[] = [];
-  if (!worker.d1_databases.some((database) => database.binding === 'BUGTRAIL_DB')) {
+  if (!worker.d1_databases.some((database) => database.binding === MOUNTED_BINDING)) {
     blocks.push(`# Bugtrail's own database, apart from the app's.
 [[d1_databases]]
 binding = "BUGTRAIL_DB"
@@ -108,10 +110,13 @@ simple = { limit = 100, period = 60 }
 directory = "./${ASSETS}"
 `);
   }
-  if (!worker.triggers.crons?.length) {
+  const crons = worker.triggers.crons ?? [];
+  // At least once an hour when only the minute is limited.
+  const isHourly = crons.some((cron) => /^\S+(\s+\*){4}$/.test(cron.trim()));
+  if (crons.length === 0) {
     blocks.push(`# Deletes expired errors every hour. Needs a "scheduled" handler; see below.
 [triggers]
-crons = ["17 * * * *"]
+crons = ["${HOURLY}"]
 `);
   }
 
@@ -137,9 +142,19 @@ crons = ["17 * * * *"]
     '    return bugtrail.fetch(request, env, ctx);',
     '  }',
     '',
-    'and in scheduled, next to what it already does:',
+    'and in scheduled, before what it already does:',
     '',
-    '  await bugtrail.scheduled(controller, env, ctx);',
+    ...(crons.length === 0 || isHourly
+      ? ['  await bugtrail.scheduled(controller, env, ctx);']
+      : [
+          `  if (controller.cron === '${HOURLY}') {`,
+          '    return await bugtrail.scheduled(controller, env, ctx);',
+          '  }',
+          '',
+          `Bugtrail has to clean up every hour, and your Worker runs less often. So add "${HOURLY}"`,
+          `to crons in ${basename(config)}, next to: ${crons.join(', ')}`,
+          'The lines above keep your own scheduled work from running every hour too.',
+        ]),
     '',
     'Then:',
     `  npx wrangler d1 create ${name}     and put its ID in place of the zeros`,

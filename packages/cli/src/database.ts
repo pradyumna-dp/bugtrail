@@ -18,7 +18,11 @@ export async function openDatabase(project: ProjectConfig, remote: boolean): Pro
   if (!remote) return connect(project.path, binding, state);
 
   if (project.database.id === PLACEHOLDER_ID) {
-    throw new CliError('There is no database on Cloudflare yet. Run "bugtrail deploy" first.');
+    throw new CliError(
+      project.isMounted
+        ? `There is no database on Cloudflare yet. Run "npx wrangler d1 create ${project.database.name}" and put its ID in ${project.path}.`
+        : 'There is no database on Cloudflare yet. Run "bugtrail deploy" first.',
+    );
   }
   // A config of its own, with only the database in it, so that nothing else is connected.
   const path = join(folder, `bugtrail-remote-${process.pid}.json`);

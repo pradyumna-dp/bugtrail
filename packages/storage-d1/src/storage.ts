@@ -496,9 +496,10 @@ export function d1Storage(db: D1Database): StorageAdapter {
         run(`UPDATE bugtrail_project_keys SET project_ids =
                (SELECT json_group_array(value) FROM json_each(project_ids) WHERE value <> ?1)
              WHERE EXISTS (SELECT 1 FROM json_each(project_ids) WHERE value = ?1)`),
-        // An agent key without projects may still be one that sets up new ones.
+        // One that sets up projects still has a use without any.
         db.prepare(
-          "DELETE FROM bugtrail_project_keys WHERE project_ids = '[]' AND type <> 'agent'",
+          `DELETE FROM bugtrail_project_keys WHERE project_ids = '[]' AND NOT EXISTS
+             (SELECT 1 FROM json_each(coalesce(permissions, '[]')) WHERE value = 'setup')`,
         ),
       ]);
       const { meta } = await db

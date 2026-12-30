@@ -198,10 +198,13 @@ export function runStorageAdapterTests({ name, createStorage }: StorageAdapterTe
       expect(await storage.findKeyByHash(hash)).toMatchObject({
         projectIds: [first.id, second.id],
       });
-      // Deleting its projects leaves an agent key, which may set up new ones.
+      const reader = { ...key, id: crypto.randomUUID(), hash: hexId(), projectIds: [second.id] };
+      await storage.createKey({ ...reader, permissions: ['read', 'triage'] });
+      // Deleting its projects leaves only an agent key that may set up new ones.
       while (!(await storage.deleteProject(first.id, 10)));
       while (!(await storage.deleteProject(second.id, 10)));
       expect(await storage.findKeyByHash(hash)).toMatchObject({ projectIds: [] });
+      expect(await storage.findKeyByHash(reader.hash)).toBeNull();
     });
 
     it('creates an issue from its first event', async () => {

@@ -42,12 +42,23 @@ export default defineConfig({
 });
 
 /** What a person pastes into their coding agent. Only the public key goes into it. */
-export const agentPrompt = (url: string, projectId: string, key: string) =>
+export const agentPrompt = (
+  url: string,
+  projectId: string,
+  key: string,
+  /** The Android apps the key is limited to. */
+  apps: readonly string[] | null = null,
+) =>
   `Set up Bugtrail error tracking in this project.
 Read https://pradyumna-dp.github.io/bugtrail/agents/setup.md and follow it.
 My Bugtrail is at ${url}
 Project ID: ${projectId}
-Public ingest key: ${key}
+Public ingest key: ${key}${
+    apps
+      ? `
+This key only works in the Android app ${apps.join(', ')}.`
+      : ''
+  }
 Detect which platforms this repository uses, show me your plan, and ask before
 creating cloud resources or changing a database. Never print or commit secret keys.
 Finish by sending a test error from each platform and confirming that it arrived.`;

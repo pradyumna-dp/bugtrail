@@ -112,6 +112,8 @@ export interface Key {
   /** Agent keys only. */
   permissions: ('read' | 'triage' | 'setup')[] | null;
   name: string;
+  /** Empty for an agent key that may set up projects and covers none yet. */
+  projectIds: string[];
   /** The key itself. Null for read keys, and for ingest keys made by older versions. */
   publicKey: string | null;
   allowedOrigins: string[] | null;

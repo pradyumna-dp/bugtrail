@@ -63,8 +63,9 @@ export const readRoutes: Route[] = [
     'projects',
     async ({ config, who }) => {
       const { limits, storage } = config;
-      const [projects, statuses, usage] = await Promise.all([
+      const [projects, ownLimits, statuses, usage] = await Promise.all([
         storage.listProjects(who.projects),
+        storage.listProjectLimits(),
         storage.countByStatus(who.projects),
         storage.listUsage(Math.floor(Date.now() / DAY_MS)),
       ]);
@@ -82,7 +83,9 @@ export const readRoutes: Route[] = [
           // Repeats have a daily limit of their own, of the same size.
           repeatedToday: today?.repeated ?? 0,
           droppedToday: today?.dropped ?? 0,
-          maxEventsPerDay: limits.maxEventsPerDay,
+          maxEventsPerDay:
+            ownLimits.find((row) => row.projectId === project.id)?.maxEventsPerDay ??
+            limits.maxEventsPerDay,
         };
       });
       return json({ items });
