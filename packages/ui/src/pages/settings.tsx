@@ -675,12 +675,14 @@ function DeleteProject({ project }: { project: Project }) {
           }}
         >
           <p>This cannot be undone. Type the name of the project to confirm.</p>
-          <Input
-            aria-label="Name of the project to delete"
-            autoFocus
-            value={typed}
-            onChange={(event) => setTyped(event.target.value)}
-          />
+          <div className="app-gap">
+            <Input
+              aria-label="Name of the project to delete"
+              autoFocus
+              value={typed}
+              onChange={(event) => setTyped(event.target.value)}
+            />
+          </div>
           {error && <Banner tone="danger" title={error} />}
         </Dialog>
       )}
