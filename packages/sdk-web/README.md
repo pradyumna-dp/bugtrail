@@ -34,6 +34,11 @@ stays open. At most 30 events wait in memory; more are dropped.
 Private data is removed on the server, after the event has left the browser. `beforeSend` sees every event first and
 can change it, or drop it by returning null.
 
+**Install ID:** each browser gets a random ID, kept in `localStorage` and sent with its errors. When someone asks
+you to delete their data and you sent no user ID, `bugtrail.getInstallId()` gives the ID to delete by, under
+Settings > Delete data. It is not built from anything about the device. Pass `installId: false` to store none; your
+privacy notice may need to mention it otherwise.
+
 **Readable stack traces, optional:** a minified app reports minified names. Upload source maps to see your own
 files and lines, and add the plugin from `bugtrail-sdk-web/vite` for exact lines during development. See
 [the guide](https://github.com/pradyumna-dp/bugtrail/blob/main/docs/source-maps.md).

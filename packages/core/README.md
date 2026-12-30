@@ -69,6 +69,13 @@ Settings page; what is left empty follows these settings. Sampling keeps that sh
 so a rare error may not be stored at all. A project can also be deleted there, with everything in it except the log
 of changes.
 
+**Deleting someone's data**: under Settings > Delete data, or with `POST projects/{id}/data/search` and then
+`.../data/delete`, an admin finds events by `userId`, `installId` or a `text` of at least three characters,
+optionally with `from` and `to` times, and deletes them. An issue left without events goes too, and an issue
+that keeps some takes its title from one of them. The log of changes notes how many, never what was searched for.
+Events still in a queue are stored after the deletion, and an issue whose events had already expired keeps its
+title until it expires.
+
 **Database size**: the health page shows how much space the database takes, and warns at 80% of
 `limits.maxDatabaseBytes`. The default is 500 MB, which is what D1 holds on Cloudflare's free plan; on the paid plan,
 set it to `10_000_000_000`.

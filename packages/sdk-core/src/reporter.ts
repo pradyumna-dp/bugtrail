@@ -49,6 +49,8 @@ export interface ReporterSetup extends TransportOptions {
   /** Read for every event, so it can change. */
   context: () => Context;
   userId?: () => string | undefined;
+  /** A random ID of this installation, so its events can be found and deleted. */
+  installId?: () => string | undefined;
   /** Rewrites the file of every frame, such as to leave out where the app is installed. */
   fileName?: (file: string) => string;
   /** During development, puts the lines of the source in place of those of the built files. */
@@ -81,6 +83,7 @@ export function createReporter(options: ReporterOptions, setup: ReporterSetup): 
         }
         const tags = { ...options.tags, ...extra.tags };
         const userId = extra.userId ?? setup.userId?.();
+        const installId = setup.installId?.();
         const cause = describeCause(thrown);
         const error = describeError(thrown, extra.fallbackType ?? 'Error');
         if (setup.fileName) {
@@ -95,6 +98,7 @@ export function createReporter(options: ReporterOptions, setup: ReporterSetup): 
           ...(options.release && { release: options.release }),
           ...(options.environment && { environment: options.environment }),
           ...(userId && { userId }),
+          ...(installId && { installId }),
           error,
           context: {
             ...setup.context(),

@@ -27,6 +27,7 @@ export type { CustomStatus, IssueState, StatusChange, StatusView } from './statu
 export type {
   Cursor,
   Day,
+  EventFilter,
   ExpiryRequest,
   Facets,
   Hour,

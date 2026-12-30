@@ -30,6 +30,9 @@ Bugtrail.captureException(error, mapOf("feature" to "checkout"))
 Bugtrail.setUser("u-1882")
 ```
 
+`Bugtrail.getInstallId()` gives the random ID sent with this installation's errors. When someone asks you to delete
+their data and you set no user ID, delete by this ID under Settings > Delete data.
+
 ## What to expect
 
 - A crash is stored on the device and sent when the app next starts. Other error reporters still see it.

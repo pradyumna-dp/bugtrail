@@ -90,6 +90,15 @@ public final class Bugtrail {
         if (current != null) current.setUser(userId);
     }
 
+    /**
+     * The random ID of this installation that is sent with its events, or null before {@link #init}.
+     * Events can be deleted by it, for someone who asks and has no user ID.
+     */
+    public static String getInstallId() {
+        BugtrailClient current = client;
+        return current != null ? current.getInstallId() : null;
+    }
+
     private static String versionName(Context context) {
         try {
             PackageInfo info =

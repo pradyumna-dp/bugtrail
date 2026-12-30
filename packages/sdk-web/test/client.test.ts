@@ -57,6 +57,26 @@ describe('capturing', () => {
     expect(sent()[0]?.error.frames.length).toBeGreaterThan(0);
   });
 
+  it('sends the same random install ID until it is turned off', async () => {
+    localStorage.clear();
+    const id = start().getInstallId();
+    expect(id).toMatch(/^[0-9a-f]{32}$/);
+    client.close();
+
+    expect(start().getInstallId()).toBe(id);
+    client.captureException(new Error('boom'));
+    await client.flush();
+    expect(sent()[0]).toMatchObject({ installId: id });
+    expect(matchesSchema(bodies()[0])).toBe(true);
+    client.close();
+
+    expect(start({ installId: false }).getInstallId()).toBeNull();
+    client.captureException(new Error('again'));
+    await client.flush();
+    expect(sent()[1]).not.toHaveProperty('installId');
+    expect(localStorage.getItem('bugtrail.installId')).toBeNull();
+  });
+
   it('reports uncaught errors and rejections until closed', async () => {
     start();
     window.dispatchEvent(new ErrorEvent('error', { error: new RangeError('uncaught') }));

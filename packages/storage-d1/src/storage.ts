@@ -1,6 +1,7 @@
 import type { D1Database } from '@cloudflare/workers-types';
 import {
   type BugtrailEvent,
+  type EventFilter,
   type Issue,
   type IssueSort,
   type IssueState,
@@ -25,6 +26,23 @@ import { statusStorage } from './statuses.js';
 const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
 const LIMIT_COLUMNS = 'max_events_per_day, event_days, sample_percent';
+
+/** The events of project ?1 that an EventFilter, given as ?2 to ?6, picks. */
+const MATCHING = `project_id = ?1
+  AND (?2 IS NULL OR json_extract(payload, '$.userId') = ?2)
+  AND (?3 IS NULL OR json_extract(payload, '$.installId') = ?3)
+  AND (?4 IS NULL OR EXISTS (SELECT 1 FROM json_tree(payload)
+    WHERE type = 'text' AND coalesce(key, '') NOT IN ('eventId', 'timestamp', 'platform')
+      AND instr(lower(atom), lower(?4)) > 0))
+  AND received_at BETWEEN ?5 AND ?6`;
+const matching = (projectId: string, { userId, installId, text, from, to }: EventFilter) => [
+  projectId,
+  userId ?? null,
+  installId ?? null,
+  text ?? null,
+  from ?? 0,
+  to ?? Number.MAX_SAFE_INTEGER,
+];
 
 interface LimitsRow {
   max_events_per_day: number | null;
@@ -492,6 +510,51 @@ export function d1Storage(db: D1Database): StorageAdapter {
         run('DELETE FROM bugtrail_projects WHERE id = ?1'),
       ]);
       return true;
+    },
+
+    async countEvents(projectId, filter) {
+      const row = await db
+        .prepare(
+          `SELECT count(*) AS events, count(DISTINCT issue_id) AS issues
+           FROM bugtrail_events WHERE ${MATCHING}`,
+        )
+        .bind(...matching(projectId, filter))
+        .first<{ events: number; issues: number }>();
+      return row ?? { events: 0, issues: 0 };
+    },
+
+    async deleteEvents(projectId, filter, limit) {
+      const { results } = await db
+        .prepare(
+          `SELECT rowid AS row, issue_id AS issueId FROM bugtrail_events
+           WHERE ${MATCHING} LIMIT ?7`,
+        )
+        .bind(...matching(projectId, filter), limit)
+        .all<{ row: number; issueId: string }>();
+      const done = results.length < limit;
+      if (results.length === 0) return { events: 0, issues: 0, done };
+
+      const issues = JSON.stringify([...new Set(results.map((match) => match.issueId))]);
+      const listed = 'SELECT value FROM json_each(?1)';
+      const emptied = `${listed} WHERE NOT EXISTS
+        (SELECT 1 FROM bugtrail_events e WHERE e.issue_id = value)`;
+      const run = (sql: string) => db.prepare(sql).bind(issues);
+      const [events, , , , , removed] = await db.batch([
+        db
+          .prepare(`DELETE FROM bugtrail_events WHERE rowid IN (${listed})`)
+          .bind(JSON.stringify(results.map((match) => match.row))),
+        // The title of an issue was the message of its first event, which may be gone now.
+        run(`UPDATE bugtrail_issues SET message = coalesce(
+               (SELECT json_extract(payload, '$.error.message') FROM bugtrail_events e
+                WHERE e.issue_id = bugtrail_issues.id ORDER BY occurred_at DESC LIMIT 1), message)
+             WHERE id IN (${listed})`),
+        run(`DELETE FROM bugtrail_status_changes WHERE issue_id IN (${emptied})`),
+        run(`DELETE FROM bugtrail_issue_facets WHERE issue_id IN (${emptied})`),
+        run(`DELETE FROM bugtrail_counts
+             WHERE scope IN (SELECT 'issue:' || value FROM (${emptied}))`),
+        run(`DELETE FROM bugtrail_issues WHERE id IN (${emptied})`),
+      ]);
+      return { events: events?.meta.changes ?? 0, issues: removed?.meta.changes ?? 0, done };
     },
 
     async deleteExpired({ now, eventsBefore, issuesBefore, limit }) {

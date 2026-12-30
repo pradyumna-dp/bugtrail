@@ -41,6 +41,7 @@ const TABS = [
   { id: 'statuses', label: 'Statuses' },
   { id: 'people', label: 'People' },
   { id: 'general', label: 'General' },
+  { id: 'data', label: 'Delete data' },
   { id: 'activity', label: 'Activity' },
 ] as const;
 type Tab = (typeof TABS)[number]['id'];
@@ -72,6 +73,7 @@ export function SettingsPage({ project, tab }: { project: Project; tab: string |
       {current === 'statuses' && <Statuses project={project} />}
       {current === 'people' && <People project={project} />}
       {current === 'general' && <General project={project} />}
+      {current === 'data' && <DeleteData project={project} />}
       {current === 'activity' && <Activity project={project} />}
     </div>
   );
@@ -690,7 +692,144 @@ function DeleteProject({ project }: { project: Project }) {
   );
 }
 
+const FIND_BY = [
+  { value: 'userId', label: 'User ID' },
+  { value: 'installId', label: 'Install ID' },
+  { value: 'text', label: 'Text in the event' },
+];
+interface Found {
+  events: number;
+  issues: number;
+}
+const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
+
+function DeleteData({ project }: { project: Project }) {
+  const path = `projects/${project.id}/data`;
+  const notify = useNotify();
+  const { busy, error, run } = useAction();
+  const [form, setForm] = useState({ by: 'userId', value: '', from: '', to: '' });
+  /** What the last search matched, for exactly the values in the form. */
+  const [found, setFound] = useState<Found | null>(null);
+  const [asking, setAsking] = useState(false);
+  const change = (part: Partial<typeof form>) => {
+    setForm({ ...form, ...part });
+    setFound(null);
+  };
+  // Whole days on this computer's clock.
+  const filter = () => ({
+    [form.by]: form.value,
+    ...(form.from && { from: new Date(`${form.from}T00:00:00`).toISOString() }),
+    ...(form.to && { to: new Date(`${form.to}T23:59:59.999`).toISOString() }),
+  });
+
+  const remove = () =>
+    run(async () => {
+      // A large number of events is deleted over several requests.
+      let events = 0;
+      let done = false;
+      while (!done) {
+        const deleted = await post<Found & { done: boolean }>(`${path}/delete`, filter());
+        events += deleted.events;
+        done = deleted.done;
+      }
+      setAsking(false);
+      setFound(null);
+      setForm({ ...form, value: '' });
+      notify(`${count(events, 'event')} deleted`);
+    });
+
+  return (
+    <Card title="Delete someone’s data">
+      <form
+        className="app-stack"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void run(async () => setFound(await post<Found>(`${path}/search`, filter())));
+        }}
+      >
+        <span className="bt-muted">
+          For requests to erase data. Emails are removed before events are stored, so searching for
+          one finds nothing.
+        </span>
+        <div className="app-row">
+          <Field label="Find by">
+            <Select
+              value={form.by}
+              onChange={(event) => change({ by: event.target.value })}
+              options={FIND_BY}
+            />
+          </Field>
+          <Field label="Value">
+            <Input
+              required
+              minLength={form.by === 'text' ? 3 : 1}
+              maxLength={200}
+              value={form.value}
+              onChange={(event) => change({ value: event.target.value })}
+            />
+          </Field>
+        </div>
+        <div className="app-row">
+          <Field label="From day, optional">
+            <Input
+              type="date"
+              value={form.from}
+              onChange={(event) => change({ from: event.target.value })}
+            />
+          </Field>
+          <Field label="To day, optional">
+            <Input
+              type="date"
+              value={form.to}
+              onChange={(event) => change({ to: event.target.value })}
+            />
+          </Field>
+        </div>
+        {error && !asking && <Banner tone="danger" title={error} />}
+        <div>
+          <Button type="submit" busy={busy}>
+            Find events
+          </Button>
+        </div>
+      </form>
+      {found && (
+        <div className="app-stack app-gap">
+          <b>
+            {found.events === 0
+              ? 'No events match'
+              : `${count(found.events, 'event')} in ${count(found.issues, 'issue')} match`}
+          </b>
+          {found.events > 0 && (
+            <div>
+              <Button variant="danger" onClick={() => setAsking(true)}>
+                Delete them
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+      {asking && found && (
+        <Dialog
+          title={`Delete ${count(found.events, 'event')}?`}
+          confirmLabel="Delete for good"
+          tone="danger"
+          busy={busy}
+          onConfirm={remove}
+          onClose={() => setAsking(false)}
+        >
+          <p>
+            This cannot be undone. An issue with no other events is deleted too. An app that is
+            still sending can add new ones.
+          </p>
+          {error && <Banner tone="danger" title={error} />}
+        </Dialog>
+      )}
+    </Card>
+  );
+}
+
 const ACTIONS: Record<string, string> = {
+  'data.delete': 'Deleted events',
   'project.create': 'Created the project',
   'project.rename': 'Renamed the project',
   'project.limits': 'Changed the limits',

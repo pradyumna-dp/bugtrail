@@ -12,7 +12,7 @@ import {
   requireOwner,
   requireRole,
 } from './router.js';
-import type { ProjectLimits } from './storage.js';
+import type { EventFilter, ProjectLimits } from './storage.js';
 
 const name = z.string().trim().min(1).max(100);
 const role = z.enum(ROLES);
@@ -24,6 +24,33 @@ const limitsBody = z.object({
   eventDays: z.int().positive().max(3650).nullable(),
   samplePercent: z.int().min(1).max(100).nullable(),
 });
+const id = z.string().trim().min(1).max(200);
+/** Which events to find or delete. Dates alone would pick everyone's. */
+const eventsBody = z
+  .object({
+    userId: id.optional(),
+    installId: id.optional(),
+    text: z.string().trim().min(3).max(200).optional(),
+    from: z.iso.datetime().optional(),
+    to: z.iso.datetime().optional(),
+  })
+  .refine((body) => body.userId ?? body.installId ?? body.text, {
+    message: 'give a userId, an installId or a text',
+  });
+
+async function readFilter(call: Call): Promise<EventFilter> {
+  const { from, to, ...body } = await readBody(call.request, eventsBody);
+  return {
+    ...(body as EventFilter),
+    ...(from && { from: Date.parse(from) }),
+    ...(to && { to: Date.parse(to) }),
+  };
+}
+
+/** Rounds of one request; each takes a few of the queries a Worker may make. */
+const ERASE_ROUNDS = 8;
+const ERASE_BATCH = 2000;
+
 /** Keeps one request within the queries a Worker may make; a larger project takes several. */
 const DELETE_BATCH = 5000;
 const DELETE_ROUNDS = 20;
@@ -141,6 +168,38 @@ export const settingsRoutes: Route[] = [
         if (await storage.deleteProject(id, DELETE_BATCH)) return json({ done: true });
       }
       return json({ done: false });
+    },
+  ],
+  [
+    'POST',
+    'projects/:id/data/search',
+    async (call) => {
+      const [id = ''] = call.params;
+      requireRole(call, id, 'admin');
+      return json(await call.config.storage.countEvents(id, await readFilter(call)));
+    },
+  ],
+  [
+    'POST',
+    'projects/:id/data/delete',
+    async (call) => {
+      const [id = ''] = call.params;
+      requireRole(call, id, 'admin');
+      const filter = await readFilter(call);
+      const total = { events: 0, issues: 0, done: false };
+      for (let round = 0; round < ERASE_ROUNDS && !total.done; round++) {
+        const deleted = await call.config.storage.deleteEvents(id, filter, ERASE_BATCH);
+        total.events += deleted.events;
+        total.issues += deleted.issues;
+        total.done = deleted.done;
+      }
+      if (total.events > 0) {
+        // Never the ID or the text itself: that is what was asked to be forgotten.
+        const by = filter.userId ? 'user ID' : filter.installId ? 'install ID' : 'text';
+        const detail = `${total.events} events found by ${by}, and ${total.issues} issues`;
+        await audit(call, 'data.delete', id, detail);
+      }
+      return json(total);
     },
   ],
   [

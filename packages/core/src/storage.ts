@@ -19,6 +19,18 @@ export interface ProjectLimits {
   samplePercent?: number;
 }
 
+/** Picks the events of one person, or those that say something. Every part given has to match. */
+export interface EventFilter {
+  userId?: string;
+  installId?: string;
+  /** Part of any text in the event, such as its message, a tag or the page address, in any case. */
+  text?: string;
+  /** Received at or after this time. */
+  from?: number;
+  /** Received at or before this time. */
+  to?: number;
+}
+
 export type KeyType = 'ingest' | 'read';
 
 export interface KeyRecord {
@@ -247,6 +259,18 @@ export interface StorageAdapter extends AccountStorage {
    * one call, after the keys, and returns false while some are left: call it again until true.
    */
   deleteProject(projectId: string, limit: number): Promise<boolean>;
+
+  /** How many events of a project match, and in how many issues. */
+  countEvents(projectId: string, filter: EventFilter): Promise<{ events: number; issues: number }>;
+  /**
+   * Deletes up to `limit` matching events. An issue left without events is deleted with them, and
+   * any other takes its message from an event that stays. `done` is false while some may be left.
+   */
+  deleteEvents(
+    projectId: string,
+    filter: EventFilter,
+    limit: number,
+  ): Promise<{ events: number; issues: number; done: boolean }>;
   getUsage(projectId: string, day: Day): Promise<Usage>;
   /**
    * Deletes one batch of old data, and source maps not used since `issuesBefore`. The caller repeats it until less than `limit` is deleted.

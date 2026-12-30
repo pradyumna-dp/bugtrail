@@ -494,6 +494,57 @@ export function runStorageAdapterTests({ name, createStorage }: StorageAdapterTe
       expect((await storage.listIssues(gone.id, { limit: 10 })).items).toEqual([]);
     });
 
+    it('finds and deletes the events of one person', async () => {
+      const [project, other] = [await newProject(), await newProject('Other')];
+      const by = (
+        projectId: string,
+        more: { userId?: string; installId?: string; message?: string },
+        overrides: Overrides = {},
+      ) => {
+        const input = occurrence(projectId, overrides);
+        const { message = 'broken', ...ids } = more;
+        Object.assign(input.event.payload, ids, { error: { type: 'TypeError', message } });
+        input.issue.message = message;
+        return input;
+      };
+      const shared = hexId();
+      const theirs = by(project.id, { userId: 'u1', message: 'No Order 77' }, { issueId: shared });
+      const stays = by(project.id, { userId: 'u2', message: 'No order 78' }, { issueId: shared });
+      const alone = by(project.id, { userId: 'u1', installId: 'i1' });
+      const elsewhere = by(other.id, { userId: 'u1' });
+      for (const input of [theirs, stays, alone, elsewhere]) await record(input);
+      const stored = async (input: RecordEventInput) =>
+        (await storage.getEvent(input.event.id, 'all')) !== null;
+
+      expect(await storage.countEvents(project.id, { userId: 'u1' })).toEqual({
+        events: 2,
+        issues: 2,
+      });
+      expect(await storage.countEvents(project.id, { installId: 'i1' })).toMatchObject({
+        events: 1,
+      });
+      expect(await storage.countEvents(project.id, { text: 'ORDER 77' })).toMatchObject({
+        events: 1,
+      });
+      // The words that hold an event together are not its text.
+      expect(await storage.countEvents(project.id, { text: 'platform' })).toMatchObject({
+        events: 0,
+      });
+      expect(await storage.countEvents(project.id, { userId: 'u1', to: T0 - 1 })).toMatchObject({
+        events: 0,
+      });
+
+      const first = await storage.deleteEvents(project.id, { userId: 'u1' }, 1);
+      expect(first).toMatchObject({ events: 1, done: false });
+      const second = await storage.deleteEvents(project.id, { userId: 'u1' }, 5);
+      expect(second).toMatchObject({ events: 1, done: true });
+      expect(first.issues + second.issues).toBe(1);
+      expect([await stored(theirs), await stored(alone)]).toEqual([false, false]);
+      expect([await stored(stays), await stored(elsewhere)]).toEqual([true, true]);
+      expect(await storage.getIssue(alone.issue.id)).toBeNull();
+      expect(await storage.getIssue(shared)).toMatchObject({ message: 'No order 78' });
+    });
+
     it('deletes the oldest events of all projects to make room', async () => {
       if (!storage.deleteOldestEvents) return;
       const projects = [await newProject(), await newProject('Other')];

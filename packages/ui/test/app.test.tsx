@@ -330,6 +330,27 @@ it('saves the limits of a project and deletes it after its name', async () => {
   expect(window.location.hash).toBe('#/projects');
 });
 
+it('shows what matches before deleting anyone’s events', async () => {
+  let rounds = 0;
+  await open('#/p/p1/settings/data', {
+    'POST projects/p1/data/search': { events: 3, issues: 1 },
+    'POST projects/p1/data/delete': () =>
+      Response.json({ events: 2, issues: 0, done: ++rounds === 2 }),
+  });
+  const value = container.querySelector('input[maxlength="200"]') as HTMLInputElement;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(value, 'u-7');
+    value.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await click(button('Find events'));
+  expect(container.textContent).toContain('3 events in 1 issue match');
+  expect(requests.at(-1)?.body).toEqual({ userId: 'u-7' });
+
+  await click(button('Delete them'));
+  await click(button('Delete for good'));
+  expect(container.textContent).toContain('4 events deleted');
+});
+
 it.each([
   [100_000_000, null, 'Choose what happens when the database is full'],
   [480_000_000, 'refuse', 'so new events are refused'],
