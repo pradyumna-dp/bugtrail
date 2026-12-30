@@ -129,6 +129,7 @@ describe('daily quota', () => {
       stored: 2,
       repeated: 0,
       dropped: 1,
+      sampled: 0,
       maxEventsPerDay: 2,
     });
 
@@ -173,6 +174,7 @@ describe('retention', () => {
     expect(await app.runMaintenance()).toEqual({ events: 1020, issues: 4, complete: true });
     expect(deleteExpired).toHaveBeenCalledTimes(2);
     expect(deleteExpired).toHaveBeenCalledWith({
+      now: NOON,
       eventsBefore: NOON - 7 * DAY,
       issuesBefore: NOON - 14 * DAY,
       limit: 1000,
@@ -248,6 +250,41 @@ describe('retention', () => {
       size = 100;
       vi.setSystemTime(NOON + 120_000);
       expect((await send()).status).toBe(202);
+    });
+  });
+
+  describe('limits of one project', () => {
+    it('uses its daily limit instead of the install one', async () => {
+      await memory.storage.setProjectLimits(projectId, { maxEventsPerDay: 2 });
+      const { send } = start();
+      for (let i = 0; i < 3; i++) await send();
+      expect(await errorCode(await send())).toBe('quota_exceeded');
+      expect(memory.events).toHaveLength(2);
+    });
+
+    it('stores only the sampled share, and tells the SDK all were accepted', async () => {
+      await memory.storage.setProjectLimits(projectId, { samplePercent: 25 });
+      const { app } = start();
+      // The first eight characters of an ID decide: 0 to 99 after the remainder.
+      const ids = ['00000000', '00000018', '00000019', '00000063'];
+      const response = await app.fetch(
+        new Request(`${BASE}/events`, {
+          method: 'POST',
+          headers: { 'x-bugtrail-key': key },
+          body: JSON.stringify({
+            events: ids.map((start) => ({
+              eventId: `${start}-0000-4000-8000-000000000000`,
+              timestamp: new Date().toISOString(),
+              platform: 'web',
+              error: { type: 'Error', message: 'boom' },
+            })),
+          }),
+        }),
+      );
+      expect(response.status).toBe(202);
+      expect(await response.json()).toEqual({ accepted: 4, rejected: [] });
+      expect(memory.events.map((e) => e.id.slice(0, 8))).toEqual(['00000000', '00000018']);
+      expect(memory.usage.sampled).toBe(2);
     });
   });
 

@@ -40,6 +40,7 @@ export async function runMaintenance(config: ResolvedConfig): Promise<Maintenanc
 async function deleteExpiredData(config: ResolvedConfig, now: number): Promise<MaintenanceResult> {
   const { retention, storage } = config;
   const request = {
+    now,
     eventsBefore: now - retention.eventDays * DAY_MS,
     issuesBefore: now - retention.issueDays * DAY_MS,
     limit: BATCH_SIZE,

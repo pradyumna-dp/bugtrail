@@ -309,6 +309,27 @@ it.each([
   else expect(container.textContent).not.toContain('% full');
 });
 
+it('saves the limits of a project and deletes it after its name', async () => {
+  const limits = {
+    limits: { maxEventsPerDay: null, eventDays: 7, samplePercent: null },
+    defaults: { maxEventsPerDay: 5000, eventDays: 30, samplePercent: 100 },
+  };
+  let rounds = 0;
+  await open('#/p/p1/settings/general', {
+    'GET projects/p1/limits': limits,
+    'PUT projects/p1/limits': limits,
+    // Two requests are needed for this one.
+    'DELETE projects/p1': () => Response.json({ done: ++rounds === 2 }),
+  });
+  await click(button('Save limits'));
+  expect(requests.find((r) => r.method === 'PUT')?.body).toEqual(limits.limits);
+
+  await click(button('Delete project'));
+  await click(button('Delete for good'));
+  expect(requests.filter((r) => r.method === 'DELETE')).toHaveLength(2);
+  expect(window.location.hash).toBe('#/projects');
+});
+
 it.each([
   [100_000_000, null, 'Choose what happens when the database is full'],
   [480_000_000, 'refuse', 'so new events are refused'],

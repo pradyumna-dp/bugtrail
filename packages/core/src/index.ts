@@ -41,6 +41,7 @@ export type {
   Page,
   PageRequest,
   Project,
+  ProjectLimits,
   RecordEventInput,
   RecordEventResult,
   SourceMapQuery,

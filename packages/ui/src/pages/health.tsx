@@ -148,7 +148,11 @@ export function HealthPage() {
             icon="circle-alert"
             label="Dropped today"
             value={sum((p) => p.dropped)}
-            note="Over a limit. Approximate."
+            note={
+              sum((p) => p.sampled) > 0
+                ? `Over a limit. ${formatNumber(sum((p) => p.sampled))} more left out by sampling.`
+                : 'Over a limit. Approximate.'
+            }
           />
           <StatTile
             icon="clock"
@@ -172,8 +176,16 @@ export function HealthPage() {
             {data.projects.map((project) => (
               <li key={project.id}>
                 <b>{project.name}</b>
-                <UsageMeter label="New events" used={project.stored} limit={data.maxEventsPerDay} />
-                <UsageMeter label="Repeats" used={project.repeated} limit={data.maxEventsPerDay} />
+                <UsageMeter
+                  label="New events"
+                  used={project.stored}
+                  limit={project.maxEventsPerDay}
+                />
+                <UsageMeter
+                  label="Repeats"
+                  used={project.repeated}
+                  limit={project.maxEventsPerDay}
+                />
               </li>
             ))}
           </ul>

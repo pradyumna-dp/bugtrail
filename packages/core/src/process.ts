@@ -11,9 +11,10 @@ import type { RecordEventResult } from './storage.js';
 export async function processEvent(
   job: EventJob,
   config: ResolvedConfig,
+  maxEventsPerDay: number,
 ): Promise<RecordEventResult> {
   const { projectId, receivedAt } = job;
-  const { maxEventsPerDay, repeatWindowSeconds } = config.limits;
+  const { repeatWindowSeconds } = config.limits;
   // An error in the wrong words is still worth more than none.
   const event = await translateEvent(job.event, projectId, config.storage).catch((error) => {
     config.onError(error);

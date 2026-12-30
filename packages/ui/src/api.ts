@@ -147,7 +147,6 @@ export interface Health {
     forSpace?: number;
   } | null;
   failures: { from: string; count: number }[];
-  maxEventsPerDay: number;
   /** `bytes` is null when the storage cannot tell its size. */
   database: {
     bytes: number | null;
@@ -155,7 +154,21 @@ export interface Health {
     /** Null when the install has not chosen. */
     whenFull: 'delete-oldest' | 'refuse' | null;
   };
-  projects: { id: string; name: string; stored: number; repeated: number; dropped: number }[];
+  projects: {
+    id: string;
+    name: string;
+    maxEventsPerDay: number;
+    stored: number;
+    repeated: number;
+    dropped: number;
+    sampled: number;
+  }[];
+}
+
+export interface ProjectLimits {
+  /** Null follows the install. */
+  limits: Record<'maxEventsPerDay' | 'eventDays' | 'samplePercent', number | null>;
+  defaults: Record<'maxEventsPerDay' | 'eventDays' | 'samplePercent', number>;
 }
 
 export class ApiError extends Error {

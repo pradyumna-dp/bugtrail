@@ -6,6 +6,7 @@ import {
   type Member,
   type Person,
   type Project,
+  type ProjectLimits,
   post,
   type Role,
   type Status,
@@ -560,19 +561,137 @@ function General({ project }: { project: Project }) {
           </div>
         </div>
       </Card>
-      <Card title="Limits and retention">
-        <span className="bt-muted">
-          These apply to every project and are set in <code>bugtrail.config.ts</code>. Deploy after
-          changing them.
-        </span>
-      </Card>
+      <Limits project={project} />
+      <DeleteProject project={project} />
     </>
+  );
+}
+
+const LIMIT_FIELDS = [
+  { id: 'maxEventsPerDay', label: 'Events a day', max: undefined },
+  { id: 'eventDays', label: 'Days to keep events', max: 3650 },
+  { id: 'samplePercent', label: 'Sampling, percent kept', max: 100 },
+] as const;
+
+function Limits({ project }: { project: Project }) {
+  const path = `projects/${project.id}/limits`;
+  const { data, reload } = useGet<ProjectLimits>(path);
+  const notify = useNotify();
+  const { busy, error, run } = useAction();
+  // Only what was typed; the rest shows what is saved.
+  const [typed, setTyped] = useState<Partial<Record<keyof ProjectLimits['limits'], string>>>({});
+  if (!data) return <LoadingCard />;
+  const shown = (id: keyof ProjectLimits['limits']) => typed[id] ?? String(data.limits[id] ?? '');
+
+  return (
+    <Card title="Limits and retention">
+      <form
+        className="app-stack"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void run(async () => {
+            const body = Object.fromEntries(
+              LIMIT_FIELDS.map(({ id }) => [id, shown(id) === '' ? null : Number(shown(id))]),
+            );
+            await call('PUT', path, body);
+            setTyped({});
+            reload();
+            notify('Limits saved. They apply within a minute.');
+          });
+        }}
+      >
+        <span className="bt-muted">
+          Leave a box empty to follow <code>bugtrail.config.ts</code>. With sampling below 100, a
+          rare error may not be stored at all.
+        </span>
+        <div className="app-row">
+          {LIMIT_FIELDS.map(({ id, label, max }) => (
+            <Field key={id} label={label}>
+              <Input
+                type="number"
+                min={1}
+                max={max}
+                placeholder={`${data.defaults[id]}`}
+                value={shown(id)}
+                onChange={(event) => setTyped({ ...typed, [id]: event.target.value })}
+              />
+            </Field>
+          ))}
+        </div>
+        {error && <Banner tone="danger" title={error} />}
+        <div>
+          <Button type="submit" variant="primary" busy={busy}>
+            Save limits
+          </Button>
+        </div>
+      </form>
+    </Card>
+  );
+}
+
+function DeleteProject({ project }: { project: Project }) {
+  const { reloadProjects } = useSession();
+  const notify = useNotify();
+  const { busy, error, run } = useAction();
+  const [asking, setAsking] = useState(false);
+  const [typed, setTyped] = useState('');
+
+  const remove = () =>
+    run(async () => {
+      // A large project is deleted over several requests.
+      let done = false;
+      while (!done) {
+        ({ done } = await call<{ done: boolean }>('DELETE', `projects/${project.id}`, {
+          name: typed,
+        }));
+      }
+      notify(`“${project.name}” was deleted`);
+      navigate(href(['projects']));
+      reloadProjects();
+    });
+
+  return (
+    <Card title="Delete the project">
+      <div className="app-stack">
+        <span className="bt-muted">
+          Removes its errors, keys, source maps and settings. Apps that send to it get an error.
+        </span>
+        <div>
+          <Button variant="danger" onClick={() => setAsking(true)}>
+            Delete project
+          </Button>
+        </div>
+      </div>
+      {asking && (
+        <Dialog
+          title={`Delete “${project.name}”?`}
+          confirmLabel="Delete for good"
+          tone="danger"
+          busy={busy}
+          onConfirm={remove}
+          onClose={() => {
+            setAsking(false);
+            setTyped('');
+          }}
+        >
+          <p>This cannot be undone. Type the name of the project to confirm.</p>
+          <Input
+            aria-label="Name of the project to delete"
+            autoFocus
+            value={typed}
+            onChange={(event) => setTyped(event.target.value)}
+          />
+          {error && <Banner tone="danger" title={error} />}
+        </Dialog>
+      )}
+    </Card>
   );
 }
 
 const ACTIONS: Record<string, string> = {
   'project.create': 'Created the project',
   'project.rename': 'Renamed the project',
+  'project.limits': 'Changed the limits',
   'key.create': 'Created a key',
   'key.revoke': 'Revoked a key',
   'member.add': 'Added someone',

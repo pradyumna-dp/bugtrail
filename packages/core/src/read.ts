@@ -115,9 +115,13 @@ export const readRoutes: Route[] = [
       requireRole(call, id, 'viewer');
       const { limits, storage } = call.config;
       const day = Math.floor(Date.now() / DAY_MS);
-      const usage = await storage.getUsage(id, day);
+      const [usage, own] = await Promise.all([
+        storage.getUsage(id, day),
+        storage.getProjectLimits(id),
+      ]);
       const date = iso(day * DAY_MS).slice(0, 10);
-      return json({ date, ...usage, maxEventsPerDay: limits.maxEventsPerDay });
+      const maxEventsPerDay = own?.maxEventsPerDay ?? limits.maxEventsPerDay;
+      return json({ date, ...usage, maxEventsPerDay });
     },
   ],
   [

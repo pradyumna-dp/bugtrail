@@ -12,11 +12,36 @@ import {
   requireOwner,
   requireRole,
 } from './router.js';
+import type { ProjectLimits } from './storage.js';
 
 const name = z.string().trim().min(1).max(100);
 const role = z.enum(ROLES);
 
 const projectBody = z.object({ name });
+/** Null follows the setting of the whole install. */
+const limitsBody = z.object({
+  maxEventsPerDay: z.int().positive().max(1_000_000_000).nullable(),
+  eventDays: z.int().positive().max(3650).nullable(),
+  samplePercent: z.int().min(1).max(100).nullable(),
+});
+/** Keeps one request within the queries a Worker may make; a larger project takes several. */
+const DELETE_BATCH = 5000;
+const DELETE_ROUNDS = 20;
+
+function limitsView({ config }: Call, own: ProjectLimits) {
+  return {
+    limits: {
+      maxEventsPerDay: own.maxEventsPerDay ?? null,
+      eventDays: own.eventDays ?? null,
+      samplePercent: own.samplePercent ?? null,
+    },
+    defaults: {
+      maxEventsPerDay: config.limits.maxEventsPerDay,
+      eventDays: config.retention.eventDays,
+      samplePercent: 100,
+    },
+  };
+}
 const keyBody = z.object({
   type: z.enum(['ingest', 'read']),
   name,
@@ -66,6 +91,56 @@ export const settingsRoutes: Route[] = [
       await call.config.storage.renameProject(id, body.name);
       await audit(call, 'project.rename', id, body.name);
       return json({ id, name: body.name });
+    },
+  ],
+  [
+    'GET',
+    'projects/:id/limits',
+    async (call) => {
+      const [id = ''] = call.params;
+      requireRole(call, id, 'admin');
+      const own = await call.config.storage.getProjectLimits(id);
+      if (!own) throw notFound();
+      return json(limitsView(call, own));
+    },
+  ],
+  [
+    'PUT',
+    'projects/:id/limits',
+    async (call) => {
+      const [id = ''] = call.params;
+      requireRole(call, id, 'admin');
+      const body = await readBody(call.request, limitsBody);
+      const own = Object.fromEntries(
+        Object.entries(body).filter(([, value]) => value !== null),
+      ) as ProjectLimits;
+      const { storage } = call.config;
+      if (!(await storage.getProjectLimits(id))) throw notFound();
+      await storage.setProjectLimits(id, own);
+      const detail = Object.entries(own).map(([setting, value]) => `${setting} ${value}`);
+      await audit(call, 'project.limits', id, detail.join(', ') || 'back to the defaults');
+      return json(limitsView(call, own));
+    },
+  ],
+  [
+    'DELETE',
+    'projects/:id',
+    async (call) => {
+      const [id = ''] = call.params;
+      requireRole(call, id, 'admin');
+      const body = await readBody(call.request, projectBody);
+      const { storage } = call.config;
+      const [project] = await storage.listProjects([id]);
+      if (!project) throw notFound();
+      if (body.name !== project.name) {
+        throw new HttpError(400, 'wrong_name', 'Type the name of the project to delete it');
+      }
+      // Recorded first, because the person's role in the project goes with it.
+      await audit(call, 'project.delete', id, project.name);
+      for (let round = 0; round < DELETE_ROUNDS; round++) {
+        if (await storage.deleteProject(id, DELETE_BATCH)) return json({ done: true });
+      }
+      return json({ done: false });
     },
   ],
   [

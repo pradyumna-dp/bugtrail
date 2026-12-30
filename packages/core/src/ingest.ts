@@ -6,6 +6,7 @@ import { createFullGate } from './full.js';
 import type { HandlerContext } from './handler.js';
 import { HttpError, json, readTextWithLimit } from './http.js';
 import { isEventJob, processEvent } from './process.js';
+import { cachedProjectLimits, isSampled } from './project-limits.js';
 import type { EventJob } from './queue.js';
 import { createQuotaGate } from './quota.js';
 import { scrubEvent } from './scrub.js';
@@ -44,8 +45,12 @@ export interface Pipeline {
 export function createPipeline(config: ResolvedConfig): Pipeline {
   const { limits, onError, queue, rateLimiter, storage } = config;
   const findKey = cachedKeyLookup(storage, onError);
-  const countDropped = createDropCounter(storage);
-  const quota = createQuotaGate(storage, limits.maxEventsPerDay, onError);
+  const countDropped = createDropCounter((...args) => storage.addDropped(...args));
+  const countSampled = createDropCounter((...args) => storage.addSampled(...args));
+  const projectLimits = cachedProjectLimits(storage, onError);
+  const quota = createQuotaGate(storage, onError);
+  const dailyLimit = async (projectId: string) =>
+    (await projectLimits(projectId)).maxEventsPerDay ?? limits.maxEventsPerDay;
   const isStorageFull = createFullGate(storage, limits, onError);
 
   /** Failures not saved yet. They can only be saved once the database works again. */
@@ -54,7 +59,7 @@ export function createPipeline(config: ResolvedConfig): Pipeline {
   async function process(job: EventJob): Promise<void> {
     let result: RecordEventResult;
     try {
-      result = await processEvent(job, config);
+      result = await processEvent(job, config, await dailyLimit(job.projectId));
     } catch (error) {
       failures += 1;
       throw error;
@@ -109,7 +114,7 @@ export function createPipeline(config: ResolvedConfig): Pipeline {
     // The first event is counted before the body is read, so a flood costs as little as possible.
     await checkRate(1);
     const receivedAt = Date.now();
-    if (await quota.isFull(projectId, receivedAt)) {
+    if (await quota.isFull(projectId, receivedAt, await dailyLimit(projectId))) {
       const untilTomorrow = Math.ceil((DAY_MS - (receivedAt % DAY_MS)) / 1000);
       throw await drop(1, 'quota_exceeded', 'The daily event quota is used up', untilTomorrow);
     }
@@ -122,15 +127,21 @@ export function createPipeline(config: ResolvedConfig): Pipeline {
     const total = events.length + rejected.length;
     if (total > 1) await checkRate(total - 1);
 
+    const { samplePercent } = await projectLimits(projectId);
     const jobs: EventJob[] = [];
+    let sampled = 0;
     for (const { index, event } of events) {
       const result = prepare(event);
       if (typeof result === 'string') rejected.push({ index, problems: [result] });
+      else if (!isSampled(result.eventId, samplePercent)) sampled += 1;
       else jobs.push({ version: 1, projectId, receivedAt, event: result });
     }
+    if (sampled > 0) await inBackground(countSampled(projectId, sampled));
     if (jobs.length > 0 && !(await enqueue(jobs))) await inBackground(processInline(jobs));
 
-    return json({ accepted: jobs.length, rejected }, jobs.length > 0 ? 202 : 400, INGEST_CORS);
+    // A sampled event counts as accepted, so that no SDK sends it again.
+    const accepted = jobs.length + sampled;
+    return json({ accepted, rejected }, accepted > 0 ? 202 : 400, INGEST_CORS);
   }
 
   /**

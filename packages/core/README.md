@@ -64,6 +64,11 @@ counted approximately and shown by the usage endpoint. Someone who copies a key 
 project's quota for the day, and a revoked ingest key can keep working for up to a minute, or an
 hour while the database is down.
 
+**One project**: an admin can give a project its own daily limit, days to keep events and sampling rate, on its
+Settings page; what is left empty follows these settings. Sampling keeps that share of events and counts the rest,
+so a rare error may not be stored at all. A project can also be deleted there, with everything in it except the log
+of changes.
+
 **Database size**: the health page shows how much space the database takes, and warns at 80% of
 `limits.maxDatabaseBytes`. The default is 500 MB, which is what D1 holds on Cloudflare's free plan; on the paid plan,
 set it to `10_000_000_000`.
@@ -81,7 +86,7 @@ are never deleted for space: if they alone fill the database, `delete-oldest` de
 [capacity guide](https://github.com/pradyumna-dp/bugtrail/blob/main/docs/capacity.md) helps you work out the size you need.
 
 **Retention**: call `bugtrail.runMaintenance()` on a schedule. It deletes events 30 days after they
-arrived (`retention.eventDays`) and issues 90 days after they were last seen
+arrived (`retention.eventDays`, or the project's own) and issues 90 days after they were last seen
 (`retention.issueDays`). An issue's `eventCount` still includes its deleted events.
 
 **Scrubbing** removes emails, passwords, tokens and card-like numbers from messages, URLs, stack

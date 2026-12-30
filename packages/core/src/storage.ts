@@ -10,6 +10,15 @@ export interface Project {
   createdAt: number;
 }
 
+/** A project's own settings. What is left out follows the settings of the whole install. */
+export interface ProjectLimits {
+  maxEventsPerDay?: number;
+  /** Events are deleted this many days after they arrived. */
+  eventDays?: number;
+  /** The share of events that is stored, from 1 to 100. */
+  samplePercent?: number;
+}
+
 export type KeyType = 'ingest' | 'read';
 
 export interface KeyRecord {
@@ -81,9 +90,10 @@ export interface RecordEventInput {
  * - `repeated`: it was counted on its issue, but only its ID was kept.
  * - `duplicate`: this event ID was recorded before, so nothing changed.
  * - `over_quota`, `over_repeat_quota`: the day's limit was reached, so nothing changed.
+ * - `no_project`: the project was deleted, so nothing changed.
  */
 export type RecordEventResult =
-  'stored' | 'repeated' | 'duplicate' | 'over_quota' | 'over_repeat_quota';
+  'stored' | 'repeated' | 'duplicate' | 'over_quota' | 'over_repeat_quota' | 'no_project';
 
 export type NewStatusChange = Omit<StatusChange, 'from'> & {
   /** Change the issue only while it has this status. */
@@ -101,10 +111,14 @@ export interface Usage {
   repeated: number;
   /** Approximate: drops are counted in groups, to keep a flood from causing database writes. */
   dropped: number;
+  /** Approximate, like `dropped`: events left out by sampling. */
+  sampled: number;
 }
 
 export interface ExpiryRequest {
-  /** Delete events received before this time. */
+  /** Now, to work out the age limit of a project with its own `eventDays`. */
+  now: number;
+  /** Delete events received before this time, in projects without their own `eventDays`. */
   eventsBefore: number;
   /** Delete issues last seen before this time, unless they still have events. */
   issuesBefore: number;
@@ -220,6 +234,19 @@ export interface StorageAdapter extends AccountStorage {
     input: RecordEventInput,
   ): Promise<{ result: RecordEventResult; issue: IssueState | null }>;
   addDropped(projectId: string, day: Day, count: number): Promise<void>;
+  addSampled(projectId: string, day: Day, count: number): Promise<void>;
+
+  /** Null when there is no such project. */
+  getProjectLimits(projectId: string): Promise<ProjectLimits | null>;
+  /** Replaces all of them. */
+  setProjectLimits(projectId: string, limits: ProjectLimits): Promise<void>;
+  /** Every project that has limits of its own. */
+  listProjectLimits(): Promise<(ProjectLimits & { projectId: string })[]>;
+  /**
+   * Deletes a project and everything in it, except the audit log. Deletes at most `limit` events in
+   * one call, after the keys, and returns false while some are left: call it again until true.
+   */
+  deleteProject(projectId: string, limit: number): Promise<boolean>;
   getUsage(projectId: string, day: Day): Promise<Usage>;
   /**
    * Deletes one batch of old data, and source maps not used since `issuesBefore`. The caller repeats it until less than `limit` is deleted.

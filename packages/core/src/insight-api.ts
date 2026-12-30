@@ -91,8 +91,9 @@ export const insightRoutes: Route[] = [
     async ({ config, who }) => {
       const { limits, queue, storage } = config;
       const now = Date.now();
-      const [projects, usage, failures, maintenance, databaseBytes] = await Promise.all([
+      const [projects, ownLimits, usage, failures, maintenance, databaseBytes] = await Promise.all([
         storage.listProjects(who.projects),
+        storage.listProjectLimits(),
         storage.listUsage(Math.floor(now / DAY_MS)),
         storage.listFailures(Math.floor(now / HOUR_MS) - 7 * 24),
         storage.getMeta(LAST_MAINTENANCE),
@@ -105,7 +106,6 @@ export const insightRoutes: Route[] = [
           from: new Date(hour * HOUR_MS).toISOString(),
           count,
         })),
-        maxEventsPerDay: limits.maxEventsPerDay,
         database: {
           bytes: databaseBytes,
           maxBytes: limits.maxDatabaseBytes,
@@ -116,6 +116,10 @@ export const insightRoutes: Route[] = [
           return {
             id,
             name,
+            maxEventsPerDay:
+              ownLimits.find((row) => row.projectId === id)?.maxEventsPerDay ??
+              limits.maxEventsPerDay,
+            sampled: today?.sampled ?? 0,
             stored: today?.stored ?? 0,
             repeated: today?.repeated ?? 0,
             dropped: today?.dropped ?? 0,
