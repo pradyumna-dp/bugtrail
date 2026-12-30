@@ -88,6 +88,7 @@ function Keys({ project }: { project: Project }) {
   const [type, setType] = useState<Key['type']>('ingest');
   const [name, setName] = useState('');
   const [origins, setOrigins] = useState('');
+  const [apps, setApps] = useState('');
   const [created, setCreated] = useState<(Key & { key: string }) | null>(null);
   const [leaving, setLeaving] = useState<Key | null>(null);
   const [showRevoked, setShowRevoked] = useState(false);
@@ -96,10 +97,12 @@ function Keys({ project }: { project: Project }) {
   function create(event: FormEvent) {
     event.preventDefault();
     void adding.run(async () => {
-      const allowedOrigins = origins.split(/[\s,]+/).filter(Boolean);
-      setCreated(await post(path, { type, name, ...(type === 'ingest' && { allowedOrigins }) }));
+      const list = (text: string) => text.split(/[\s,]+/).filter(Boolean);
+      const limits = { allowedOrigins: list(origins), allowedApps: list(apps) };
+      setCreated(await post(path, { type, name, ...(type === 'ingest' && limits) }));
       setName('');
       setOrigins('');
+      setApps('');
       keys.reload();
     });
   }
@@ -156,12 +159,20 @@ function Keys({ project }: { project: Project }) {
             </Field>
           </div>
           {type === 'ingest' && (
-            <Field
-              label="Web addresses that may use it"
-              help="Such as https://shop.example.com. Separate several with commas. Empty means anywhere."
-            >
-              <Input value={origins} onChange={(event) => setOrigins(event.target.value)} />
-            </Field>
+            <>
+              <Field
+                label="Web addresses that may use it"
+                help="Such as https://shop.example.com. Separate several with commas. Empty means anywhere."
+              >
+                <Input value={origins} onChange={(event) => setOrigins(event.target.value)} />
+              </Field>
+              <Field
+                label="Android apps that may use it"
+                help="Package names, such as com.example.shop. Give the Android app its own key: with a name here, events from anything else are refused."
+              >
+                <Input value={apps} onChange={(event) => setApps(event.target.value)} />
+              </Field>
+            </>
           )}
           {adding.error && <Banner tone="danger" title={adding.error} />}
           <div>
@@ -188,7 +199,11 @@ function Keys({ project }: { project: Project }) {
                         {key.type === 'ingest' ? 'Ingest' : 'Read'} · created{' '}
                         {timeAgo(key.createdAt)}
                         {key.type === 'ingest' &&
-                          ` · ${key.allowedOrigins?.join(', ') ?? 'usable from anywhere'}`}
+                          ` · ${
+                            [...(key.allowedOrigins ?? []), ...(key.allowedApps ?? [])].join(
+                              ', ',
+                            ) || 'usable from anywhere'
+                          }`}
                       </span>
                     </div>
                   </div>

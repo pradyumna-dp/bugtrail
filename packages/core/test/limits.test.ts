@@ -288,6 +288,47 @@ describe('retention', () => {
     });
   });
 
+  it('accepts only the Android apps a key names', async () => {
+    const { key: androidKey } = await createKey(memory.storage, {
+      type: 'ingest',
+      name: 'android',
+      projectIds: [projectId],
+      allowedApps: ['com.example.shop'],
+    });
+    const event = (app?: string) => ({
+      eventId: crypto.randomUUID(),
+      timestamp: new Date().toISOString(),
+      platform: 'android',
+      error: { type: 'Error', message: 'boom' },
+      ...(app && { context: { app } }),
+    });
+    const post = (events: unknown[]) =>
+      start().app.fetch(
+        new Request(`${BASE}/events`, {
+          method: 'POST',
+          headers: { 'x-bugtrail-key': androidKey },
+          body: JSON.stringify({ events }),
+        }),
+      );
+
+    const mixed = await post([event('com.example.shop'), event('com.other'), event()]);
+    expect(mixed.status).toBe(202);
+    expect(await mixed.json()).toMatchObject({
+      accepted: 1,
+      rejected: [{ index: 1 }, { index: 2 }],
+    });
+    expect((await post([event('com.other')])).status).toBe(400);
+    expect(memory.events).toHaveLength(1);
+    await expect(
+      createKey(memory.storage, {
+        type: 'ingest',
+        name: 'x',
+        projectIds: [projectId],
+        allowedApps: ['shop'],
+      }),
+    ).rejects.toThrow('not a package name');
+  });
+
   it('rejects settings that would delete issues before their events', () => {
     expect(() => start({ retention: { eventDays: 30, issueDays: 7 } })).toThrow('issueDays');
   });

@@ -258,6 +258,16 @@ describe('projects and keys', () => {
     await expect(bugtrail('key', 'revoke', id)).rejects.toThrow('revoked before');
   });
 
+  it('limits an ingest key to an Android app', async () => {
+    const bugtrail = start();
+    await bugtrail('migrate');
+    await bugtrail('project', 'create', 'App', '--android-app', 'com.example.shop');
+    const wrong = bugtrail('project', 'create', 'X', '--android-app', 'shop');
+    await expect(wrong).rejects.toThrow('not a package name');
+    await bugtrail('key', 'list');
+    expect(printed.at(-1)).toContain('for com.example.shop');
+  });
+
   it('creates nothing when an origin is wrong', async () => {
     const bugtrail = start();
     await bugtrail('migrate');

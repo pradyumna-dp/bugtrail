@@ -15,12 +15,19 @@ export function isOrigin(value: string): boolean {
   return URL.canParse(value) && new URL(value).origin === value;
 }
 
+/** True for an Android package name, such as "com.example.shop". */
+export function isPackageName(value: string): boolean {
+  return /^[A-Za-z]\w*(\.[A-Za-z]\w*)+$/.test(value) && value.length <= 200;
+}
+
 export interface CreateKeyInput {
   type: KeyType;
   name: string;
   projectIds: string[];
   /** Ingest keys only. Exact origins, such as "https://shop.example.com". */
   allowedOrigins?: string[];
+  /** Ingest keys only. Android package names, such as "com.example.shop". */
+  allowedApps?: string[];
   expiresAt?: number;
 }
 
@@ -44,6 +51,12 @@ export async function createKey(
     }
   }
 
+  for (const app of input.allowedApps ?? []) {
+    if (!isPackageName(app)) {
+      throw new Error(`"${app}" is not a package name; use a form like com.example.shop`);
+    }
+  }
+
   // Keys are long and random, so a plain hash is enough; slow password hashing is not needed.
   const key = `bt_${input.type}_${randomToken()}`;
   const record: KeyRecord = {
@@ -54,6 +67,7 @@ export async function createKey(
     publicKey: input.type === 'ingest' ? key : null,
     projectIds: input.projectIds,
     allowedOrigins: input.allowedOrigins ?? null,
+    allowedApps: input.allowedApps ?? null,
     createdAt: Date.now(),
     expiresAt: input.expiresAt ?? null,
     revokedAt: null,

@@ -238,6 +238,7 @@ const key = {
   name: 'web',
   publicKey: 'bt_ingest_abc',
   allowedOrigins: null,
+  allowedApps: null,
   createdAt: 0,
   revokedAt: null,
 };

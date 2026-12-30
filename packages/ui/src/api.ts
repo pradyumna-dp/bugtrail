@@ -113,6 +113,8 @@ export interface Key {
   /** The key itself. Null for read keys, and for ingest keys made by older versions. */
   publicKey: string | null;
   allowedOrigins: string[] | null;
+  /** Android package names. */
+  allowedApps: string[] | null;
   createdAt: number;
   revokedAt: number | null;
 }

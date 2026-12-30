@@ -48,6 +48,8 @@ export interface KeyRecord {
   projectIds: string[];
   /** Web origins allowed to send with this key. Null means no restriction. */
   allowedOrigins: string[] | null;
+  /** Android package names whose events this key accepts. Null means no restriction. */
+  allowedApps: string[] | null;
   createdAt: number;
   expiresAt: number | null;
   revokedAt: number | null;

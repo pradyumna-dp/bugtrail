@@ -76,6 +76,10 @@ that keeps some takes its title from one of them and counts that much less; the 
 Events still in a queue are stored after the deletion, and an issue whose events had already expired keeps its
 title until it expires.
 
+**Android apps**: an ingest key can name the package names it is for, when you create it. Events that name
+another app, or none, are refused, so give the Android app a key of its own. A package name can be faked: this stops
+casual misuse, and the rate limit and quota stop floods.
+
 **Database size**: the health page shows how much space the database takes, and warns at 80% of
 `limits.maxDatabaseBytes`. The default is 500 MB, which is what D1 holds on Cloudflare's free plan; on the paid plan,
 set it to `10_000_000_000`.

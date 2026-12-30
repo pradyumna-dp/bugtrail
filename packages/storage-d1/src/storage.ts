@@ -69,6 +69,7 @@ interface KeyRow {
   public_key: string | null;
   project_ids: string;
   allowed_origins: string | null;
+  allowed_apps: string | null;
   created_at: number;
   expires_at: number | null;
   revoked_at: number | null;
@@ -120,6 +121,7 @@ const toKey = (row: KeyRow): KeyRecord => ({
   projectIds: JSON.parse(row.project_ids) as string[],
   allowedOrigins:
     row.allowed_origins === null ? null : (JSON.parse(row.allowed_origins) as string[]),
+  allowedApps: row.allowed_apps === null ? null : (JSON.parse(row.allowed_apps) as string[]),
   createdAt: row.created_at,
   expiresAt: row.expires_at,
   revokedAt: row.revoked_at,
@@ -226,8 +228,8 @@ export function d1Storage(db: D1Database): StorageAdapter {
         .prepare(
           `INSERT INTO bugtrail_project_keys
              (id, type, name, key_hash, public_key, project_ids,
-              allowed_origins, created_at, expires_at, revoked_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              allowed_origins, allowed_apps, created_at, expires_at, revoked_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .bind(
           key.id,
@@ -237,6 +239,7 @@ export function d1Storage(db: D1Database): StorageAdapter {
           key.publicKey,
           JSON.stringify(key.projectIds),
           key.allowedOrigins && JSON.stringify(key.allowedOrigins),
+          key.allowedApps && JSON.stringify(key.allowedApps),
           key.createdAt,
           key.expiresAt,
           key.revokedAt,

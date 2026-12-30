@@ -33,6 +33,9 @@ Bugtrail.setUser("u-1882")
 `Bugtrail.getInstallId()` gives the random ID sent with this installation's errors. When someone asks you to delete
 their data and you set no user ID, delete by this ID under Settings > Delete data.
 
+Anyone can take the key out of your app. To stop it being reused by accident or without effort, give the app its own
+ingest key and set its package name on it, under Settings > Keys.
+
 ## What to expect
 
 - A crash is stored on the device and sent when the app next starts. Other error reporters still see it.

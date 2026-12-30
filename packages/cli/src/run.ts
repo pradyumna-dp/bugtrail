@@ -5,6 +5,7 @@ import {
   createProject,
   inviteUser,
   isOrigin,
+  isPackageName,
   type KeyRecord,
   type Project,
   renewInvitation,
@@ -51,6 +52,7 @@ const HELP = `Usage: bugtrail <command>
 Options
   --remote           Use the real database on Cloudflare; without it, the local one
   --origin <origin>  Web origin that may use the ingest key; repeat it for several
+  --android-app <name>  Android package the ingest key is for; repeat it for several
   --type <type>      ingest (default) or read, for key create
   --name <name>      A name to recognise the key by
   --project <id>     The project, when there are several
@@ -67,6 +69,7 @@ interface Options {
   yes: boolean;
   owner: boolean;
   origin: string[];
+  'android-app': string[];
   project?: string | undefined;
   release?: string | undefined;
   type?: string | undefined;
@@ -142,6 +145,7 @@ function parse(args: string[]) {
         yes: { type: 'boolean', short: 'y', default: false },
         owner: { type: 'boolean', default: false },
         origin: { type: 'string', multiple: true, default: [] },
+        'android-app': { type: 'string', multiple: true, default: [] },
         project: { type: 'string' },
         release: { type: 'string' },
         type: { type: 'string' },
@@ -169,6 +173,7 @@ async function manage(
     case 'project create': {
       if (!operand) throw new CliError('Name the project: bugtrail project create "My app"');
       checkOrigins(options.origin);
+      checkApps(options['android-app']);
       const project = await createProject(storage, { name: operand });
       const projectIds = [project.id];
       const ingest = await createKey(storage, {
@@ -176,6 +181,7 @@ async function manage(
         name: options.name ?? 'web',
         projectIds,
         ...(options.origin.length > 0 && { allowedOrigins: options.origin }),
+        ...(options['android-app'].length > 0 && { allowedApps: options['android-app'] }),
       });
       const read = await createKey(storage, { type: 'read', name: 'read', projectIds });
       return output({ project, ingestKey: ingest.key, readKey: read.key, url: url ?? null }, [
@@ -185,7 +191,7 @@ async function manage(
         `Read key, secret:    ${read.key}`,
         '',
         'The read key is not shown again, so save it now.',
-        ...(options.origin.length === 0
+        ...(options.origin.length === 0 && options['android-app'].length === 0
           ? ['Any website can use this ingest key. Limit it by passing --origin.']
           : []),
         '',
@@ -211,13 +217,18 @@ async function manage(
       if (type === 'read' && options.origin.length > 0) {
         throw new CliError('--origin only applies to ingest keys.');
       }
+      if (type === 'read' && options['android-app'].length > 0) {
+        throw new CliError('--android-app only applies to ingest keys.');
+      }
       checkOrigins(options.origin);
+      checkApps(options['android-app']);
       const project = await findProject(storage, options.project);
       const { key, record } = await createKey(storage, {
         type,
         name: options.name ?? type,
         projectIds: [project.id],
         ...(options.origin.length > 0 && { allowedOrigins: options.origin }),
+        ...(options['android-app'].length > 0 && { allowedApps: options['android-app'] }),
       });
       return output({ id: record.id, key }, [
         `Created the ${type} key ${record.id} for "${printable(project.name)}":`,
@@ -362,7 +373,15 @@ function keyLine(key: Omit<KeyRecord, 'hash'>, projectNames: Map<string, string>
   const projects = key.projectIds.map((id) => printable(projectNames.get(id) ?? id)).join(', ');
   const state = key.revokedAt === null ? '' : '  (revoked)';
   const origins = key.allowedOrigins ? `  from ${key.allowedOrigins.join(', ')}` : '';
-  return `${key.id}  ${key.type.padEnd(6)}  ${printable(key.name)}  ${projects}${origins}${state}`;
+  const apps = key.allowedApps ? `  for ${key.allowedApps.join(', ')}` : '';
+  return `${key.id}  ${key.type.padEnd(6)}  ${printable(key.name)}  ${projects}${origins}${apps}${state}`;
+}
+
+function checkApps(apps: string[]): void {
+  const wrong = apps.find((app) => !isPackageName(app));
+  if (wrong !== undefined) {
+    throw new CliError(`"${wrong}" is not a package name. Use a form like com.example.shop`);
+  }
 }
 
 function checkOrigins(origins: string[]): void {

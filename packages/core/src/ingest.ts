@@ -131,7 +131,13 @@ export function createPipeline(config: ResolvedConfig): Pipeline {
     const jobs: EventJob[] = [];
     let sampled = 0;
     for (const { index, event } of events) {
-      const result = prepare(event);
+      const app = event.context?.app;
+      // The Android SDK names the app in every event. It can be faked, so this stops only misuse
+      // by accident or without effort; the rate limit and quota are what stop a flood.
+      const result =
+        key.allowedApps && !(typeof app === 'string' && key.allowedApps.includes(app))
+          ? 'comes from an app this key is not for'
+          : prepare(event);
       if (typeof result === 'string') rejected.push({ index, problems: [result] });
       else if (!isSampled(result.eventId, samplePercent)) sampled += 1;
       else jobs.push({ version: 1, projectId, receivedAt, event: result });

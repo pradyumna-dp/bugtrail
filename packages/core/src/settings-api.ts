@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { ROLES, type User } from './account-storage.js';
 import { inviteUser, normalizeEmail, renewInvitation } from './accounts.js';
-import { createKey, createProject, isOrigin } from './admin.js';
+import { createKey, createProject, isOrigin, isPackageName } from './admin.js';
 import { HttpError, json } from './http.js';
 import {
   audit,
@@ -74,6 +74,10 @@ const keyBody = z.object({
   name,
   allowedOrigins: z
     .array(z.string().refine(isOrigin, 'must be an origin, such as https://shop.example.com'))
+    .max(50)
+    .optional(),
+  allowedApps: z
+    .array(z.string().refine(isPackageName, 'must be a package name, such as com.example.shop'))
     .max(50)
     .optional(),
 });
@@ -219,11 +223,12 @@ export const settingsRoutes: Route[] = [
     async (call) => {
       const [id = ''] = call.params;
       requireRole(call, id, 'admin');
-      const { allowedOrigins, ...body } = await readBody(call.request, keyBody);
+      const { allowedOrigins, allowedApps, ...body } = await readBody(call.request, keyBody);
       const { key, record } = await createKey(call.config.storage, {
         ...body,
         projectIds: [id],
         ...(body.type === 'ingest' && allowedOrigins?.length && { allowedOrigins }),
+        ...(body.type === 'ingest' && allowedApps?.length && { allowedApps }),
       });
       await audit(call, 'key.create', id, `${record.type} key "${record.name}"`);
       const { hash: _hash, ...view } = record;
