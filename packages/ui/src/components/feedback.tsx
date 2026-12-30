@@ -120,6 +120,8 @@ export function Dialog(props: {
   confirmLabel: string;
   tone?: 'primary' | 'danger';
   busy?: boolean;
+  /** True while something is still needed before confirming. */
+  disabled?: boolean;
   onConfirm: () => void;
   onClose: () => void;
 }) {
@@ -145,6 +147,7 @@ export function Dialog(props: {
         <Button
           variant={props.tone ?? 'primary'}
           busy={props.busy ?? false}
+          disabled={props.disabled ?? false}
           onClick={props.onConfirm}
         >
           {props.confirmLabel}

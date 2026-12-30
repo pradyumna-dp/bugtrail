@@ -732,13 +732,16 @@ function DeleteProject({ project }: { project: Project }) {
           confirmLabel="Delete for good"
           tone="danger"
           busy={busy}
+          disabled={typed !== project.name}
           onConfirm={remove}
           onClose={() => {
             setAsking(false);
             setTyped('');
           }}
         >
-          <p>This cannot be undone. Type the name of the project to confirm.</p>
+          <p>
+            This cannot be undone. To confirm, type the project’s name: <b>{project.name}</b>
+          </p>
           <div className="app-gap">
             <Input
               aria-label="Name of the project to delete"

@@ -271,6 +271,15 @@
 .bt-has-icon {
   padding-left: 36px;
 }
+.bt-password > .bt-input {
+  padding-right: 40px;
+}
+.bt-password > .bt-iconbtn {
+  position: absolute;
+  right: 3px;
+  top: 50%;
+  translate: 0 -50%;
+}
 .bt-select > .bt-icon {
   left: auto;
   right: 10px;

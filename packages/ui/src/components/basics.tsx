@@ -225,6 +225,26 @@ interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
   options: readonly Option[];
 }
 
+/** A password box with a button to check what was typed. */
+export function PasswordInput(props: Omit<InputProps, 'type' | 'icon'>) {
+  const [shown, setShown] = useState(false);
+  return (
+    <span className="bt-inwrap bt-password">
+      <Input
+        {...props}
+        type={shown ? 'text' : 'password'}
+        autoCapitalize="none"
+        spellCheck={false}
+      />
+      <IconButton
+        icon={shown ? 'eye-off' : 'eye'}
+        label={shown ? 'Hide password' : 'Show password'}
+        onClick={() => setShown(!shown)}
+      />
+    </span>
+  );
+}
+
 export function Select({ options, ...rest }: SelectProps) {
   return (
     <span className="bt-inwrap bt-select">

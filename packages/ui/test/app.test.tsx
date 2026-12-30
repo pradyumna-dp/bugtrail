@@ -111,6 +111,19 @@ it('shows the login page to someone who is not logged in', async () => {
   expect(container.querySelector('h1')?.textContent).toBe('Log in');
 });
 
+it('shows the password only when asked to', async () => {
+  const denied = () =>
+    Response.json({ error: { code: 'not_logged_in', message: '' } }, { status: 401 });
+  await open('', { 'GET auth/me': denied });
+  const box = container.querySelector('[autocomplete="current-password"]') as HTMLInputElement;
+  const toggle = () => container.querySelector('.bt-password button') as HTMLButtonElement;
+  expect(box.type).toBe('password');
+  await click(toggle());
+  expect([box.type, toggle().getAttribute('aria-label')]).toEqual(['text', 'Hide password']);
+  await click(toggle());
+  expect(box.type).toBe('password');
+});
+
 it('returns to the login page when the session ends', async () => {
   const denied = () =>
     Response.json({ error: { code: 'not_logged_in', message: '' } }, { status: 401 });
@@ -349,6 +362,17 @@ it('saves the limits of a project and deletes it after its name', async () => {
   expect(requests.find((r) => r.method === 'PUT')?.body).toEqual(limits.limits);
 
   await click(button('Delete project'));
+  // Nothing happens until the name of the project is typed.
+  expect(button('Delete for good').disabled).toBe(true);
+  const name = container.querySelector(
+    '[aria-label="Name of the project to delete"]',
+  ) as HTMLInputElement;
+  const heading = container.querySelector('dialog h2')?.textContent ?? '';
+  await act(async () => {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+    setter?.call(name, heading.replace(/^Delete “|”\?$/g, ''));
+    name.dispatchEvent(new Event('input', { bubbles: true }));
+  });
   await click(button('Delete for good'));
   expect(requests.filter((r) => r.method === 'DELETE')).toHaveLength(2);
   expect(window.location.hash).toBe('#/projects');
