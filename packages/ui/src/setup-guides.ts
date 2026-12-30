@@ -41,6 +41,15 @@ export default defineConfig({
   ],
 });
 
+/** What a person pastes into their coding agent. Only the public key goes into it. */
+export const agentPrompt = (url: string, projectId: string, key: string) =>
+  `Set up Bugtrail error tracking in this project.
+Read https://pradyumna-dp.github.io/bugtrail/agents/setup.md and follow it.
+My Bugtrail is at ${url}, the project ID is ${projectId}, and its public ingest key is ${key}.
+Detect which platforms this repository uses, show me your plan, and ask before
+creating cloud resources or changing a database. Never print or commit secret keys.
+Finish by sending a test error from each platform and confirming that it arrived.`;
+
 export const SOURCE_MAP_GUIDE =
   'https://github.com/pradyumna-dp/bugtrail/blob/main/docs/source-maps.md';
 

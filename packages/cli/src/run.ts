@@ -19,6 +19,8 @@ import { readProject, readServiceUrl } from './config.js';
 import type { openDatabase } from './database.js';
 import { deploy } from './deploy.js';
 import { CliError } from './error.js';
+import { init } from './init.js';
+import { addMcp } from './mcp-add.js';
 import { readR8Mapping, readSourceMaps } from './source-maps.js';
 import { printable, type Terminal } from './terminal.js';
 import type { Wrangler } from './wrangler.js';
@@ -41,6 +43,8 @@ const HELP = `Usage: bugtrail <command>
   migrate                        Apply missing migrations to the database
   project create <name>          Create a project with an ingest key and a read key
   project list
+  init                           Add Bugtrail to an existing Cloudflare Worker, on /bugtrail
+  mcp add <agent>                Connect claude, codex or antigravity; --url for the address
   key create --project <id>      Create one more key; --type agent for a coding agent
   key list
   key revoke <key id>
@@ -79,6 +83,7 @@ interface Options {
   allow: string[];
   'read-only': boolean;
   release?: string | undefined;
+  url?: string | undefined;
   type?: string | undefined;
   name?: string | undefined;
 }
@@ -90,7 +95,7 @@ export async function run(args: string[], context: Context): Promise<void> {
   if (values.help || !first) return terminal.print(HELP);
 
   const options: Options = values;
-  const command = ['project', 'key', 'user', 'sourcemaps', 'mappings'].includes(first)
+  const command = ['project', 'key', 'user', 'sourcemaps', 'mappings', 'mcp'].includes(first)
     ? `${first} ${second ?? ''}`.trim()
     : first;
   const operands = command === first ? positionals.slice(1) : rest;
@@ -98,6 +103,14 @@ export async function run(args: string[], context: Context): Promise<void> {
   if (limit === undefined) throw new CliError(`Unknown command "${command}".\n\n${HELP}`);
   if (operands.length > limit) {
     throw new CliError(`Unexpected "${operands[limit]}". Put quotes around a name with spaces.`);
+  }
+
+  // These two work in the folder of an app, which need not be a Bugtrail project.
+  if (command === 'init') return terminal.print(init(context.cwd).join('\n'));
+  if (command === 'mcp add') {
+    const url = options.url ?? readServiceUrl(context.cwd);
+    if (!url) throw new CliError('Give the address of your Bugtrail with --url.');
+    return terminal.print(addMcp(context.cwd, operands[0] ?? '', url).join('\n'));
   }
 
   const project = readProject(context.cwd);
@@ -125,6 +138,8 @@ export async function run(args: string[], context: Context): Promise<void> {
 
 /** Every command, with the most operands it takes. */
 const OPERANDS: Record<string, number> = {
+  init: 0,
+  'mcp add': 1,
   deploy: 0,
   migrate: 0,
   'project create': 1,
@@ -158,6 +173,7 @@ function parse(args: string[]) {
         allow: { type: 'string', multiple: true, default: [] },
         'read-only': { type: 'boolean', default: false },
         release: { type: 'string' },
+        url: { type: 'string' },
         type: { type: 'string' },
         name: { type: 'string' },
       },

@@ -248,7 +248,8 @@ const TOOLS: Tool[] = [
           note: [note, pullRequestUrl].filter(Boolean).join(' ') || null,
         },
       ]);
-      if (made.length === 0) return { changed: false, status, why: 'It has this status already.' };
+      if (made.length === 0)
+        return { changed: false, status, why: 'It has this status already, so no note was saved.' };
       return { changed: true, status };
     },
   }),

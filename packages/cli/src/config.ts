@@ -24,7 +24,11 @@ export function readProject(cwd: string): ProjectConfig {
 
   const config = unstable_readConfig({ config: path });
   const databases = config.d1_databases;
-  const database = databases.find((d) => d.binding === 'DB') ?? databases[0];
+  // In an app that "init" added Bugtrail to, DB may well be the app's own.
+  const database =
+    databases.find((d) => d.binding === 'BUGTRAIL_DB') ??
+    databases.find((d) => d.binding === 'DB') ??
+    databases[0];
   if (!database?.database_name) {
     throw new CliError(`${path} has no D1 database with a database_name.`);
   }

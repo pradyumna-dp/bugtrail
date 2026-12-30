@@ -23,6 +23,7 @@ import { useAction, useGet, useSaved } from '../hooks';
 import { href, navigate } from '../router';
 import { useSession } from '../session';
 import {
+  agentPrompt,
   PLATFORM_IDS,
   SETUP_GUIDES,
   type SetupPlatform,
@@ -191,6 +192,18 @@ export function SetupPage({ project }: { project: Project }) {
   return (
     <div className="app-stack app-narrow">
       {header}
+      <Card title="Let a coding agent do it">
+        <div className="app-stack">
+          <span className="bt-muted">
+            Paste this into Claude Code, Codex or another agent, in your app's folder. Or follow the
+            steps below yourself.
+          </span>
+          <CodeBlock
+            label="Prompt"
+            code={agentPrompt(serviceUrl(), project.id, key.publicKey ?? 'YOUR_INGEST_KEY')}
+          />
+        </div>
+      </Card>
       <SegmentedControl
         label="Your app"
         value={platform}

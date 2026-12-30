@@ -59,7 +59,10 @@ npx bugtrail user invite you@example.com --owner --remote
 ```
 
 `deploy` lists what it will create and asks first. The last command prints a link: open it, choose a password and create
-your first project. Bugtrail then shows you the code for your app.
+your first project. Bugtrail then shows you the code for your app, and a prompt that has your coding agent do it.
+
+To add Bugtrail to a Cloudflare Worker you already have, on the path `/bugtrail`, see
+[the setup guide](docs/agents/setup.md).
 
 ## Connect your app
 
@@ -150,10 +153,6 @@ you already have, or run it on its own, and point every app you own at it.
 ## Coming soon
 
 The goal: any platform, any cloud, any database. The order may change, and there are no dates yet.
-
-**Next**
-
-- Setup from one prompt to your coding agent
 
 **More places to run it**
 

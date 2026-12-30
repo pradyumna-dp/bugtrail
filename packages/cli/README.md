@@ -9,6 +9,8 @@ npx bugtrail user invite you@example.com --owner --remote
 npx bugtrail project create "My app" --origin https://app.example.com --remote
 npx bugtrail key create --name android --android-app com.example.shop --remote
 npx bugtrail mappings upload mapping.txt --release 1.0.0 --remote
+npx bugtrail init                                    # in an existing Worker, adds Bugtrail on /bugtrail
+npx bugtrail-cli mcp add claude --url https://errors.example.com   # in your app's folder
 npx bugtrail issues --remote
 npx bugtrail sourcemaps upload ../my-app/dist --release 1.0.0 --remote
 ```
