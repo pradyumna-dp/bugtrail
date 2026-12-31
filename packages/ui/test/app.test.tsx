@@ -295,6 +295,8 @@ it('has setup code for each platform, and warns when a key cannot work there', a
   });
   expect(container.textContent).toContain('npm install bugtrail-sdk-web');
   expect(container.textContent).toContain('only works on pages at https://a.co');
+  // The prompt for an agent says it too, so that it asks for a second key for a server.
+  expect(container.textContent).toContain('only works in a browser, on https://a.co');
   expect(container.textContent).toContain('(optional)');
   expect(container.textContent).toContain(
     'sourcemaps upload ../your-app/dist --release 1.0.0 --project p1',

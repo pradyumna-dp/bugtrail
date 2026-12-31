@@ -210,6 +210,7 @@ export function SetupPage({ project }: { project: Project }) {
               project.id,
               promptKey.publicKey ?? 'YOUR_INGEST_KEY',
               promptKey.allowedApps,
+              promptKey.allowedOrigins,
             )}
           />
         </div>
