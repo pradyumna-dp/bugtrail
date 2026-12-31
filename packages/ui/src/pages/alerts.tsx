@@ -10,6 +10,7 @@ import {
   Dialog,
   Field,
   Icon,
+  IconButton,
   Input,
   LoadingCard,
   PasswordInput,
@@ -99,14 +100,23 @@ const KINDS: Record<AlertKind, { label: string; service: string; fields: TargetF
         help: 'Usually 465 or 587. The connection is always encrypted.',
         placeholder: '465',
       },
-      { id: 'username', label: 'User name', placeholder: 'you@example.com' },
-      { id: 'password', label: 'Password or key', isSecret: true },
-      { id: 'from', label: 'From', placeholder: 'you@example.com' },
       {
-        id: 'to',
-        label: 'To',
-        help: 'Separate several with commas.',
-        placeholder: 'team@example.com',
+        id: 'username',
+        label: 'User name',
+        help: 'What you log in to the mail server with. For Gmail and most others, your full email address.',
+        placeholder: 'you@example.com',
+      },
+      {
+        id: 'password',
+        label: 'Password or key',
+        help: 'For Gmail, an app password. See the note above.',
+        isSecret: true,
+      },
+      {
+        id: 'from',
+        label: 'From',
+        help: 'The sender people see. Usually the same address as the user name.',
+        placeholder: 'you@example.com',
       },
     ],
   },
@@ -123,14 +133,57 @@ const KINDS: Record<AlertKind, { label: string; service: string; fields: TargetF
 };
 
 const EMAIL_START = { port: '465' };
+const MAX_RECIPIENTS = 5;
+const looksLikeEmail = (text = '') => /^\S+@\S+$/.test(text);
 
-function targetOf(kind: AlertKind, typed: Record<string, string>) {
+function targetOf(kind: AlertKind, typed: Record<string, string>, recipients: string[]) {
   if (kind !== 'email') return Object.fromEntries(Object.entries(typed).filter(([, v]) => v));
-  return {
-    ...typed,
-    port: Number(typed.port),
-    to: (typed.to ?? '').split(/[\s,;]+/).filter(Boolean),
-  };
+  const to = [...new Set(recipients.map((address) => address.trim()).filter(Boolean))];
+  return { ...typed, port: Number(typed.port), to };
+}
+
+/** One box for each address, up to the most a channel may have. */
+function Recipients(props: { value: string[]; onChange: (value: string[]) => void }) {
+  const { value, onChange } = props;
+  return (
+    <fieldset className="app-recipients">
+      <legend>Recipients, up to {MAX_RECIPIENTS}</legend>
+      {value.map((address, i) => (
+        // The boxes have no identity of their own: only their order counts.
+        <div key={i}>
+          <Input
+            type="email"
+            required
+            aria-label={`Email address ${i + 1}`}
+            placeholder="teammate@example.com"
+            value={address}
+            onChange={(event) =>
+              onChange(value.map((old, j) => (j === i ? event.target.value : old)))
+            }
+          />
+          {value.length > 1 && (
+            <IconButton
+              icon="x"
+              label={`Remove address ${i + 1}`}
+              onClick={() => onChange(value.filter((_, j) => j !== i))}
+            />
+          )}
+        </div>
+      ))}
+      <div>
+        {value.length < MAX_RECIPIENTS ? (
+          <Button size="sm" icon="plus" onClick={() => onChange([...value, ''])}>
+            Add another address
+          </Button>
+        ) : (
+          <span className="bt-muted">
+            That is the most for one channel. For more people, use a mailing list.
+          </span>
+        )}
+      </div>
+      <span className="bt-muted">They all see each other’s address in the email.</span>
+    </fieldset>
+  );
 }
 
 export function AlertSettings({ project }: { project: Project }) {
@@ -141,6 +194,7 @@ export function AlertSettings({ project }: { project: Project }) {
   const [kind, setKind] = useState<AlertKind>('slack');
   const [name, setName] = useState('');
   const [typed, setTyped] = useState<Record<string, string>>({});
+  const [recipients, setRecipients] = useState(['']);
   const [includeMessage, setIncludeMessage] = useState(true);
   const [signingSecret, setSigningSecret] = useState<string | null>(null);
   if (!alerts.data) return <LoadingCard />;
@@ -150,6 +204,18 @@ export function AlertSettings({ project }: { project: Project }) {
   function choose(next: AlertKind) {
     setKind(next);
     setTyped(next === 'email' ? EMAIL_START : {});
+    setRecipients(['']);
+  }
+  function change(id: string, value: string) {
+    const next = { ...typed, [id]: value };
+    // The sender is usually the login, so it follows along until someone changes it.
+    if (
+      id === 'username' &&
+      (typed.from ?? '') === (looksLikeEmail(typed.username) ? typed.username : '')
+    ) {
+      next.from = looksLikeEmail(value) ? value : '';
+    }
+    setTyped(next);
   }
   function add(event: FormEvent) {
     event.preventDefault();
@@ -158,7 +224,7 @@ export function AlertSettings({ project }: { project: Project }) {
         kind,
         name,
         includeMessage,
-        target: targetOf(kind, typed),
+        target: targetOf(kind, typed, recipients),
       });
       setSigningSecret(added.signingSecret);
       setName('');
@@ -252,12 +318,13 @@ export function AlertSettings({ project }: { project: Project }) {
                       autoComplete={isSecret ? 'new-password' : 'off'}
                       placeholder={placeholder}
                       value={typed[id] ?? ''}
-                      onChange={(event) => setTyped({ ...typed, [id]: event.target.value })}
+                      onChange={(event) => change(id, event.target.value)}
                     />
                   </Field>
                 );
               })}
             </div>
+            {kind === 'email' && <Recipients value={recipients} onChange={setRecipients} />}
             <div className="app-choice">
               <Checkbox
                 label="Include the error’s message"
@@ -274,7 +341,8 @@ export function AlertSettings({ project }: { project: Project }) {
             </div>
             <Banner title="What leaves Bugtrail, and what is stored">
               Alerts go to {service}, outside your own database. Each one holds the project’s name,
-              the kind of error, the place in your code, the platform, the release and a link
+              the kind of error, the place in your code, the platform, release, environment and
+              time, and a link
               {includeMessage && ', and the error’s message'}. It never holds user IDs, IP addresses
               or stack traces. What you enter here is stored encrypted in your database, with a key
               kept apart from it, and is not shown again, not even to you. Whoever controls your

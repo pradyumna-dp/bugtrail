@@ -27,6 +27,8 @@ export interface Mail {
   to: string[];
   subject: string;
   text: string;
+  /** Shown instead of the text where the mail program can. */
+  html: string;
 }
 
 /** Ports where encryption starts at once. On the others, STARTTLS turns it on, and must work. */
@@ -40,8 +42,16 @@ export class MailError extends Error {
   override name = 'MailError';
 }
 
-/** Sends one plain text email, always encrypted on its way to the mail server. */
-export async function sendMail(connect: Connect, server: MailServer, mail: Mail): Promise<void> {
+/**
+ * Sends one email, always encrypted on its way to the mail server. Returns the addresses the server
+ * refused, if it accepted others.
+ */
+export async function sendMail(
+  connect: Connect,
+  server: MailServer,
+  mail: Mail,
+): Promise<string[]> {
+  const refused: string[] = [];
   let socket: MailSocket | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
@@ -71,7 +81,15 @@ export async function sendMail(connect: Connect, server: MailServer, mail: Mail)
     }
     await logIn(line, features, server);
     await line.ask(`MAIL FROM:<${mail.from}>`, 250);
-    for (const to of mail.to) await line.ask(`RCPT TO:<${to}>`, 250);
+    for (const to of mail.to) {
+      try {
+        await line.ask(`RCPT TO:<${to}>`, 250, 251);
+      } catch (error) {
+        refused.push(to);
+        // One wrong address must not keep the alert from everyone else.
+        if (refused.length === mail.to.length) throw error;
+      }
+    }
     await line.ask('DATA', 354);
     await line.ask(`${compose(mail)}\r\n.`, 250);
     // The email is accepted by now, whatever happens to the goodbye.
@@ -79,6 +97,7 @@ export async function sendMail(connect: Connect, server: MailServer, mail: Mail)
   })();
   try {
     await Promise.race([work, timeout]);
+    return refused;
   } catch (error) {
     if (error instanceof MailError) throw error;
     throw new MailError('Could not connect to the mail server. Check its name and port.');
@@ -145,7 +164,18 @@ async function logIn(line: Line, features: string, { username, password }: MailS
 const domainOf = (address: string) => address.slice(address.lastIndexOf('@') + 1);
 
 /** Everything but ASCII headers is base64, so no text can end the message or add a header. */
-function compose({ from, to, subject, text }: Mail): string {
+function compose({ from, to, subject, text, html }: Mail): string {
+  const boundary = `bugtrail-${crypto.randomUUID()}`;
+  const part = (type: string, content: string) => [
+    `--${boundary}`,
+    `Content-Type: ${type}; charset=utf-8`,
+    'Content-Transfer-Encoding: base64',
+    '',
+    toBase64(new TextEncoder().encode(content.replace(/\r?\n/g, '\r\n'))).replace(
+      /.{76}(?=.)/g,
+      '$&\r\n',
+    ),
+  ];
   return [
     `From: Bugtrail <${from}>`,
     `To: ${to.map((address) => `<${address}>`).join(', ')}`,
@@ -154,13 +184,12 @@ function compose({ from, to, subject, text }: Mail): string {
     `Message-ID: <${crypto.randomUUID()}@${domainOf(from)}>`,
     'Auto-Submitted: auto-generated',
     'MIME-Version: 1.0',
-    'Content-Type: text/plain; charset=utf-8',
-    'Content-Transfer-Encoding: base64',
+    `Content-Type: multipart/alternative;\r\n boundary="${boundary}"`,
     '',
-    toBase64(new TextEncoder().encode(text.replace(/\r?\n/g, '\r\n'))).replace(
-      /.{76}(?=.)/g,
-      '$&\r\n',
-    ),
+    // From the simplest to the one to prefer.
+    ...part('text/plain', text),
+    ...part('text/html', html),
+    `--${boundary}--`,
   ].join('\r\n');
 }
 

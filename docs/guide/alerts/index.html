@@ -104,7 +104,7 @@ known error send nothing. Set it up for each project under <strong>Settings &gt;
 </tr>
 <tr>
 <td><strong>Email</strong></td>
-<td>Anyone, through a mail service you already have</td>
+<td>Up to 5 people, through your own mail service</td>
 <td>An SMTP server, a user name and a password or key</td>
 </tr>
 <tr>
@@ -116,9 +116,12 @@ known error send nothing. Set it up for each project under <strong>Settings &gt;
 <p>After you add a channel, press <strong>Send test</strong>. If an alert does not get through, the channel shows why, and the health
 page points to it. A failed webhook is tried once more after a second; an email is not, because it may have been sent.</p>
 <h3 id="email-with-gmail">Email with Gmail<a class="anchor" href="#email-with-gmail" aria-label="Link to this section">#</a></h3>
-<p>Server <code>smtp.gmail.com</code>, port <code>465</code>. Turn on 2-Step Verification for the account and create an <strong>app password</strong>; your
+<p>Server <code>smtp.gmail.com</code>, port <code>465</code>, and your full Gmail address as the user name. Turn on 2-Step Verification for the account and create an <strong>app password</strong>; your
 normal password does not work. An app password can also read the mailbox, so use a separate account for this. Gmail
 limits how many emails an account may send a day.</p>
+<p>One channel sends to up to five addresses, which see each other. If the mail server refuses one of them, the others still
+get the email, and the channel shows which one it was. The email comes as HTML and as plain text, and loads no pictures
+from anywhere.</p>
 <p>A mail service with a key that can only send is safer. Any service with SMTP works on port 465, 587, 2465, 2525 or 2587.
 The connection is always encrypted; Bugtrail refuses to send a password without that.</p>
 <h3 id="your-own-webhook">Your own webhook<a class="anchor" href="#your-own-webhook" aria-label="Link to this section">#</a></h3>
@@ -135,7 +138,9 @@ The connection is always encrypted; Bugtrail refuses to send a password without 
 <span class="line"><span style="--shiki-light:#024C1A;--shiki-dark:#7EE787">      "message"</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">: </span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF">"Cannot read properties of undefined"</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">,</span></span>
 <span class="line"><span style="--shiki-light:#024C1A;--shiki-dark:#7EE787">      "culprit"</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">: </span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF">"submit (checkout.ts)"</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">,</span></span>
 <span class="line"><span style="--shiki-light:#024C1A;--shiki-dark:#7EE787">      "platform"</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">: </span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF">"web"</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">,</span></span>
-<span class="line"><span style="--shiki-light:#024C1A;--shiki-dark:#7EE787">      "release"</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">: </span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF">"2.4.1"</span></span>
+<span class="line"><span style="--shiki-light:#024C1A;--shiki-dark:#7EE787">      "release"</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">: </span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF">"2.4.1"</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">,</span></span>
+<span class="line"><span style="--shiki-light:#024C1A;--shiki-dark:#7EE787">      "environment"</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">: </span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF">"production"</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">,</span></span>
+<span class="line"><span style="--shiki-light:#024C1A;--shiki-dark:#7EE787">      "seenAt"</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">: </span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF">"2026-12-31T09:59:58.000Z"</span></span>
 <span class="line"><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">    }</span></span>
 <span class="line"><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">  }</span></span>
 <span class="line"><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">}</span></span></code></pre><button type="button" class="copy" data-copy aria-label="Copy the code"></button></div>
@@ -146,7 +151,7 @@ secret that Bugtrail shows once. The message comes from your app&#39;s users, so
 <p>Errors stay in your own database, but an alert goes to another service. Each one holds:</p>
 <ul>
 <li>the project&#39;s name and a link to the issue</li>
-<li>the kind of error, the place in your code, the platform and the release</li>
+<li>the kind of error, the place in your code, the platform, release and environment, and the time</li>
 <li>the error&#39;s message, unless you turn that off for the channel</li>
 </ul>
 <p>It never holds user IDs, install IDs, IP addresses, stack traces, tags or context. Emails, tokens and card-like numbers

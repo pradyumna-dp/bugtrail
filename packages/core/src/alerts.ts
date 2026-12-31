@@ -2,9 +2,9 @@ import { z } from 'zod';
 import {
   type Alert,
   type AlertKind,
+  emailOf,
+  exampleIssue,
   ntfyRequest,
-  plainText,
-  titleOf,
   webhookBody,
 } from './alert-formats.js';
 import type { ResolvedConfig } from './config.js';
@@ -15,6 +15,9 @@ import type { AlertChannel, Issue } from './storage.js';
 const HOUR_MS = 3_600_000;
 const TIMEOUT_MS = 10_000;
 const RETRY_MS = 1000;
+
+/** Enough for a few people. For a team, a mailing list is easier to keep up to date. */
+const MAX_RECIPIENTS = 5;
 
 const mailbox = z.email().max(200);
 
@@ -53,7 +56,10 @@ export function targetSchema(allowPrivateAddresses: boolean) {
       username: z.string().trim().min(1).max(300),
       password: z.string().min(1).max(1000),
       from: mailbox,
-      to: z.array(mailbox).min(1).max(20),
+      to: z
+        .array(mailbox)
+        .min(1)
+        .max(MAX_RECIPIENTS, `can have at most ${MAX_RECIPIENTS} addresses`),
     }),
   } satisfies Record<AlertKind, z.ZodType>;
 }
@@ -131,11 +137,15 @@ export function createAlerts(config: ResolvedConfig) {
     if (channel.kind === 'email') {
       if (!alerts.connect) throw new DeliveryError('Email does not work on this runtime.', false);
       const { host = '', port = 0, username = '', password = '', from = '', to = [] } = target;
-      await sendMail(
+      const settings = `${channel.serviceUrl}/#/p/${channel.projectId}/settings/alerts`;
+      const refused = await sendMail(
         alerts.connect,
         { host, port, username, password },
-        { from, to, subject: titleOf(told), text: `${plainText(told)}\n\n${told.url}\n` },
+        { from, to, ...emailOf(told, channel.name, settings) },
       );
+      if (refused.length > 0) {
+        throw new DeliveryError(`Sent, but the mail server refused ${refused.join(', ')}.`, false);
+      }
       return;
     }
     if (channel.kind === 'ntfy') {
@@ -205,7 +215,7 @@ export function createAlerts(config: ResolvedConfig) {
     },
 
     test: (channel: AlertChannel, project: Alert['project']) =>
-      send(channel, { type: 'test', project, url: linkTo(channel) }),
+      send(channel, { type: 'test', project, url: linkTo(channel), issue: exampleIssue() }),
   };
 }
 

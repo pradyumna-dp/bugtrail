@@ -84,7 +84,9 @@ async function open(hash: string, answers: Answers = {}) {
 /** Lets answers arrive and React show them. */
 const settle = (ms = 20) => act(() => new Promise((resolve) => setTimeout(resolve, ms)));
 const button = (text: string) => {
-  const found = [...container.querySelectorAll('button')].find((b) => b.textContent === text);
+  const found = [...container.querySelectorAll('button')].find(
+    (b) => b.textContent?.trim() === text,
+  );
   if (!found) throw new Error(`No button "${text}" in: ${container.textContent}`);
   return found;
 };
@@ -341,9 +343,19 @@ it('adds an email alert, and says what is stored and what is sent', async () => 
   await set(container.querySelector('form select'), 'email');
   expect(container.textContent).toContain('create an app password');
   const boxes = [...container.querySelectorAll('form input:not([type=checkbox])')];
-  const values = ['me', 'smtp.b.co', '587', 'u', 'pw', 'x@b.co', 'a@b.co, c@b.co'];
+  const values = ['me', 'smtp.b.co', '587', 'x@b.co', 'pw'];
   for (const [i, value] of values.entries()) await set(boxes[i] ?? null, value);
   expect((boxes[4] as HTMLInputElement).type).toBe('password');
+  // The sender follows the login.
+  expect((boxes[5] as HTMLInputElement).value).toBe('x@b.co');
+  const address = (n: number) => container.querySelector(`[aria-label="Email address ${n}"]`);
+  await set(address(1), 'a@b.co');
+  for (let i = 0; i < 4; i++) await click(button('Add another address'));
+  expect(container.textContent).toContain('That is the most for one channel');
+  await set(address(2), 'c@b.co');
+  for (const n of [5, 4, 3]) {
+    await click(container.querySelector(`[aria-label="Remove address ${n}"]`) as HTMLElement);
+  }
   await click(button('Add channel'));
   expect(requests.find(({ method }) => method === 'POST')?.body).toEqual({
     kind: 'email',
@@ -352,7 +364,7 @@ it('adds an email alert, and says what is stored and what is sent', async () => 
     target: {
       host: 'smtp.b.co',
       port: 587,
-      username: 'u',
+      username: 'x@b.co',
       password: 'pw',
       from: 'x@b.co',
       to: ['a@b.co', 'c@b.co'],

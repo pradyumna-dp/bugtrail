@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type Alert, ntfyRequest, webhookBody } from '../src/alert-formats.js';
+import { type Alert, emailOf, ntfyRequest, webhookBody } from '../src/alert-formats.js';
 import { isPublicAddress } from '../src/alerts.js';
 import { seal, unseal } from '../src/seal.js';
 import { type Connect, type MailSocket, sendMail } from '../src/smtp.js';
@@ -43,22 +43,62 @@ describe('messages', () => {
       culprit: 'pay (cart.ts)',
       platform: 'web',
       release: '1.0.0',
+      environment: 'production',
+      seenAt: Date.UTC(2026, 11, 31, 8, 40),
     },
   };
 
   it('gives text from an event no way to call people or place links in Slack and Discord', () => {
-    const { text } = webhookBody('slack', alert) as { text: string };
+    const { text, blocks } = webhookBody('slack', alert) as { text: string; blocks: object[] };
     expect(text.split('\n')).toEqual([
       '*New error in Shop &lt;1&gt;*',
       "`TypeError: '&lt;!channel&gt;' @\u200beveryone [free](https://evil.example)`",
-      '`pay (cart.ts)`',
-      'web · 1.0.0',
+      'Where: `pay (cart.ts)`  Platform: `Web`  Release: `1.0.0`  Environment: `production`',
       `<${alert.url}|Open in Bugtrail>`,
     ]);
+    expect(blocks[1]).toMatchObject({
+      text: {
+        text: "```TypeError: '&lt;!channel&gt;' @\u200beveryone [free](https://evil.example)```",
+      },
+    });
+    expect(blocks[2]).toMatchObject({ fields: { length: 4 } });
+    expect(blocks.at(-1)).toMatchObject({
+      elements: [{ text: 'This error was never seen before.  ·  31 Dec 2026, 08:40 UTC' }],
+    });
     expect(webhookBody('discord', alert)).toMatchObject({
       allowed_mentions: { parse: [] },
-      embeds: [{ title: 'New error in Shop <1>', url: alert.url }],
+      embeds: [
+        {
+          title: 'New error in Shop <1>',
+          url: alert.url,
+          color: 0xc2261c,
+          description: expect.stringContaining("```\nTypeError: '<!channel>' @\u200beveryone"),
+          fields: { length: 4 },
+        },
+      ],
     });
+  });
+
+  it('writes an email that shows text from an event as text, without links or pictures', () => {
+    const settings = 'https://errors.example.com/#/p/p1/settings/alerts';
+    const hostile = structuredClone(alert);
+    Object.assign(hostile.issue ?? {}, {
+      message: '<img src="https://evil.example/x.png"> visit www.evil.example or a@evil.example',
+    });
+    const { subject, text, html } = emailOf(hostile, 'on "call"', settings);
+    expect(subject).toBe(
+      '[Shop <1>] New error: TypeError: <img src="https://evil.example/x.png"> visit www.evil.example or a@evil.example',
+    );
+    expect(html).not.toContain('<img');
+    expect([...html.matchAll(/(?:href|src)="([^"]*)"/g)].map(([, url]) => url)).toEqual([
+      alert.url,
+      settings,
+    ]);
+    // What is left cannot be read as an address by a mail program.
+    for (const body of [html, text]) expect(body).not.toMatch(/evil\.example|:\/\/evil/);
+    expect(html).toContain('on &quot;call&quot;');
+    expect(text).toContain('Environment: production');
+    expect(text).toContain(`Open in Bugtrail: ${alert.url}`);
   });
 
   it('makes a card for Teams, and signed-webhook data for other tools', () => {
@@ -79,7 +119,12 @@ describe('messages', () => {
   it('takes the topic out of an ntfy address, also below a path', () => {
     expect(ntfyRequest('https://ntfy.sh/my-topic', alert)).toMatchObject({
       url: 'https://ntfy.sh/',
-      body: { topic: 'my-topic', title: 'New error in Shop <1>', click: alert.url },
+      body: {
+        topic: 'my-topic',
+        title: 'New error in Shop <1>',
+        priority: 4,
+        actions: [{ action: 'view', url: alert.url }],
+      },
     });
     expect(ntfyRequest('https://a.co/push/t1/', alert)).toMatchObject({
       url: 'https://a.co/push/',
@@ -89,7 +134,12 @@ describe('messages', () => {
 });
 
 /** Plays a mail server: answers each line by its first word, and keeps everything it was told. */
-function mailServer(answers: Record<string, string> = {}, greeting = '220 hi\r\n') {
+function mailServer(
+  answers: Record<string, string> = {},
+  greeting = '220 hi\r\n',
+  /** Answers that change, looked up each time. */
+  changing: { readonly [word: string]: string } = {},
+) {
   const told: string[] = [];
   const opened: unknown[] = [];
   let upgrades = 0;
@@ -127,7 +177,7 @@ function mailServer(answers: Record<string, string> = {}, greeting = '220 hi\r\n
           told.push(text);
           const word = isBody ? 'BODY' : (text.split(' ')[0] ?? '');
           isBody = word === 'DATA';
-          push.enqueue(encode(all[word] ?? '500 what?\r\n'));
+          push.enqueue(encode((word in changing ? changing[word] : all[word]) ?? '500 what?\r\n'));
         },
       }),
       startTls() {
@@ -151,6 +201,7 @@ describe('email', () => {
     to: ['a@example.com', 'b@example.com'],
     subject: 'New error in Größe 🛒 with a name that is rather long to fit on one line',
     text: 'TypeError: x\n.\nDATA\r\nhttps://errors.example.com',
+    html: '<p>Größe 🛒</p>',
   };
 
   it('is sent over an encrypted connection, to everyone, as text', async () => {
@@ -166,10 +217,19 @@ describe('email', () => {
       'RCPT TO:<b@example.com>',
       'DATA',
     ]);
-    const [head = '', body = ''] = (told[6] ?? '').split('\r\n\r\n');
-    expect(Buffer.from(body.replace(/\r\n\.$/, ''), 'base64').toString()).toBe(
-      'TypeError: x\r\n.\r\nDATA\r\nhttps://errors.example.com',
+    const message = told[6] ?? '';
+    const [head = ''] = message.split('\r\n\r\n');
+    const boundary = /boundary="([^"]+)"/.exec(head)?.[1] ?? '';
+    const parts = message.split(`--${boundary}`).slice(1, -1);
+    expect(parts.map((part) => /Content-Type: (\S+);/.exec(part)?.[1])).toEqual([
+      'text/plain',
+      'text/html',
+    ]);
+    const [plain, html] = parts.map((part) =>
+      Buffer.from(part.split('\r\n\r\n')[1] ?? '', 'base64').toString(),
     );
+    expect(plain).toBe('TypeError: x\r\n.\r\nDATA\r\nhttps://errors.example.com');
+    expect(html).toBe(mail.html);
     for (const line of head.split('\r\n')) expect(line.length).toBeLessThanOrEqual(78);
     const subject = head.replace(/\r\n /g, ' ').match(/^Subject: (.*)$/m)?.[1] ?? '';
     const words = [...subject.matchAll(/=\?utf-8\?B\?(.*?)\?=/g)];
@@ -203,6 +263,23 @@ describe('email', () => {
     await sendMail(connect, server, mail);
     expect(told[1]).toBe('AUTH LOGIN');
     expect(told).toContain('DATA');
+  });
+
+  it('reaches everyone else when one address is refused', async () => {
+    let count = 0;
+    const answers = {
+      get RCPT() {
+        count += 1;
+        return count === 1 ? '550 no such user\r\n' : '250 ok\r\n';
+      },
+    };
+    const { connect, told } = mailServer({ RCPT: '' }, undefined, answers);
+    expect(await sendMail(connect, server, mail)).toEqual(['a@example.com']);
+    expect(told).toContain('DATA');
+
+    const none = mailServer({ RCPT: '550 no such user\r\n' });
+    await expect(sendMail(none.connect, server, mail)).rejects.toThrow('550 no such user');
+    expect(none.told).not.toContain('DATA');
   });
 
   it('says what the server said, without the password', async () => {

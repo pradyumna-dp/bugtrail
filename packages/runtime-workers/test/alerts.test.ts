@@ -164,7 +164,10 @@ it('signs a general webhook the standard way', async () => {
   expect(await crypto.subtle.verify('HMAC', key, bytes, new TextEncoder().encode(signed))).toBe(
     true,
   );
-  expect(bodies()[0]).toMatchObject({ type: 'test', data: { project: { name: 'Shop' } } });
+  expect(bodies()[0]).toMatchObject({
+    type: 'test',
+    data: { project: { name: 'Shop' }, issue: { type: 'TypeError', environment: 'production' } },
+  });
 });
 
 it('explains a channel that was stored with another key', async () => {

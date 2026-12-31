@@ -11,7 +11,7 @@ known error send nothing. Set it up for each project under **Settings > Alerts**
 | **Discord**          | A Discord channel                                                                                  | Edit channel > Integrations > Webhooks                                                                   |
 | **Microsoft Teams**  | A channel or chat                                                                                  | A workflow that posts when a webhook request is received. The older connectors were retired by Microsoft |
 | **ntfy**             | Your phone or desktop, open source, on ntfy.sh or your own server                                  | A topic address, and an access token if the topic needs one                                              |
-| **Email**            | Anyone, through a mail service you already have                                                    | An SMTP server, a user name and a password or key                                                        |
+| **Email**            | Up to 5 people, through your own mail service                                                      | An SMTP server, a user name and a password or key                                                        |
 | **Webhook**          | Any other tool, or your own code                                                                   | An `https://` address that takes JSON                                                                    |
 
 After you add a channel, press **Send test**. If an alert does not get through, the channel shows why, and the health
@@ -19,9 +19,13 @@ page points to it. A failed webhook is tried once more after a second; an email 
 
 ### Email with Gmail
 
-Server `smtp.gmail.com`, port `465`. Turn on 2-Step Verification for the account and create an **app password**; your
+Server `smtp.gmail.com`, port `465`, and your full Gmail address as the user name. Turn on 2-Step Verification for the account and create an **app password**; your
 normal password does not work. An app password can also read the mailbox, so use a separate account for this. Gmail
 limits how many emails an account may send a day.
+
+One channel sends to up to five addresses, which see each other. If the mail server refuses one of them, the others still
+get the email, and the channel shows which one it was. The email comes as HTML and as plain text, and loads no pictures
+from anywhere.
 
 A mail service with a key that can only send is safer. Any service with SMTP works on port 465, 587, 2465, 2525 or 2587.
 The connection is always encrypted; Bugtrail refuses to send a password without that.
@@ -43,7 +47,9 @@ Each request is a `POST` with JSON:
       "message": "Cannot read properties of undefined",
       "culprit": "submit (checkout.ts)",
       "platform": "web",
-      "release": "2.4.1"
+      "release": "2.4.1",
+      "environment": "production",
+      "seenAt": "2026-12-31T09:59:58.000Z"
     }
   }
 }
@@ -58,7 +64,7 @@ secret that Bugtrail shows once. The message comes from your app's users, so tre
 Errors stay in your own database, but an alert goes to another service. Each one holds:
 
 - the project's name and a link to the issue
-- the kind of error, the place in your code, the platform and the release
+- the kind of error, the place in your code, the platform, release and environment, and the time
 - the error's message, unless you turn that off for the channel
 
 It never holds user IDs, install IDs, IP addresses, stack traces, tags or context. Emails, tokens and card-like numbers

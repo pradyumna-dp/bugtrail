@@ -298,6 +298,28 @@ kbd {
 .app-row > .bt-field ~ .bt-btn {
   margin-top: 26px;
 }
+.app-recipients {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.app-recipients legend {
+  font-size: 13px;
+  font-weight: 550;
+  margin-bottom: 8px;
+  padding: 0;
+}
+.app-recipients > div {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  max-width: 460px;
+}
+.app-recipients .bt-input {
+  flex: 1;
+}
 /* A checkbox with a name and a line about it. */
 .app-choice {
   display: flex;

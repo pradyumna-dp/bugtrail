@@ -61,7 +61,13 @@ export async function processEvent(
   const alertOf = (type: AlertRequest['type']): AlertRequest => ({
     type,
     projectId,
-    issue: { ...about, platform: event.platform, release: event.release ?? null },
+    issue: {
+      ...about,
+      platform: event.platform,
+      release: event.release ?? null,
+      environment: event.environment ?? null,
+      seenAt: occurredAt,
+    },
   });
   // Also for a duplicate, in case an earlier try stopped between storing the event and this.
   const wasRecorded = result === 'stored' || result === 'repeated' || result === 'duplicate';
