@@ -22,12 +22,24 @@ export function useBugtrail(): BugtrailClient {
   return client;
 }
 
-/** "Price < Cart < App", from the component that failed up to the root. */
+// "at Price (https://a.co/app.js:1:42)", "at main", or "Price@https://a.co/app.js:1:42" in Firefox.
+const COMPONENT = /^([\w$.]+)(?=\s|@|$)/;
+const PLACE = /(?:[a-z][\w+.-]*:\/\/[^/\s]*)?(\/[^\s?#()]*)(?:[?#][^\s()]*?)?:(\d+):(\d+)\)?$/i;
+
+/**
+ * "Price (/app.js:1:42) < main < App (/app.js:1:90)", from the component that failed up to the root.
+ * A build shortens the names, so the server looks up the real ones by place and removes the places.
+ */
 export function componentPath(stack: string | null | undefined): string {
   return (stack ?? '')
     .split('\n')
-    .map((line) => /^\s*(?:at |in )?([\w$.]+)/.exec(line)?.[1])
-    .filter((name) => name !== undefined)
+    .map((line) => {
+      const name = COMPONENT.exec(line.replace(/^\s*(?:at |in )?/, ''))?.[1];
+      const place = PLACE.exec(line);
+      if (!place) return name;
+      return `${name ?? '?'} (${place[1]}:${place[2]}:${place[3]})`;
+    })
+    .filter((component) => component !== undefined)
     .slice(0, MAX_COMPONENTS)
     .join(' < ');
 }

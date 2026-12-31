@@ -93,6 +93,10 @@ const BUILT_FILE = /\.[cm]?js$/i;
 /** How the SDKs write where a cause was thrown: "TypeError: x (submit, https://a.co/app.js:1:42)". */
 const CAUSE_PLACE = / \((?:([^()]*), )?([^()\s]+):(\d+):(\d+)\)$/;
 
+/** How the React SDK writes a component: "Price (/assets/app.js:1:42)", with "?" for no name. */
+const COMPONENT = /^(\S+) \(([^()\s]+):(\d+):(\d+)\)$/;
+const COMPONENT_SEPARATOR = ' < ';
+
 /** Every way to name a file by the end of its path, such as "a/b.js" and "b.js" for "/a/b.js". */
 export function pathEndings(file: string): string[] {
   const parts = file
@@ -102,6 +106,25 @@ export function pathEndings(file: string): string[] {
     .split('/')
     .filter(Boolean);
   return parts.map((_, i) => parts.slice(i).join('/')).slice(-10);
+}
+
+function readComponents({ context }: BugtrailEvent): { name: string; frame: StackFrame }[] {
+  const list = context?.components;
+  if (typeof list !== 'string') return [];
+  return list.split(COMPONENT_SEPARATOR).map((entry) => {
+    const [, name = entry, file, line, column] = COMPONENT.exec(entry) ?? [];
+    return { name, frame: file ? { file, line: Number(line), column: Number(column) } : {} };
+  });
+}
+
+/** Writes the names back without their places, which only served to look the names up. */
+function withComponents(event: BugtrailEvent, components: { name: string }[]): BugtrailEvent {
+  if (components.length === 0) return event;
+  const names = components.map(({ name }) => name).filter((name) => name !== '?');
+  return {
+    ...event,
+    context: { ...event.context, components: names.join(COMPONENT_SEPARATOR) },
+  };
 }
 
 /**
@@ -133,13 +156,16 @@ export async function translateEvent(
       column: Number(column),
     });
   }
+  const components = readComponents(event);
+  const firstComponent = all.length;
+  all.push(...components.map(({ frame }) => frame));
   const wanted = all.flatMap((frame, index) => {
     const files = pathEndings(frame.file ?? '');
     if (!frame.line || !frame.column || !BUILT_FILE.test(files.at(-1) ?? '')) return [];
     // Browsers count columns from 1.
     return [{ index, position: { files, line: frame.line, column: frame.column - 1 } }];
   });
-  if (!release || wanted.length === 0) return event;
+  if (!release || wanted.length === 0) return withComponents(event, components);
 
   const found = await storage.findSourceMapParts({
     projectId,
@@ -163,18 +189,26 @@ export async function translateEvent(
       column: source.column + 1,
     });
   }
-  if (translated.size === 0) return event;
+  const named = withComponents(
+    event,
+    components.map((component, i) => {
+      const source = translated.get(firstComponent + i);
+      // Code outside any function, such as where the app starts, is no component.
+      return source ? { ...component, name: source.function ?? '?' } : component;
+    }),
+  );
+  if (translated.size === 0) return named;
 
-  const root = place && translated.get(all.length - 1);
+  const root = place && translated.get(firstComponent - 1);
   return {
-    ...event,
+    ...named,
     error: {
       ...event.error,
       frames: frames.map((frame, i) => (i < MAX_FRAMES && translated.get(i)) || frame),
     },
     ...(root && {
       context: {
-        ...event.context,
+        ...named.context,
         cause: `${(cause as string).slice(0, place.index)} (${root.function ? `${root.function}, ` : ''}${root.file}:${root.line}:${root.column})`,
       },
     }),
