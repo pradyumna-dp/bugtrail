@@ -145,6 +145,108 @@ describe('capturing', () => {
   });
 });
 
+describe('failed requests', () => {
+  /** The app's own server, next to Bugtrail's. */
+  const answer = (api: () => Promise<Response>) =>
+    server.mockImplementation(async (input) =>
+      String(input).startsWith('https://errors.') ? new Response('{}', { status: 202 }) : api(),
+    );
+  const reported = () =>
+    server.mock.calls
+      .filter(([input]) => String(input).startsWith('https://errors.'))
+      .flatMap(([, init]) => JSON.parse(String(init?.body)).events as SdkEvent[]);
+
+  it('are left alone unless asked for', async () => {
+    answer(respond(503));
+    start();
+    expect(window.fetch).toBe(server);
+    await fetch('https://api.a.co/orders');
+    await client.flush();
+    expect(reported()).toEqual([]);
+  });
+
+  it('are reported with where they were made, and without their query', async () => {
+    answer(respond(503));
+    start({ failedRequests: true });
+    async function loadOrders() {
+      return fetch('https://sam:pw@api.a.co/orders/17?token=secret#x', { method: 'post' });
+    }
+    expect((await loadOrders()).status).toBe(503);
+    await fetch(new URL('/cart?id=1', location.href));
+    await client.flush();
+    expect(reported().map(({ error }) => `${error.type}: ${error.message}`)).toEqual([
+      'FailedRequest: POST api.a.co/orders/17 answered 503',
+      'FailedRequest: GET /cart answered 503',
+    ]);
+    const [first] = reported();
+    expect(first?.error.frames[0]?.function).toContain('loadOrders');
+    expect(first?.context).toMatchObject({
+      request: 'POST https://api.a.co/orders/17',
+      status: 503,
+    });
+    expect(JSON.stringify(reported())).not.toMatch(/secret|sam|pw/);
+  });
+
+  it('are not reported when the answer is below 500, or the address is not wanted', async () => {
+    answer(respond(404));
+    start({ failedRequests: (url) => !url.includes('ads.') });
+    await fetch('https://api.a.co/orders');
+    answer(respond(500));
+    await fetch('https://ads.a.co/banner');
+    await client.flush();
+    expect(reported()).toEqual([]);
+  });
+
+  it('are reported once when there is no answer, also if nobody catches it', async () => {
+    const failure = new TypeError('Failed to fetch');
+    answer(() => Promise.reject(failure));
+    start({ failedRequests: true });
+    await expect(fetch('https://api.a.co/orders')).rejects.toBe(failure);
+    window.dispatchEvent(Object.assign(new Event('unhandledrejection'), { reason: failure }));
+    await client.flush();
+    expect(reported().map(({ error }) => error.message)).toEqual([
+      'GET api.a.co/orders got no answer',
+    ]);
+  });
+
+  it('are expected when the app cancels them or the device is offline', async () => {
+    start({ failedRequests: true });
+    answer(() => Promise.reject(new DOMException('stop', 'AbortError')));
+    await fetch('https://api.a.co/a').catch(() => {});
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    answer(() => Promise.reject(new TypeError('Failed to fetch')));
+    await fetch('https://api.a.co/b').catch(() => {});
+    vi.restoreAllMocks();
+    await client.flush();
+    expect(reported()).toEqual([]);
+  });
+
+  it('are seen in XMLHttpRequest too, until the client is closed', async () => {
+    const { open, send } = XMLHttpRequest.prototype;
+    // Answers at once, without a network.
+    XMLHttpRequest.prototype.send = function () {
+      Object.defineProperty(this, 'status', { value: 502 });
+      this.dispatchEvent(new Event('load'));
+    };
+    const faked = XMLHttpRequest.prototype.send;
+    try {
+      start({ failedRequests: true });
+      const request = new XMLHttpRequest();
+      request.open('get', 'https://api.a.co/legacy');
+      request.send();
+      await client.flush();
+      expect(reported().map(({ error }) => error.message)).toEqual([
+        'GET api.a.co/legacy answered 502',
+      ]);
+      client.close();
+      expect([XMLHttpRequest.prototype.open, XMLHttpRequest.prototype.send]).toEqual([open, faked]);
+      expect(window.fetch).toBe(server);
+    } finally {
+      Object.assign(XMLHttpRequest.prototype, { open, send });
+    }
+  });
+});
+
 describe('delivery', () => {
   it.each<[string, () => Promise<Response>]>([
     ['a server error', respond(500)],

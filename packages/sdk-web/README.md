@@ -61,6 +61,15 @@ stays open. At most 30 events wait in memory; more are dropped.
 Private data is removed on the server, after the event has left the browser. `beforeSend` sees every event first and
 can change it, or drop it by returning null.
 
+**Failed requests, optional:** pass `failedRequests: true` to also report requests of your app that the server failed,
+with a status of 500 or more, or that got no answer. It covers `fetch` and `XMLHttpRequest`, and leaves out query
+strings, bodies, cancelled requests and moments without a connection. An API that is down can cause many errors, which
+count towards the daily limit. To choose by address, pass a function:
+
+```ts
+failedRequests: (url) => url.startsWith('https://api.example.com/'),
+```
+
 **Install ID:** each browser gets a random ID, kept in `localStorage` and sent with its errors. When someone asks
 you to delete their data and you sent no user ID, `bugtrail.getInstallId()` gives the ID to delete by, under
 Settings > Delete data. It is not built from anything about the device. Pass `installId: false` to store none; your
