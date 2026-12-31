@@ -3,6 +3,9 @@
 You are adding [Bugtrail](https://github.com/pradyumna-dp/bugtrail), a self-hosted error tracker, to the project you
 are working in. Follow these steps in order.
 
+Read the whole page. If your web reader gives you only a summary, download the file and read that, for example with
+`curl -sL https://pradyumna-dp.github.io/bugtrail/agents/setup.md`.
+
 ## Rules
 
 - Show your plan and wait for a yes before you create cloud resources, change a database or deploy.
@@ -62,6 +65,17 @@ This prints an ingest key and a read key. Tell the person to save the read key; 
 
 ## 3. Add the SDK to each app
 
+**Servers need their own ingest key.** A key that is limited to web addresses works only in a browser. A server
+(Node.js or a Worker) sends no address, so it is refused with `403 origin_not_allowed`. Make a second key with no
+address:
+
+```sh
+npx bugtrail key create --name server --project <project id> --remote
+```
+
+Without a Bugtrail folder here, ask the person to create it under Settings > Keys, leaving the web addresses empty. An
+ingest key is public, so they may give it to you.
+
 Each SDK's page shows the few lines it needs:
 [web](https://www.npmjs.com/package/bugtrail-sdk-web),
 [React](https://www.npmjs.com/package/bugtrail-sdk-react),
@@ -86,7 +100,23 @@ npx bugtrail-cli mcp add claude --url https://errors.example.com
 ```
 
 Use `codex` or `antigravity` for those. Then the person creates an agent key, under Settings > Keys, and sets it as
-`BUGTRAIL_AGENT_KEY` where they start you.
+`BUGTRAIL_AGENT_KEY` where they start you. An agent key is secret: give them the command and let them run it in their
+own terminal. If they paste the key to you, do not use it; ask them to revoke it and create another.
+
+In PowerShell, which saves it for their Windows user:
+
+```powershell
+[Environment]::SetEnvironmentVariable('BUGTRAIL_AGENT_KEY', [Net.NetworkCredential]::new('', (Read-Host 'Agent key' -AsSecureString)).Password, 'User')
+```
+
+In bash or zsh, for this terminal:
+
+```sh
+printf 'Agent key: ' && read -rs BUGTRAIL_AGENT_KEY && export BUGTRAIL_AGENT_KEY
+```
+
+Then they restart you so that you see it. A desktop app must be quit completely first, and one that does not start
+from a terminal does not see a variable set only there.
 
 ## 5. Check
 
@@ -100,4 +130,5 @@ Errors of this app are in Bugtrail. Look them up with its MCP tools, and follow
 https://pradyumna-dp.github.io/bugtrail/agents/fix.md when fixing one.
 ```
 
-End by saying what you changed, what you checked, and what is left for the person.
+End by saying what you changed, what you checked, and what is left for the person. Say for each of these whether you
+did it, and if not, why: source maps or the R8 mapping, the MCP connection, and the lines in `AGENTS.md`.
