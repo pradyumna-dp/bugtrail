@@ -550,6 +550,7 @@ export function d1Storage(db: D1Database): StorageAdapter {
         run('DELETE FROM bugtrail_issues WHERE project_id = ?1'),
         run('DELETE FROM bugtrail_repeats WHERE project_id = ?1'),
         run('DELETE FROM bugtrail_usage WHERE project_id = ?1'),
+        run('DELETE FROM bugtrail_lost WHERE project_id = ?1'),
         run('DELETE FROM bugtrail_statuses WHERE project_id = ?1'),
         run(`DELETE FROM bugtrail_source_map_parts WHERE map_id IN
                (SELECT id FROM bugtrail_source_maps WHERE project_id = ?1)`),

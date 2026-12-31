@@ -30,6 +30,12 @@ export interface Transport {
 }
 
 /**
+ * Events given up on, by where they were going, until a send that works can say so. Kept here and not
+ * in one transport, because a Worker makes a new one for every request.
+ */
+const lost = new Map<string, { count: number; since: string }>();
+
+/**
  * Sends events one at a time. A failing server gets a few retries with growing waits, then the
  * event is dropped and sending pauses. The queue is capped, so an error loop stays cheap.
  */
@@ -42,26 +48,47 @@ export function createTransport(
   const retryDelays = patient ? RETRY_DELAYS_MS : [500];
   const queue: SdkEvent[] = [];
   let running: Promise<void> | null = null;
+  const route = `${endpoint}\n${key}`;
+
+  function lose(count: number) {
+    if (count === 0) return;
+    const known = lost.get(route);
+    if (known) known.count += count;
+    else lost.set(route, { count, since: new Date().toISOString() });
+  }
 
   async function drain() {
     for (let event = queue.shift(); event; event = queue.shift()) {
       const delivered = await deliver(event);
       if (delivered) continue;
+      lose(1);
       if (patient) await sleep(PAUSE_MS, true);
-      else queue.length = 0;
+      else lose(queue.splice(0).length);
     }
   }
 
-  /** Returns false when the server could not be reached, kept failing or asked us to wait too long. */
+  /**
+   * Returns true once the server has dealt with the event, and false when the server could not be
+   * reached, kept failing or asked us to wait too long.
+   */
   async function deliver(event: SdkEvent): Promise<boolean> {
-    const body = JSON.stringify({ events: [event] });
     for (let attempt = 0; ; attempt++) {
       const offline = options.offline?.();
       if (offline) await offline;
-      const response = await post(body);
+      const dropped = lost.get(route);
+      const told = dropped?.count ?? 0;
+      const response = await post(JSON.stringify({ events: [event], ...(dropped && { dropped }) }));
       const status = response?.status ?? 0;
+      if (response?.ok && dropped) {
+        // More may have been lost while this was on its way.
+        dropped.count -= told;
+        if (dropped.count <= 0) lost.delete(route);
+      }
       // A refusal such as 401 will not change on a retry, so the event is dropped.
-      if (status > 0 && status < 500 && status !== 429) return true;
+      if (status > 0 && status < 500 && status !== 429) {
+        if (!response?.ok) lose(1);
+        return true;
+      }
       const delay = retryDelays[attempt];
       if (delay === undefined || (status === 429 && !patient)) return false;
       // Spread out, so many browsers do not all return at the same moment.
@@ -96,7 +123,7 @@ export function createTransport(
 
   return {
     send(event) {
-      if (queue.length >= MAX_QUEUED) return;
+      if (queue.length >= MAX_QUEUED) return lose(1);
       queue.push(event);
       running ??= drain().finally(() => {
         running = null;

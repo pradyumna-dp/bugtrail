@@ -16,6 +16,7 @@ export function memoryStorage() {
   const issues = new Map<string, Issue>();
   const events: StoredEvent[] = [];
   const usage: Usage = { stored: 0, repeated: 0, dropped: 0, sampled: 0 };
+  const lost: { day: number; platform: string; count: number }[] = [];
   const limits = new Map<string, ProjectLimits>();
   const page = <T>(items: T[]): Page<T> => ({ items, next: null });
 
@@ -50,6 +51,7 @@ export function memoryStorage() {
     addDropped: async (_project, _day, count) => {
       usage.dropped += count;
     },
+    addLost: async (_project, day, platform, count) => void lost.push({ day, platform, count }),
     getUsage: async () => usage,
     addSampled: async (_project, _day, count) => {
       usage.sampled += count;
@@ -77,5 +79,5 @@ export function memoryStorage() {
   };
   // The rest is only used by the API for people, which is tested against a real database.
   const storage = parts as StorageAdapter;
-  return { storage, keys, events, issues, usage };
+  return { storage, keys, events, issues, usage, lost };
 }

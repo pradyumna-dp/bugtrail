@@ -5,7 +5,16 @@
   "type": "object",
   "required": ["events"],
   "properties": {
-    "events": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/event" } }
+    "events": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/event" } },
+    "dropped": {
+      "description": "Events this app gave up on since the last batch that arrived, such as after too many failed tries.",
+      "type": "object",
+      "required": ["count", "since"],
+      "properties": {
+        "count": { "type": "integer", "minimum": 1 },
+        "since": { "type": "string", "format": "date-time", "pattern": "Z$" }
+      }
+    }
   },
   "$defs": {
     "event": {

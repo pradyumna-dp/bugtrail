@@ -23,6 +23,9 @@ export function fill(buckets: number, counts: readonly { bucket: number; count: 
   return data;
 }
 
+/** How many days back the health page counts events that apps gave up on. */
+const LOST_DAYS = 7;
+
 function parseRange(query: URLSearchParams) {
   const days = query.get('days') ?? '14';
   const bucketHours = Object.hasOwn(RANGES, days) ? RANGES[days] : undefined;
@@ -91,14 +94,17 @@ export const insightRoutes: Route[] = [
     async ({ config, who }) => {
       const { limits, queue, storage } = config;
       const now = Date.now();
-      const [projects, ownLimits, usage, failures, maintenance, databaseBytes] = await Promise.all([
-        storage.listProjects(who.projects),
-        storage.listProjectLimits(),
-        storage.listUsage(Math.floor(now / DAY_MS)),
-        storage.listFailures(Math.floor(now / HOUR_MS) - 7 * 24),
-        storage.getMeta(LAST_MAINTENANCE),
-        storage.getDatabaseSize?.() ?? null,
-      ]);
+      const today = Math.floor(now / DAY_MS);
+      const [projects, ownLimits, usage, failures, maintenance, databaseBytes, lost] =
+        await Promise.all([
+          storage.listProjects(who.projects),
+          storage.listProjectLimits(),
+          storage.listUsage(today),
+          storage.listFailures(Math.floor(now / HOUR_MS) - 7 * 24),
+          storage.getMeta(LAST_MAINTENANCE),
+          storage.getDatabaseSize?.() ?? null,
+          storage.listLost(today - LOST_DAYS + 1),
+        ]);
       return json({
         usesQueue: queue !== undefined,
         lastMaintenance: maintenance === null ? null : (JSON.parse(maintenance) as unknown),
@@ -112,17 +118,20 @@ export const insightRoutes: Route[] = [
           whenFull: limits.whenFull ?? null,
         },
         projects: projects.map(({ id, name }) => {
-          const today = usage.find((row) => row.projectId === id);
+          const used = usage.find((row) => row.projectId === id);
           return {
             id,
             name,
             maxEventsPerDay:
               ownLimits.find((row) => row.projectId === id)?.maxEventsPerDay ??
               limits.maxEventsPerDay,
-            sampled: today?.sampled ?? 0,
-            stored: today?.stored ?? 0,
-            repeated: today?.repeated ?? 0,
-            dropped: today?.dropped ?? 0,
+            sampled: used?.sampled ?? 0,
+            stored: used?.stored ?? 0,
+            repeated: used?.repeated ?? 0,
+            dropped: used?.dropped ?? 0,
+            lost: lost
+              .filter((row) => row.projectId === id)
+              .map(({ platform, count }) => ({ platform, count })),
           };
         }),
       });

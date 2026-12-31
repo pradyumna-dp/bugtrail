@@ -5,6 +5,8 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.ThreadLocalRandom;
@@ -89,6 +91,8 @@ final class Sender {
         int status = UNREACHABLE;
         long asked = 0;
         lastTry = now();
+        String lost = store.readLost();
+        body = withLost(body, lost);
         try {
             connection = (HttpURLConnection) new URL(endpoint).openConnection();
             connection.setConnectTimeout(TIMEOUT_MS);
@@ -112,9 +116,29 @@ final class Sender {
         wasUnreachable = status == UNREACHABLE;
         if (status == 429) return Math.min(asked > 0 ? asked : DEFAULT_WAIT_MS, MAX_WAIT_MS);
         // A refusal such as 401 will not change on a retry, so the event is dropped.
-        if (status != UNREACHABLE && status < 500) return 0;
+        if (status != UNREACHABLE && status < 500) {
+            if (status >= 400) store.lose(1);
+            else if (lost != null) store.told(Long.parseLong(lost.substring(0, lost.indexOf(' '))));
+            return 0;
+        }
         int failure = failures++;
         return failure < RETRY_MS.length ? RETRY_MS[failure] : GIVE_UP;
+    }
+
+    /** Adds how many events were dropped to a stored body, which is a JSON object. */
+    static byte[] withLost(byte[] body, String lost) {
+        if (lost == null || body.length == 0 || body[0] != '{') return body;
+        int space = lost.indexOf(' ');
+        String report =
+                "{\"dropped\":{\"count\":"
+                        + lost.substring(0, space)
+                        + ",\"since\":\""
+                        + lost.substring(space + 1)
+                        + "\"},";
+        byte[] start = report.getBytes(StandardCharsets.US_ASCII);
+        byte[] all = Arrays.copyOf(start, start.length + body.length - 1);
+        System.arraycopy(body, 1, all, start.length, body.length - 1);
+        return all;
     }
 
     private void pause(long wait) {

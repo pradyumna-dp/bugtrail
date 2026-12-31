@@ -48,6 +48,49 @@ function start(config: Partial<BugtrailConfig> = {}) {
     );
   return { app, send };
 }
+it('counts what an app says it lost, within reason', async () => {
+  const { app } = start();
+  const send = (dropped: unknown) =>
+    app.fetch(
+      new Request(`${BASE}/events`, {
+        method: 'POST',
+        headers: { 'x-bugtrail-key': key },
+        body: JSON.stringify({
+          events: [
+            {
+              eventId: crypto.randomUUID(),
+              timestamp: new Date().toISOString(),
+              platform: 'android',
+              error: { type: 'Error', message: 'boom' },
+            },
+          ],
+          dropped,
+        }),
+      }),
+    );
+  const today = Math.floor(NOON / 86_400_000);
+  const reports: [unknown, object | null][] = [
+    [
+      { count: 3, since: '2025-12-30T10:00:00Z' },
+      { day: today - 2, count: 3 },
+    ],
+    [
+      { count: 1e9, since: '1999-01-01T00:00:00Z' },
+      { day: today - 30, count: 10_000 },
+    ],
+    [
+      { count: 1, since: '2030-01-01T00:00:00Z' },
+      { day: today, count: 1 },
+    ],
+    [{ count: -1, since: 'yesterday' }, null],
+  ];
+  for (const [report, expected] of reports) {
+    memory.lost.length = 0;
+    expect((await send(report)).status).toBe(202);
+    expect(memory.lost).toEqual(expected ? [{ platform: 'android', ...expected }] : []);
+  }
+});
+
 describe('privacy', () => {
   const sendAs = async (platform: string, settings = {}) => {
     await memory.storage.setProjectLimits(projectId, settings);

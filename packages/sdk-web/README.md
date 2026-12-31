@@ -54,7 +54,8 @@ When the server answers `429`, the SDK waits as long as `Retry-After` asks, up t
 
 A failed send is retried three times with growing waits. Then that event is dropped and sending
 pauses for a minute. Without a connection, events wait until the browser is online again, as long as the page
-stays open. At most 30 events wait in memory; more are dropped.
+stays open. At most 30 events wait in memory; more are dropped. The next event that arrives says how many were dropped
+before it, and the health page shows that.
 
 `flush()` waits up to five seconds for pending events; pass another limit in milliseconds.
 

@@ -177,6 +177,8 @@ export interface Health {
     repeated: number;
     dropped: number;
     sampled: number;
+    /** Events that apps gave up on in the last 7 days, most first. */
+    lost: { platform: string; count: number }[];
   }[];
 }
 

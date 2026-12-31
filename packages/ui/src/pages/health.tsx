@@ -7,6 +7,7 @@ import {
   formatNumber,
   LoadingCard,
   PageHeader,
+  platformName,
   StatTile,
   UsageMeter,
 } from '../components';
@@ -64,7 +65,9 @@ export function HealthPage() {
   // With delete-oldest, staying near the maximum is how it is meant to work.
   const sizeProblem = whenFull === 'delete-oldest' ? full >= 1 : nearlyFull;
 
-  const hasProblem = lost > 0 || cleanupIsLate || sizeProblem;
+  const gaveUp = data.projects.filter((project) => project.lost.length > 0);
+
+  const hasProblem = lost > 0 || gaveUp.length > 0 || cleanupIsLate || sizeProblem;
 
   return (
     <>
@@ -92,6 +95,20 @@ export function HealthPage() {
         >
           The database refused them, most recently in the hour from {exactTime(latest.from)}.
           {data.usesQueue && ' The queue tries each one again for about a day.'}
+        </Banner>
+      )}
+      {gaveUp.length > 0 && (
+        <Banner tone="warning" title="Some errors never arrived from your apps in the last 7 days">
+          {gaveUp
+            .map(({ name, lost }) => {
+              const parts = lost.map(
+                ({ platform, count }) => `${formatNumber(count)} from ${platformName(platform)}`,
+              );
+              return `${name}: ${parts.join(', ')}. `;
+            })
+            .join('')}
+          The apps gave up after several tries, had too many waiting, or were refused. Look for a
+          key that expired, a limit that is too low, or a time when Bugtrail was down.
         </Banner>
       )}
       {bytes !== null && nearlyFull && (

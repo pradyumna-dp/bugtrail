@@ -25,6 +25,7 @@ public class BugtrailClientTest {
     @Rule public final TemporaryFolder temporary = new TemporaryFolder();
 
     private final List<JSONObject> received = new CopyOnWriteArrayList<>();
+    private final List<JSONObject> bodies = new CopyOnWriteArrayList<>();
     private final List<String> keys = new CopyOnWriteArrayList<>();
     private volatile int status = 202;
     private HttpServer server;
@@ -46,6 +47,7 @@ public class BugtrailClientTest {
                     InputStream in = exchange.getRequestBody();
                     for (int n = in.read(buffer); n > 0; n = in.read(buffer)) body.write(buffer, 0, n);
                     String text = new String(body.toByteArray(), StandardCharsets.UTF_8);
+                    bodies.add(new JSONObject(text));
                     received.add(new JSONObject(text).getJSONArray("events").getJSONObject(0));
                     keys.add(exchange.getRequestHeaders().getFirst("X-Bugtrail-Key"));
                     exchange.sendResponseHeaders(status, -1);
@@ -179,6 +181,28 @@ public class BugtrailClientTest {
     }
 
     @Test
+    public void saysOnceHowManyEventsWereLost() throws Exception {
+        status = 401;
+        BugtrailClient client = start(url);
+        client.captureException(new Exception("one"), Collections.emptyMap());
+        client.captureException(new Exception("two"), Collections.emptyMap());
+        client.flush(5000);
+        assertFalse(bodies.get(0).has("dropped"));
+
+        // Also after the app starts again.
+        status = 202;
+        BugtrailClient next = start(url);
+        next.captureException(new Exception("three"), Collections.emptyMap());
+        next.captureException(new Exception("four"), Collections.emptyMap());
+        next.flush(5000);
+        JSONObject dropped = bodies.get(2).getJSONObject("dropped");
+        assertEquals(2, dropped.getInt("count"));
+        assertTrue(dropped.getString("since").matches("\\d{4}-\\d\\d-\\d\\dT[\\d:]{8}\\.\\d{3}Z"));
+        assertEquals("three", received.get(2).getJSONObject("error").getString("message"));
+        assertFalse(bodies.get(3).has("dropped"));
+    }
+
+    @Test
     public void neverThrows() throws Exception {
         File file = temporary.newFile();
         BugtrailClient client =
@@ -203,6 +227,7 @@ public class BugtrailClientTest {
         File[] files = store.list();
         assertEquals(EventStore.MAX_EVENTS, files.length);
         assertTrue(files[files.length - 1].getName().endsWith("104.json"));
+        assertTrue(store.readLost().startsWith("5 "));
 
         store.add("large", new byte[(int) EventStore.MAX_BYTES - 10]);
         assertTrue(store.list().length <= 11);

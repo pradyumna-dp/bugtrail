@@ -41,6 +41,9 @@ export interface Pipeline {
   processJob(job: unknown): Promise<void>;
 }
 
+/** The most that one report may add, because anyone with the public key can send one. */
+const MAX_LOST = 10_000;
+
 /** Where an IP address belongs to a person. From a server, it is only the server's own. */
 const PERSONAL = new Set<Platform>(['web', 'android', 'ios', 'desktop']);
 
@@ -126,7 +129,7 @@ export function createPipeline(config: ResolvedConfig): Pipeline {
       throw await drop(1, 'storage_full', 'The database is full', 3600);
     }
 
-    const { events, rejected } = await readBatch(request, limits);
+    const { events, rejected, dropped } = await readBatch(request, limits);
     const total = events.length + rejected.length;
     if (total > 1) await checkRate(total - 1);
 
@@ -151,6 +154,14 @@ export function createPipeline(config: ResolvedConfig): Pipeline {
     }
     if (sampled > 0) await inBackground(countSampled(projectId, sampled));
     if (jobs.length > 0 && !(await enqueue(jobs))) await inBackground(processInline(jobs));
+
+    const platform = events[0]?.event.platform;
+    if (dropped && platform) {
+      const count = Math.min(dropped.count, MAX_LOST);
+      // The clock of a device can be wrong.
+      const since = Math.min(receivedAt, Math.max(dropped.since, receivedAt - 30 * DAY_MS));
+      await inBackground(storage.addLost(projectId, Math.floor(since / DAY_MS), platform, count));
+    }
 
     // A sampled event counts as accepted, so that no SDK sends it again.
     const accepted = jobs.length + sampled;

@@ -390,6 +390,25 @@ it.each([
   else expect(container.textContent).not.toContain('% full');
 });
 
+it('says which apps gave up on errors', async () => {
+  const today = { maxEventsPerDay: 5000, stored: 0, repeated: 0, dropped: 0, sampled: 0 };
+  await open('#/health', {
+    'GET health': {
+      usesQueue: false,
+      lastMaintenance: null,
+      failures: [],
+      database: { bytes: 1000, maxBytes: 500_000_000, whenFull: 'delete-oldest' },
+      projects: [
+        { id: 'p1', name: 'Shop', ...today, lost: [{ platform: 'web', count: 1200 }] },
+        { id: 'p2', name: 'Quiet', ...today, lost: [] },
+      ],
+    },
+  });
+  expect(container.textContent).toContain('Something needs a look');
+  expect(container.textContent).toContain('Shop: 1,200 from Web. The apps gave up');
+  expect(container.textContent).not.toContain('Quiet:');
+});
+
 it('saves the limits of a project and deletes it after its name', async () => {
   const limits = {
     limits: { maxEventsPerDay: null, eventDays: 7, samplePercent: null },

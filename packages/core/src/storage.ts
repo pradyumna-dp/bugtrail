@@ -270,6 +270,11 @@ export interface StorageAdapter extends AccountStorage {
   addDropped(projectId: string, day: Day, count: number): Promise<void>;
   addSampled(projectId: string, day: Day, count: number): Promise<void>;
 
+  /** Counts events that an app gave up on before they reached the server. */
+  addLost(projectId: string, day: Day, platform: Platform, count: number): Promise<void>;
+  /** Sums them up from this day on. */
+  listLost(fromDay: Day): Promise<{ projectId: string; platform: Platform; count: number }[]>;
+
   /** Null when there is no such project. */
   getProjectLimits(projectId: string): Promise<ProjectLimits | null>;
   /** Replaces all of them. */

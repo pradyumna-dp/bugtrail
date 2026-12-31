@@ -482,6 +482,37 @@ export function runStorageAdapterTests({ name, createStorage }: StorageAdapterTe
       expect(await storage.getProjectLimits(project.id)).toEqual({ eventDays: 90 });
     });
 
+    it('counts events that apps gave up on, by platform', async () => {
+      const [project, gone] = [await newProject(), await newProject('Gone')];
+      const day = Math.floor(T0 / DAY_MS) - 500;
+      await storage.addLost(project.id, day, 'web', 2);
+      await storage.addLost(project.id, day, 'web', 3);
+      await storage.addLost(project.id, day + 1, 'web', 1);
+      await storage.addLost(project.id, day + 1, 'android', 9);
+      await storage.addLost(gone.id, day, 'web', 4);
+      const since = async (from: number, id = project.id) =>
+        (await storage.listLost(from))
+          .filter((row) => row.projectId === id)
+          .map(({ platform, count }) => [platform, count]);
+      expect(await since(day)).toEqual([
+        ['android', 9],
+        ['web', 6],
+      ]);
+      expect(await since(day + 1)).toEqual([
+        ['android', 9],
+        ['web', 1],
+      ]);
+
+      while (!(await storage.deleteProject(gone.id, 10)));
+      await storage.addLost(gone.id, day, 'web', 4);
+      expect(await since(day, gone.id)).toEqual([]);
+      await storage.deleteOldCounts((day + 1) * 24);
+      expect(await since(day)).toEqual([
+        ['android', 9],
+        ['web', 1],
+      ]);
+    });
+
     it('expires events by the age limit of their project', async () => {
       const [usual, short, long] = [await newProject(), await newProject(), await newProject()];
       await storage.setProjectLimits(short.id, { eventDays: 1 });
