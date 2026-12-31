@@ -22,6 +22,14 @@ export interface MailServer {
   password: string;
 }
 
+/** Part of an email. Its HTML shows it with the address "cid:" and the ID. */
+export interface Picture {
+  id: string;
+  name: string;
+  type: string;
+  base64: string;
+}
+
 export interface Mail {
   from: string;
   to: string[];
@@ -29,6 +37,7 @@ export interface Mail {
   text: string;
   /** Shown instead of the text where the mail program can. */
   html: string;
+  pictures?: Picture[];
 }
 
 /** Ports where encryption starts at once. On the others, STARTTLS turns it on, and must work. */
@@ -164,17 +173,16 @@ async function logIn(line: Line, features: string, { username, password }: MailS
 const domainOf = (address: string) => address.slice(address.lastIndexOf('@') + 1);
 
 /** Everything but ASCII headers is base64, so no text can end the message or add a header. */
-function compose({ from, to, subject, text, html }: Mail): string {
-  const boundary = `bugtrail-${crypto.randomUUID()}`;
-  const part = (type: string, content: string) => [
+function compose({ from, to, subject, text, html, pictures = [] }: Mail): string {
+  const choice = `choice-${crypto.randomUUID()}`;
+  const page = `page-${crypto.randomUUID()}`;
+  const lines = (base64: string) => base64.replace(/.{76}(?=.)/g, '$&\r\n');
+  const part = (boundary: string, type: string, content: string) => [
     `--${boundary}`,
     `Content-Type: ${type}; charset=utf-8`,
     'Content-Transfer-Encoding: base64',
     '',
-    toBase64(new TextEncoder().encode(content.replace(/\r?\n/g, '\r\n'))).replace(
-      /.{76}(?=.)/g,
-      '$&\r\n',
-    ),
+    lines(toBase64(new TextEncoder().encode(content.replace(/\r?\n/g, '\r\n')))),
   ];
   return [
     `From: Bugtrail <${from}>`,
@@ -184,12 +192,25 @@ function compose({ from, to, subject, text, html }: Mail): string {
     `Message-ID: <${crypto.randomUUID()}@${domainOf(from)}>`,
     'Auto-Submitted: auto-generated',
     'MIME-Version: 1.0',
-    `Content-Type: multipart/alternative;\r\n boundary="${boundary}"`,
+    `Content-Type: multipart/alternative;\r\n boundary="${choice}"`,
     '',
     // From the simplest to the one to prefer.
-    ...part('text/plain', text),
-    ...part('text/html', html),
-    `--${boundary}--`,
+    ...part(choice, 'text/plain', text),
+    `--${choice}`,
+    `Content-Type: multipart/related;\r\n boundary="${page}"`,
+    '',
+    ...part(page, 'text/html', html),
+    ...pictures.flatMap(({ id, name, type, base64 }) => [
+      `--${page}`,
+      `Content-Type: ${type}; name="${name}"`,
+      'Content-Transfer-Encoding: base64',
+      `Content-ID: <${id}>`,
+      `Content-Disposition: inline; filename="${name}"`,
+      '',
+      lines(base64),
+    ]),
+    `--${page}--`,
+    `--${choice}--`,
   ].join('\r\n');
 }
 

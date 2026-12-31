@@ -85,12 +85,16 @@ describe('messages', () => {
     Object.assign(hostile.issue ?? {}, {
       message: '<img src="https://evil.example/x.png"> visit www.evil.example or a@evil.example',
     });
-    const { subject, text, html } = emailOf(hostile, 'on "call"', settings);
+    const { subject, text, html, pictures } = emailOf(hostile, 'on "call"', settings);
     expect(subject).toBe(
       '[Shop <1>] New error: TypeError: <img src="https://evil.example/x.png"> visit www.evil.example or a@evil.example',
     );
-    expect(html).not.toContain('<img');
-    expect([...html.matchAll(/(?:href|src)="([^"]*)"/g)].map(([, url]) => url)).toEqual([
+    // Only the logo, which is part of the email.
+    expect([...html.matchAll(/<img[^>]* src="([^"]*)"/g)].map(([, src]) => src)).toEqual([
+      `cid:${pictures[0]?.id}`,
+    ]);
+    expect(atob(pictures[0]?.base64 ?? '').slice(1, 4)).toBe('PNG');
+    expect([...html.matchAll(/href="([^"]*)"/g)].map(([, url]) => url)).toEqual([
       alert.url,
       settings,
     ]);
@@ -202,6 +206,7 @@ describe('email', () => {
     subject: 'New error in Größe 🛒 with a name that is rather long to fit on one line',
     text: 'TypeError: x\n.\nDATA\r\nhttps://errors.example.com',
     html: '<p>Größe 🛒</p>',
+    pictures: [{ id: 'p@b', name: 'p.png', type: 'image/png', base64: 'iVBORw0KGgo='.repeat(20) }],
   };
 
   it('is sent over an encrypted connection, to everyone, as text', async () => {
@@ -219,15 +224,20 @@ describe('email', () => {
     ]);
     const message = told[6] ?? '';
     const [head = ''] = message.split('\r\n\r\n');
-    const boundary = /boundary="([^"]+)"/.exec(head)?.[1] ?? '';
-    const parts = message.split(`--${boundary}`).slice(1, -1);
-    expect(parts.map((part) => /Content-Type: (\S+);/.exec(part)?.[1])).toEqual([
-      'text/plain',
-      'text/html',
-    ]);
-    const [plain, html] = parts.map((part) =>
-      Buffer.from(part.split('\r\n\r\n')[1] ?? '', 'base64').toString(),
-    );
+    /** The parts between the lines that one multipart names. */
+    const partsOf = (text: string) => {
+      const boundary = /boundary="([^"]+)"/.exec(text)?.[1] ?? '';
+      return text.split(`--${boundary}`).slice(1, -1);
+    };
+    const contentOf = (part = '') =>
+      Buffer.from(part.split('\r\n\r\n')[1] ?? '', 'base64').toString();
+    const [first, page = ''] = partsOf(message);
+    const [second, picture = ''] = partsOf(page);
+    const plain = contentOf(first);
+    const html = contentOf(second);
+    expect(page).toContain('Content-Type: multipart/related;');
+    expect(picture).toContain('Content-ID: <p@b>');
+    expect(picture).toContain('Content-Disposition: inline');
     expect(plain).toBe('TypeError: x\r\n.\r\nDATA\r\nhttps://errors.example.com');
     expect(html).toBe(mail.html);
     for (const line of head.split('\r\n')) expect(line.length).toBeLessThanOrEqual(78);

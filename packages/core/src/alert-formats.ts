@@ -1,3 +1,5 @@
+import { EMAIL_LOGO } from './email-logo.generated.js';
+import type { Picture } from './smtp.js';
 import type { Issue } from './storage.js';
 
 /** `slack` is also the format of other chat tools, such as Mattermost. */
@@ -297,9 +299,12 @@ export interface Email {
   subject: string;
   text: string;
   html: string;
+  pictures: Picture[];
 }
 
-/** An email that needs no pictures from anywhere, so opening it tells nobody. */
+const LOGO_ID = 'logo@bugtrail';
+
+/** An email that brings its own logo and loads nothing from anywhere, so opening it tells nobody. */
 export function emailOf(alert: Alert, channel: string, settingsUrl: string): Email {
   const { label, color, tint } = LOOKS[alert.type];
   const title = titleOf(alert);
@@ -362,7 +367,7 @@ export function emailOf(alert: Alert, channel: string, settingsUrl: string): Ema
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
 <tr><td style="padding:0 6px 16px">
 <table role="presentation" cellpadding="0" cellspacing="0"><tr>
-<td width="26" height="26" align="center" valign="middle" style="background:#2c5bf2;border-radius:7px;${font};font-size:15px;line-height:26px;font-weight:700;color:#ffffff">B</td>
+<td width="28" height="28" valign="middle"><img src="cid:${LOGO_ID}" width="28" height="28" alt="" style="display:block;border:0"></td>
 <td class="ink" style="padding-left:10px;${font};font-size:16px;font-weight:700;color:#0f1320">Bugtrail</td>
 </tr></table>
 </td></tr>
@@ -391,5 +396,10 @@ ${rows ? `<tr><td class="pad" style="padding:18px 32px 0"><table role="presentat
   const subject = error
     ? `[${alert.project.name}] ${label}: ${oneLine(error).slice(0, 110)}`
     : `[${alert.project.name}] ${title}`;
-  return { subject, text, html };
+  return {
+    subject,
+    text,
+    html,
+    pictures: [{ id: LOGO_ID, name: 'bugtrail.png', type: 'image/png', base64: EMAIL_LOGO }],
+  };
 }

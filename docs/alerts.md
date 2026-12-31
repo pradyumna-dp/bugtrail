@@ -24,8 +24,8 @@ normal password does not work. An app password can also read the mailbox, so use
 limits how many emails an account may send a day.
 
 One channel sends to up to five addresses, which see each other. If the mail server refuses one of them, the others still
-get the email, and the channel shows which one it was. The email comes as HTML and as plain text, and loads no pictures
-from anywhere.
+get the email, and the channel shows which one it was. The email comes as HTML and as plain text. Its logo is part
+of it, so opening one loads nothing from anywhere.
 
 A mail service with a key that can only send is safer. Any service with SMTP works on port 465, 587, 2465, 2525 or 2587.
 The connection is always encrypted; Bugtrail refuses to send a password without that.
