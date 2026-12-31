@@ -925,6 +925,12 @@
 .bt-c-num em {
   display: none;
 }
+.bt-c-num small {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink-muted);
+}
 .bt-c-seen {
   color: var(--ink-muted);
   font-size: 13px;
@@ -1018,6 +1024,10 @@
   }
   .bt-irow .bt-c-num:nth-of-type(4) {
     grid-column: 2;
+  }
+  .bt-c-num small {
+    display: inline;
+    margin-left: 6px;
   }
   .bt-c-num em {
     display: inline;

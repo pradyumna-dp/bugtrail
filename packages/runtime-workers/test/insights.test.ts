@@ -115,3 +115,21 @@ it('reports events that could not be stored, once the database works again', asy
   const { failures } = await viewer.ok('GET', 'health');
   expect(failures.at(-1).count).toBe(2);
 });
+
+it('counts affected users, and forgets one with their data', async () => {
+  const admin = (await t.withRole('admin')).client;
+  const error = { type: 'Error', message: 'Users see this' };
+  await t.sendEvents(
+    { error, userId: 'u1' },
+    { error, userId: 'u1', installId: 'i1' },
+    { error, installId: 'i1' },
+    { error, userId: 'u2' },
+    { error },
+  );
+  const users = async () =>
+    (await viewer.ok('GET', path('issues?text=users see'))).items[0].userCount;
+  expect(await users()).toBe(3);
+  await admin.ok('POST', path('data/delete'), { userId: 'u1' });
+  expect(await users()).toBe(2);
+  await admin.ok('POST', path('data/delete'), { text: 'users see' });
+});

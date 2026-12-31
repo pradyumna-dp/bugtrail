@@ -904,8 +904,10 @@ function DeleteData({ project }: { project: Project }) {
       setAsking(false);
       setFound(null);
       setForm({ ...form, value: '' });
-      notify(`${count(events, 'event')} deleted`);
+      notify(events > 0 ? `${count(events, 'event')} deleted` : 'Forgotten');
     });
+  // The count of affected users outlives events, and holds a hash of the ID.
+  const canForget = form.by !== 'text' && !form.from && !form.to;
 
   return (
     <Card title="Delete someone’s data">
@@ -965,13 +967,22 @@ function DeleteData({ project }: { project: Project }) {
         <div className="app-stack app-gap">
           <b>
             {found.events === 0
-              ? 'No events match'
+              ? canForget
+                ? 'No events match, but issues may still count this person'
+                : 'No events match'
               : `${count(found.events, 'event')} in ${count(found.issues, 'issue')} match`}
           </b>
           {found.events > 0 && (
             <div>
               <Button variant="danger" onClick={() => setAsking(true)}>
                 Delete them
+              </Button>
+            </div>
+          )}
+          {found.events === 0 && canForget && (
+            <div>
+              <Button busy={busy} onClick={remove}>
+                Forget this ID
               </Button>
             </div>
           )}

@@ -342,6 +342,7 @@ describe('projects and keys', () => {
         receivedAt: Date.UTC(2026, 0, 2, 3, 4),
         payload: { eventId, timestamp: '2026-01-02T03:04:00Z', platform: 'web', error },
       },
+      person: null,
       contentHash: null,
       repeatWindowMs: 0,
       maxEventsPerDay: 10,

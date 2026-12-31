@@ -29,6 +29,7 @@ const issue = {
   firstSeen: '2026-01-01T00:00:00Z',
   lastSeen: '2026-01-01T00:00:00Z',
   eventCount: 1284903,
+  userCount: 2041,
   trend: Array(14).fill(1),
 };
 const status = (id: string, label: string) => ({

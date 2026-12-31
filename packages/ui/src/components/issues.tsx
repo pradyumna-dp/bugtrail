@@ -155,6 +155,11 @@ export function IssueList(props: IssueListProps) {
               <span role="cell" className="bt-c-num">
                 {formatNumber(issue.eventCount)}
                 <em> events</em>
+                {issue.userCount > 0 && (
+                  <small>
+                    {formatNumber(issue.userCount)} {issue.userCount === 1 ? 'user' : 'users'}
+                  </small>
+                )}
               </span>
               <span role="cell" className="bt-c-num bt-c-seen">
                 {props.formatTime(issue.lastSeen)}

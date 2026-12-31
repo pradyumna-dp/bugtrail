@@ -44,6 +44,7 @@ export function runStorageAdapterTests({ name, createStorage }: StorageAdapterTe
       release?: string;
       maxEventsPerDay?: number;
       contentHash?: string;
+      person?: string;
     }
 
     function occurrence(projectId: string, overrides: Overrides = {}): RecordEventInput {
@@ -72,6 +73,7 @@ export function runStorageAdapterTests({ name, createStorage }: StorageAdapterTe
             tags: { feature: 'checkout' },
           },
         },
+        person: overrides.person ?? null,
         maxEventsPerDay: overrides.maxEventsPerDay ?? 1000,
         contentHash: overrides.contentHash ?? null,
         repeatWindowMs: 60_000,
@@ -222,6 +224,7 @@ export function runStorageAdapterTests({ name, createStorage }: StorageAdapterTe
         firstSeen: T0,
         lastSeen: T0,
         eventCount: 1,
+        userCount: 0,
       });
       expect(await storage.getEvent(input.event.id, [project.id])).toEqual({
         ...input.event,
@@ -593,6 +596,38 @@ export function runStorageAdapterTests({ name, createStorage }: StorageAdapterTe
         message: 'No order 78',
         eventCount: 1,
       });
+    });
+
+    it('counts each person an issue affected once, and can forget them', async () => {
+      const [project, other] = [await newProject(), await newProject('Other')];
+      const [issueId, second, elsewhere] = [hexId(), hexId(), hexId()];
+      const on = (id: string, person?: string, more: Overrides = {}) =>
+        occurrence(id === elsewhere ? other.id : project.id, {
+          issueId: id,
+          ...(person && { person }),
+          ...more,
+        });
+      const people = async (id: string) => (await storage.getIssue(id))?.userCount;
+      const first = on(issueId, 'ada');
+      for (const input of [first, first, on(issueId, 'ada'), on(issueId, 'bo'), on(issueId)]) {
+        await record(input);
+      }
+      // A repeat is not stored, but still says who was affected.
+      await record(on(issueId, 'cy', { contentHash: 'same' }));
+      expect(await record(on(issueId, 'di', { contentHash: 'same' }))).toBe('repeated');
+      await record(on(second, 'ada'));
+      await record(on(elsewhere, 'ada'));
+      expect(await people(issueId)).toBe(4);
+      expect(await record(on(issueId, 'ed', { maxEventsPerDay: 1 }))).toBe('over_quota');
+      expect(await people(issueId)).toBe(4);
+
+      await storage.forgetPerson(project.id, 'ada');
+      await storage.forgetPerson(project.id, 'nobody');
+      expect([await people(issueId), await people(second), await people(elsewhere)]).toEqual([
+        3, 0, 1,
+      ]);
+      await record(on(issueId, 'ada'));
+      expect(await people(issueId)).toBe(4);
     });
 
     it('deletes the oldest events of all projects to make room', async () => {

@@ -153,6 +153,7 @@ for (const example of EXAMPLES) {
             tags: { feature: 'checkout', region: 'eu-west' },
           },
         },
+        person: `person-${(sequence * 31) % 400}`,
         contentHash: null,
         repeatWindowMs: 0,
         maxEventsPerDay: 100_000,

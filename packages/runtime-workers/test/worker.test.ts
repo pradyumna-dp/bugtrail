@@ -82,6 +82,7 @@ it('deletes expired data on its schedule', async () => {
   const error = { type: 'Error', message: 'old' };
   await storage.recordEvent({
     contentHash: null,
+    person: null,
     repeatWindowMs: 0,
     issue: { id: 'old-issue', fingerprint: 'old', culprit: null, ...error },
     event: {

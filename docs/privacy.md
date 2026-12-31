@@ -19,6 +19,8 @@ less of it.
 - An IP address is only kept for errors from browsers and devices. For a server, it would be the server's own.
 - Everyone who can open the project sees these values, and so does anyone with a read key. Coding agents that connect
   over MCP do not.
+- To count affected users, each issue keeps a hash of the user ID, or of the install ID when there is none, until the
+  issue is deleted. Deleting someone's data without dates removes theirs.
 - Events are deleted after `retention.eventDays`, 30 days by default.
 - To answer a request to erase someone's data, use Settings > Delete data. It finds events by user ID, by install ID, or
   by text such as an IP address.

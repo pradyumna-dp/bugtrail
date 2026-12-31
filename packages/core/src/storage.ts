@@ -88,6 +88,8 @@ export interface Issue extends NewIssue {
   firstSeen: number;
   lastSeen: number;
   eventCount: number;
+  /** How many different people it happened to, as far as events say who they were. */
+  userCount: number;
 }
 
 export interface StoredEvent {
@@ -103,6 +105,8 @@ export interface StoredEvent {
 export interface RecordEventInput {
   issue: NewIssue;
   event: Omit<StoredEvent, 'issueId'>;
+  /** Stands for whoever the event happened to, to count each of them once. Null when unknown. */
+  person: string | null;
   /**
    * Identifies the event's content, without its ID and time. An event is a repeat when the project
    * stored one with the same hash within the window. Null turns repeats off for this event.
@@ -289,6 +293,8 @@ export interface StorageAdapter extends AccountStorage {
     filter: EventFilter,
     limit: number,
   ): Promise<{ events: number; issues: number; done: boolean }>;
+  /** Forgets that this person was affected, in every issue of the project. */
+  forgetPerson(projectId: string, person: string): Promise<void>;
   getUsage(projectId: string, day: Day): Promise<Usage>;
   /**
    * Deletes one batch of old data, and source maps not used since `issuesBefore`. The caller repeats it until less than `limit` is deleted.

@@ -54,6 +54,8 @@ export interface Issue {
   firstSeen: string;
   lastSeen: string;
   eventCount: number;
+  /** People it happened to, or 0 when no event says who it was. */
+  userCount: number;
   /** Events on each of the last 14 days. */
   trend: number[];
 }

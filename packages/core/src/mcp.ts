@@ -89,6 +89,7 @@ const issueView = (issue: Issue) => ({
   status: issue.status,
   platform: issue.platform,
   events: issue.eventCount,
+  usersAffected: issue.userCount,
   firstSeen: iso(issue.firstSeen),
   lastSeen: iso(issue.lastSeen),
   firstRelease: issue.firstRelease,

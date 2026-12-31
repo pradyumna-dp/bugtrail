@@ -41,6 +41,7 @@ export function memoryStorage() {
         firstSeen: event.occurredAt,
         lastSeen: event.occurredAt,
         eventCount: (known?.eventCount ?? 0) + 1,
+        userCount: 0,
       });
       events.push({ ...event, issueId: issue.id });
       usage.stored += 1;

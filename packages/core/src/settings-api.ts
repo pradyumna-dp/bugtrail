@@ -3,6 +3,7 @@ import { ROLES, type User } from './account-storage.js';
 import { inviteUser, normalizeEmail, renewInvitation } from './accounts.js';
 import { createKey, createProject, isOrigin, isPackageName } from './admin.js';
 import { HttpError, json } from './http.js';
+import { personOf } from './people.js';
 import {
   audit,
   type Call,
@@ -235,6 +236,11 @@ export const settingsRoutes: Route[] = [
         total.events += deleted.events;
         total.issues += deleted.issues;
         total.done = deleted.done;
+      }
+      const person = await personOf(id, filter);
+      // With dates, the person may have events that stay.
+      if (person && total.done && filter.from === undefined && filter.to === undefined) {
+        await call.config.storage.forgetPerson(id, person);
       }
       if (total.events > 0) {
         // Never the ID or the text itself: that is what was asked to be forgotten.

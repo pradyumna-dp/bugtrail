@@ -2,6 +2,7 @@ import type { ResolvedConfig } from './config.js';
 import { sha256Hex } from './crypto.js';
 import type { BugtrailEvent } from './event.js';
 import { culprit, fingerprint } from './fingerprint.js';
+import { personOf } from './people.js';
 import type { EventJob } from './queue.js';
 import { translateEvent } from './source-maps.js';
 import { isRegression } from './status.js';
@@ -44,6 +45,7 @@ export async function processEvent(
       receivedAt,
       payload: event,
     },
+    person: await personOf(projectId, event),
     contentHash: repeatWindowSeconds > 0 ? await contentHash(event) : null,
     repeatWindowMs: repeatWindowSeconds * 1000,
     maxEventsPerDay,

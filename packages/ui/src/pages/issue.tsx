@@ -140,6 +140,14 @@ export function IssuePage({ project, issueId }: { project: Project; issueId: str
                 value={data.eventCount}
                 note={`${formatNumber(recent)} in the last 14 days`}
               />
+              {data.userCount > 0 && (
+                <StatTile
+                  icon="users"
+                  label="Users affected"
+                  value={data.userCount}
+                  note="By user ID, or else by install ID"
+                />
+              )}
               <StatTile
                 icon="clock"
                 label="Last seen"
