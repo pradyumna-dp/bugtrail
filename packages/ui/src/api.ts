@@ -76,6 +76,8 @@ export interface ErrorEvent {
   environment?: string;
   userId?: string;
   installId?: string;
+  /** Only in projects that keep it. */
+  ip?: string;
   traceId?: string;
   error: { type: string; message: string; frames?: Frame[] };
   context?: Record<string, string | number | boolean>;
@@ -175,6 +177,11 @@ export interface ProjectLimits {
   /** Null follows the install. */
   limits: Record<'maxEventsPerDay' | 'eventDays' | 'samplePercent', number | null>;
   defaults: Record<'maxEventsPerDay' | 'eventDays' | 'samplePercent', number>;
+}
+
+export interface Privacy {
+  storeUserId: boolean;
+  storeIp: boolean;
 }
 
 export class ApiError extends Error {

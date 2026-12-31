@@ -19,6 +19,8 @@ export interface HandlerContext {
    * events are processed before the response.
    */
   waitUntil?(promise: Promise<unknown>): void;
+  /** The address the request came from, for projects that keep it. It must be one nobody can fake. */
+  clientIp?: string | undefined;
 }
 
 export interface Bugtrail {

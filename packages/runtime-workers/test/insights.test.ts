@@ -35,6 +35,32 @@ it('lists issues with their trend, filtered and sorted', async () => {
   ]);
 });
 
+it('lets an admin choose what is kept about people, apart from the limits', async () => {
+  const admin = (await t.withRole('admin')).client;
+  expect((await viewer.get(path('privacy'))).status).toBe(403);
+  expect(await admin.ok('GET', path('privacy'))).toEqual({ storeUserId: true, storeIp: false });
+
+  const chosen = { storeUserId: false, storeIp: true };
+  await admin.ok('PUT', path('privacy'), chosen);
+  await admin.ok('PUT', path('limits'), {
+    maxEventsPerDay: 9,
+    eventDays: null,
+    samplePercent: null,
+  });
+  expect(await admin.ok('GET', path('privacy'))).toEqual(chosen);
+  await admin.ok('PUT', path('privacy'), { storeUserId: true, storeIp: false });
+  expect((await admin.ok('GET', path('limits'))).limits.maxEventsPerDay).toBe(9);
+  expect((await admin.ok('GET', path('audit'))).items[0]).toMatchObject({
+    action: 'project.privacy',
+    detail: 'user IDs on, IP addresses off',
+  });
+  await admin.ok('PUT', path('limits'), {
+    maxEventsPerDay: null,
+    eventDays: null,
+    samplePercent: null,
+  });
+});
+
 it('charts events by platform', async () => {
   const stats = await viewer.ok('GET', path('stats?days=7'));
   expect(stats).toMatchObject({ bucketHours: 6, buckets: 28 });

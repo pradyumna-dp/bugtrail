@@ -465,7 +465,13 @@ export function runStorageAdapterTests({ name, createStorage }: StorageAdapterTe
       expect(await storage.getProjectLimits(crypto.randomUUID())).toBeNull();
       expect(await listed()).toEqual([]);
 
-      const own = { maxEventsPerDay: 9, eventDays: 3, samplePercent: 25 };
+      const own = {
+        maxEventsPerDay: 9,
+        eventDays: 3,
+        samplePercent: 25,
+        storeUserId: false,
+        storeIp: true,
+      };
       await storage.setProjectLimits(project.id, own);
       expect(await storage.getProjectLimits(project.id)).toEqual(own);
       expect(await listed()).toEqual([{ projectId: project.id, ...own }]);

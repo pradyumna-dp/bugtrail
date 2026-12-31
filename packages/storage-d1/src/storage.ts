@@ -26,7 +26,7 @@ import { statusStorage } from './statuses.js';
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
-const LIMIT_COLUMNS = 'max_events_per_day, event_days, sample_percent';
+const LIMIT_COLUMNS = 'max_events_per_day, event_days, sample_percent, store_user_id, store_ip';
 
 /** The events of project ?1 that an EventFilter, given as ?2 to ?6, picks. */
 const MATCHING = `project_id = ?1
@@ -49,11 +49,15 @@ interface LimitsRow {
   max_events_per_day: number | null;
   event_days: number | null;
   sample_percent: number | null;
+  store_user_id: number | null;
+  store_ip: number | null;
 }
 const toLimits = (row: LimitsRow): ProjectLimits => ({
   ...(row.max_events_per_day !== null && { maxEventsPerDay: row.max_events_per_day }),
   ...(row.event_days !== null && { eventDays: row.event_days }),
   ...(row.sample_percent !== null && { samplePercent: row.sample_percent }),
+  ...(row.store_user_id !== null && { storeUserId: row.store_user_id === 1 }),
+  ...(row.store_ip !== null && { storeIp: row.store_ip === 1 }),
 });
 
 interface ProjectRow {
@@ -469,13 +473,22 @@ export function d1Storage(db: D1Database): StorageAdapter {
       return row && toLimits(row);
     },
 
-    async setProjectLimits(projectId, { maxEventsPerDay, eventDays, samplePercent }) {
+    async setProjectLimits(projectId, own) {
+      const flag = (value: boolean | undefined) => (value === undefined ? null : Number(value));
       await db
         .prepare(
-          `UPDATE bugtrail_projects SET max_events_per_day = ?, event_days = ?, sample_percent = ?
+          `UPDATE bugtrail_projects SET max_events_per_day = ?, event_days = ?, sample_percent = ?,
+             store_user_id = ?, store_ip = ?
            WHERE id = ?`,
         )
-        .bind(maxEventsPerDay ?? null, eventDays ?? null, samplePercent ?? null, projectId)
+        .bind(
+          own.maxEventsPerDay ?? null,
+          own.eventDays ?? null,
+          own.samplePercent ?? null,
+          flag(own.storeUserId),
+          flag(own.storeIp),
+          projectId,
+        )
         .run();
     },
 
@@ -483,7 +496,8 @@ export function d1Storage(db: D1Database): StorageAdapter {
       const { results } = await db
         .prepare(
           `SELECT id, ${LIMIT_COLUMNS} FROM bugtrail_projects
-           WHERE coalesce(max_events_per_day, event_days, sample_percent) IS NOT NULL`,
+           WHERE coalesce(max_events_per_day, event_days, sample_percent, store_user_id, store_ip)
+             IS NOT NULL`,
         )
         .all<LimitsRow & { id: string }>();
       return results.map((row) => ({ projectId: row.id, ...toLimits(row) }));

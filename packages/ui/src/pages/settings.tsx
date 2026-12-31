@@ -5,6 +5,7 @@ import {
   type Key,
   type Member,
   type Person,
+  type Privacy,
   type Project,
   type ProjectLimits,
   post,
@@ -36,6 +37,7 @@ import {
 import { useAction, useGet } from '../hooks';
 import { href, navigate } from '../router';
 import { useNotify, useSession } from '../session';
+import { PRIVACY_GUIDE } from '../setup-guides';
 import { exactTime, timeAgo } from '../time';
 
 const TABS = [
@@ -43,6 +45,7 @@ const TABS = [
   { id: 'statuses', label: 'Statuses' },
   { id: 'people', label: 'People' },
   { id: 'general', label: 'General' },
+  { id: 'privacy', label: 'Privacy' },
   { id: 'data', label: 'Delete data' },
   { id: 'activity', label: 'Activity' },
 ] as const;
@@ -75,6 +78,7 @@ export function SettingsPage({ project, tab }: { project: Project; tab: string |
       {current === 'statuses' && <Statuses project={project} />}
       {current === 'people' && <People project={project} />}
       {current === 'general' && <General project={project} />}
+      {current === 'privacy' && <PrivacySettings project={project} />}
       {current === 'data' && <DeleteData project={project} />}
       {current === 'activity' && <Activity project={project} />}
     </div>
@@ -757,6 +761,106 @@ function DeleteProject({ project }: { project: Project }) {
   );
 }
 
+function PrivacySettings({ project }: { project: Project }) {
+  const path = `projects/${project.id}/privacy`;
+  const { data, reload } = useGet<Privacy>(path);
+  const notify = useNotify();
+  const { busy, error, run } = useAction();
+  const [changed, setChanged] = useState<Partial<Privacy>>({});
+  const [asking, setAsking] = useState(false);
+  if (!data) return <LoadingCard />;
+  const chosen = { ...data, ...changed };
+  const isSame = chosen.storeUserId === data.storeUserId && chosen.storeIp === data.storeIp;
+
+  const save = () =>
+    run(async () => {
+      await call('PUT', path, chosen);
+      setChanged({});
+      setAsking(false);
+      reload();
+      notify('Saved. It applies to new events within a minute.');
+    });
+
+  return (
+    <Card title="What is kept about people">
+      <form
+        className="app-stack"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (chosen.storeIp && !data.storeIp) setAsking(true);
+          else void save();
+        }}
+      >
+        <div className="app-choice">
+          <Checkbox
+            label="Keep user IDs"
+            checked={chosen.storeUserId}
+            onChange={(event) => setChanged({ ...changed, storeUserId: event.target.checked })}
+          />
+          <div>
+            <b>Keep user IDs</b>
+            <span className="bt-muted">
+              The ID your app passes with setUser. It lets you count affected users, help one of
+              them, and delete their data. Use an ID that says nothing by itself, not a name or an
+              email.
+            </span>
+          </div>
+        </div>
+        <div className="app-choice">
+          <Checkbox
+            label="Keep IP addresses"
+            checked={chosen.storeIp}
+            onChange={(event) => setChanged({ ...changed, storeIp: event.target.checked })}
+          />
+          <div>
+            <b>Keep IP addresses</b>
+            <span className="bt-muted">
+              The address of the browser or device that sent the error. It can help to trace abuse
+              or a network problem. Most teams do not need it.
+            </span>
+          </div>
+        </div>
+        <Banner title="You decide what to collect, and you answer for it">
+          User IDs and IP addresses are personal data under many privacy laws, such as the GDPR.
+          Before you keep them, check which laws apply to you, tell your users, and ask for consent
+          where that is needed. Bugtrail is a tool that you run yourself. Its authors do not see
+          your data, and are not responsible for how you use it. This is not legal advice.{' '}
+          <a href={PRIVACY_GUIDE} target="_blank" rel="noreferrer">
+            What Bugtrail stores
+          </a>
+        </Banner>
+        <span className="bt-muted">
+          Turning one off does not change stored events. They expire as usual, or you can delete
+          them under Delete data. The SDKs also send a random install ID, which a web app can turn
+          off.
+        </span>
+        {error && !asking && <Banner tone="danger" title={error} />}
+        <div>
+          <Button type="submit" variant="primary" busy={busy} disabled={isSame}>
+            Save
+          </Button>
+        </div>
+      </form>
+      {asking && (
+        <Dialog
+          title="Keep IP addresses?"
+          confirmLabel="Keep them"
+          busy={busy}
+          onConfirm={save}
+          onClose={() => setAsking(false)}
+        >
+          <p>
+            From now on, each error from a browser or device is stored with the IP address it came
+            from, and everyone with access to {project.name} can see it. Following the privacy laws
+            that apply is up to you.
+          </p>
+          {error && <Banner tone="danger" title={error} />}
+        </Dialog>
+      )}
+    </Card>
+  );
+}
+
 const FIND_BY = [
   { value: 'userId', label: 'User ID' },
   { value: 'installId', label: 'Install ID' },
@@ -814,7 +918,7 @@ function DeleteData({ project }: { project: Project }) {
       >
         <span className="bt-muted">
           For requests to erase data. Emails are removed before events are stored, so searching for
-          one finds nothing.
+          one finds nothing. To find an IP address, search for it as text.
         </span>
         <div className="app-row">
           <Field label="Find by">
@@ -898,6 +1002,7 @@ const ACTIONS: Record<string, string> = {
   'project.create': 'Created the project',
   'project.rename': 'Renamed the project',
   'project.limits': 'Changed the limits',
+  'project.privacy': 'Changed what is kept about people',
   'key.create': 'Created a key',
   'key.revoke': 'Revoked a key',
   'member.add': 'Added someone',

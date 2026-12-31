@@ -106,7 +106,8 @@ const issueSummary = (issue: Issue) => ({
 });
 
 const eventView = ({ payload, issueId, occurredAt }: StoredEvent) => {
-  const { eventId, timestamp: _timestamp, userId: _user, installId: _install, ...rest } = payload;
+  const { eventId, timestamp: _timestamp, ...details } = payload;
+  const { userId: _user, installId: _install, ip: _ip, ...rest } = details;
   // Who was affected is no help in fixing the bug, so it is not passed on.
   return { eventId, issueId, occurredAt: iso(occurredAt), ...rest };
 };

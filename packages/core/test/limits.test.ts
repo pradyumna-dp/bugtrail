@@ -48,6 +48,50 @@ function start(config: Partial<BugtrailConfig> = {}) {
     );
   return { app, send };
 }
+describe('privacy', () => {
+  const sendAs = async (platform: string, settings = {}) => {
+    await memory.storage.setProjectLimits(projectId, settings);
+    const { app } = start();
+    const events = [
+      {
+        eventId: crypto.randomUUID(),
+        timestamp: new Date().toISOString(),
+        platform,
+        userId: 'user-7',
+        installId: 'aa11',
+        // Nobody can claim to come from somewhere else.
+        ip: '9.9.9.9',
+        error: { type: 'Error', message: 'boom' },
+      },
+    ];
+    const request = new Request(`${BASE}/events`, {
+      method: 'POST',
+      headers: { 'x-bugtrail-key': key },
+      body: JSON.stringify({ events }),
+    });
+    expect((await app.fetch(request, { clientIp: '203.0.113.7' })).status).toBe(202);
+    return memory.events.at(-1)?.payload;
+  };
+
+  it('keeps user IDs and no IP address unless the project says otherwise', async () => {
+    expect(await sendAs('web')).toMatchObject({ userId: 'user-7', installId: 'aa11' });
+    expect(memory.events[0]?.payload).not.toHaveProperty('ip');
+
+    const other = await sendAs('web', { storeUserId: false, storeIp: true });
+    expect(other).toMatchObject({ ip: '203.0.113.7', installId: 'aa11' });
+    expect(other).not.toHaveProperty('userId');
+    expect(await sendAs('node', { storeIp: true })).not.toHaveProperty('ip');
+  });
+
+  it('keeps no user ID while it cannot ask for the settings', async () => {
+    memory.storage.getProjectLimits = async () => {
+      throw new Error('database is down');
+    };
+    expect(await sendAs('web')).not.toHaveProperty('userId');
+    expect(onError).toHaveBeenCalled();
+  });
+});
+
 const errorCode = async (response: Response) =>
   ((await response.json()) as { error: { code: string } }).error.code;
 

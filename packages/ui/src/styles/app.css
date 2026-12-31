@@ -298,6 +298,16 @@ kbd {
 .app-row > .bt-field ~ .bt-btn {
   margin-top: 26px;
 }
+/* A checkbox with a name and a line about it. */
+.app-choice {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+}
+.app-choice > div {
+  display: grid;
+  gap: 2px;
+}
 .app-center {
   display: grid;
   justify-items: center;

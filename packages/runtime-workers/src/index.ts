@@ -56,6 +56,8 @@ export function createWorker<Env extends object>(
       // Wrapped, because waitUntil fails when called without its own context as `this`.
       return instance(env).fetch(request, {
         waitUntil: (promise) => context.waitUntil(promise),
+        // Cloudflare sets this itself, whatever the sender put there.
+        clientIp: request.headers.get('cf-connecting-ip') ?? undefined,
       });
     },
     async queue(batch, env) {

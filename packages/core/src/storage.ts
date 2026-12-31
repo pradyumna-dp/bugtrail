@@ -17,6 +17,10 @@ export interface ProjectLimits {
   eventDays?: number;
   /** The share of events that is stored, from 1 to 100. */
   samplePercent?: number;
+  /** False removes the user ID from events before they are stored. */
+  storeUserId?: boolean;
+  /** True keeps the IP address that an event from a browser or device came from. */
+  storeIp?: boolean;
 }
 
 /** Picks the events of one person, or those that say something. Every part given has to match. */

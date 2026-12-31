@@ -279,6 +279,26 @@ it('shows the setup code again for a key made earlier', async () => {
   expect(container.textContent).not.toContain('bt_ingest_old');
 });
 
+it('asks before a project keeps IP addresses', async () => {
+  const saved: unknown[] = [];
+  await open('#/p/p1/settings/privacy', {
+    'GET projects/p1/privacy': { storeUserId: true, storeIp: false },
+    'PUT projects/p1/privacy': (body: unknown) => {
+      saved.push(body);
+      return body;
+    },
+  });
+  expect(container.textContent).toContain('This is not legal advice');
+  await act(async () =>
+    container.querySelector<HTMLInputElement>('input[aria-label="Keep IP addresses"]')?.click(),
+  );
+  await click(button('Save'));
+  expect(saved).toEqual([]);
+  expect(container.textContent).toContain('Following the privacy laws');
+  await click(button('Keep them'));
+  expect(saved).toEqual([{ storeUserId: true, storeIp: true }]);
+});
+
 it('says so when an older version did not keep the key', async () => {
   await open('#/p/p1/setup', {
     ...nothingYet,

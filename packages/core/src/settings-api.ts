@@ -24,6 +24,11 @@ const limitsBody = z.object({
   eventDays: z.int().positive().max(3650).nullable(),
   samplePercent: z.int().min(1).max(100).nullable(),
 });
+const privacyBody = z.object({ storeUserId: z.boolean(), storeIp: z.boolean() });
+const privacyView = ({ storeUserId = true, storeIp = false }: ProjectLimits) => ({
+  storeUserId,
+  storeIp,
+});
 const id = z.string().trim().min(1).max(200);
 /** Which events to find or delete. Dates alone would pick everyone's. */
 const eventsBody = z
@@ -147,11 +152,44 @@ export const settingsRoutes: Route[] = [
         Object.entries(body).filter(([, value]) => value !== null),
       ) as ProjectLimits;
       const { storage } = call.config;
-      if (!(await storage.getProjectLimits(id))) throw notFound();
-      await storage.setProjectLimits(id, own);
+      const before = await storage.getProjectLimits(id);
+      if (!before) throw notFound();
+      const { storeUserId, storeIp } = before;
+      await storage.setProjectLimits(id, {
+        ...own,
+        ...(storeUserId !== undefined && { storeUserId }),
+        ...(storeIp !== undefined && { storeIp }),
+      });
       const detail = Object.entries(own).map(([setting, value]) => `${setting} ${value}`);
       await audit(call, 'project.limits', id, detail.join(', ') || 'back to the defaults');
       return json(limitsView(call, own));
+    },
+  ],
+  [
+    'GET',
+    'projects/:id/privacy',
+    async (call) => {
+      const [id = ''] = call.params;
+      requireRole(call, id, 'admin');
+      const own = await call.config.storage.getProjectLimits(id);
+      if (!own) throw notFound();
+      return json(privacyView(own));
+    },
+  ],
+  [
+    'PUT',
+    'projects/:id/privacy',
+    async (call) => {
+      const [id = ''] = call.params;
+      requireRole(call, id, 'admin');
+      const body = await readBody(call.request, privacyBody);
+      const { storage } = call.config;
+      const own = await storage.getProjectLimits(id);
+      if (!own) throw notFound();
+      await storage.setProjectLimits(id, { ...own, ...body });
+      const detail = `user IDs ${body.storeUserId ? 'on' : 'off'}, IP addresses ${body.storeIp ? 'on' : 'off'}`;
+      await audit(call, 'project.privacy', id, detail);
+      return json(body);
     },
   ],
   [

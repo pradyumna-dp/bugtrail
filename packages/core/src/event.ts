@@ -57,7 +57,10 @@ const eventSchema = z.object({
 const batchSchema = z.object({ events: z.array(z.unknown()).min(1) });
 
 export type Platform = (typeof PLATFORMS)[number];
-export type BugtrailEvent = z.infer<typeof eventSchema>;
+export type BugtrailEvent = z.infer<typeof eventSchema> & {
+  /** Where the event came from. Set by the server, and only in projects that keep it. */
+  ip?: string;
+};
 export type EventError = BugtrailEvent['error'];
 export type StackFrame = z.infer<typeof frameSchema>;
 

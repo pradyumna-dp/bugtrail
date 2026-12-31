@@ -298,6 +298,7 @@ function Occurrences({ issueId, message }: { issueId: string; message: string })
               { label: 'Release', value: event.release, mono: true },
               { label: 'Environment', value: event.environment },
               { label: 'User', value: event.userId ?? event.installId, mono: true },
+              { label: 'IP address', value: event.ip, mono: true },
               { label: 'Trace', value: event.traceId, mono: true },
               { label: 'Received', value: exactTime(event.receivedAt) },
               { label: 'Event ID', value: event.id, mono: true },

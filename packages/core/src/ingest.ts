@@ -1,7 +1,7 @@
 import { authenticate, cachedKeyLookup } from './auth.js';
 import type { Limits, ResolvedConfig } from './config.js';
 import { createDropCounter, DAY_MS } from './drops.js';
-import { type BugtrailEvent, type ParsedBatch, parseBatch } from './event.js';
+import { type BugtrailEvent, type ParsedBatch, type Platform, parseBatch } from './event.js';
 import { createFullGate } from './full.js';
 import type { HandlerContext } from './handler.js';
 import { HttpError, json, readTextWithLimit } from './http.js';
@@ -40,6 +40,9 @@ export interface Pipeline {
   /** Processes one queued job. Rejects when it should be tried again. */
   processJob(job: unknown): Promise<void>;
 }
+
+/** Where an IP address belongs to a person. From a server, it is only the server's own. */
+const PERSONAL = new Set<Platform>(['web', 'android', 'ios', 'desktop']);
 
 /** Creates the way from ingest to storage, with the state it keeps between requests. */
 export function createPipeline(config: ResolvedConfig): Pipeline {
@@ -127,7 +130,8 @@ export function createPipeline(config: ResolvedConfig): Pipeline {
     const total = events.length + rejected.length;
     if (total > 1) await checkRate(total - 1);
 
-    const { samplePercent } = await projectLimits(projectId);
+    const { samplePercent, storeUserId, storeIp } = await projectLimits(projectId);
+    const ip = storeIp ? context.clientIp : undefined;
     const jobs: EventJob[] = [];
     let sampled = 0;
     for (const { index, event } of events) {
@@ -137,10 +141,13 @@ export function createPipeline(config: ResolvedConfig): Pipeline {
       const result =
         key.allowedApps && !(typeof app === 'string' && key.allowedApps.includes(app))
           ? 'comes from an app this key is not for'
-          : prepare(event);
+          : prepare(event, storeUserId !== false);
       if (typeof result === 'string') rejected.push({ index, problems: [result] });
       else if (!isSampled(result.eventId, samplePercent)) sampled += 1;
-      else jobs.push({ version: 1, projectId, receivedAt, event: result });
+      else {
+        const kept = ip && PERSONAL.has(result.platform) ? { ...result, ip } : result;
+        jobs.push({ version: 1, projectId, receivedAt, event: kept });
+      }
     }
     if (sampled > 0) await inBackground(countSampled(projectId, sampled));
     if (jobs.length > 0 && !(await enqueue(jobs))) await inBackground(processInline(jobs));
@@ -154,10 +161,15 @@ export function createPipeline(config: ResolvedConfig): Pipeline {
    * Scrubs an event before it is queued, so private data never waits in a queue. Returns a problem
    * instead when the event cannot be accepted.
    */
-  function prepare(event: BugtrailEvent): BugtrailEvent | string {
+  function prepare(event: BugtrailEvent, keepsUserId: boolean): BugtrailEvent | string {
     let scrubbed: BugtrailEvent;
     try {
-      scrubbed = scrubEvent(event, limits, config.scrubRules);
+      const { userId, ...rest } = event;
+      scrubbed = scrubEvent(
+        keepsUserId && userId !== undefined ? { ...rest, userId } : rest,
+        limits,
+        config.scrubRules,
+      );
     } catch (error) {
       // A broken team rule must not let an unscrubbed event through.
       onError(error);
