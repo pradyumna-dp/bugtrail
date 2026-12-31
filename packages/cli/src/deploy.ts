@@ -2,6 +2,7 @@ import { d1Storage, migrate } from 'bugtrail-storage-d1';
 import { PLACEHOLDER_ID, type ProjectConfig, writeDatabaseId, writeServiceUrl } from './config.js';
 import { CliError } from './error.js';
 import type { Context } from './run.js';
+import { ensureSecret, hasSecret } from './secret.js';
 
 const HEALTH_TRIES = 60;
 
@@ -32,12 +33,16 @@ export async function deploy(project: ProjectConfig, context: Context, yes: bool
     if ((await wrangler.capture(['queues', 'info', queue])).code !== 0) missingQueues.push(queue);
   }
 
+  // A Worker that does not exist yet has no secrets to list.
+  const needsSecret = !(await hasSecret(context));
+
   const steps = [
     ...(isNew && !existingId ? [`create the D1 database "${project.database.name}"`] : []),
     ...(existingId ? [`use the existing D1 database "${project.database.name}"`] : []),
     ...missingQueues.map((queue) => `create the queue "${queue}"`),
     'apply any missing Bugtrail migrations to the database',
     `deploy the Worker "${project.name}" to a public address`,
+    ...(needsSecret ? ['create a secret that encrypts the addresses and passwords of alerts'] : []),
   ];
   terminal.print(`On the Cloudflare account ${account}, this will:`);
   for (const step of steps) terminal.print(`  - ${step}`);
@@ -75,6 +80,7 @@ export async function deploy(project: ProjectConfig, context: Context, yes: bool
   }
 
   const url = await wrangler.deploy();
+  if (needsSecret) terminal.print(await ensureSecret(context));
   if (!url) {
     terminal.print('Deployed, but the Worker has no address of its own. Check its routes.');
     return;

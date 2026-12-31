@@ -21,6 +21,7 @@ import { deploy } from './deploy.js';
 import { CliError } from './error.js';
 import { init } from './init.js';
 import { addMcp } from './mcp-add.js';
+import { ensureLocalSecret, ensureSecret } from './secret.js';
 import { readR8Mapping, readSourceMaps } from './source-maps.js';
 import { printable, type Terminal } from './terminal.js';
 import type { Wrangler } from './wrangler.js';
@@ -50,6 +51,7 @@ const HELP = `Usage: bugtrail <command>
   key revoke <key id>
   user invite <email>            Print a link to create or reset a login
   user list
+  secret                         Create the key that encrypts alert addresses, if missing
   issues [project id]            List a project's issues, last seen first
   sourcemaps upload <folder>     Make errors from a minified build readable; needs --release
   mappings upload <mapping.txt>  The same for an Android app built with R8; needs --release
@@ -117,6 +119,10 @@ export async function run(args: string[], context: Context): Promise<void> {
 
   const project = readProject(context.cwd);
   if (command === 'deploy') return deploy(project, context, options.yes);
+  if (command === 'secret') {
+    const done = options.remote ? await ensureSecret(context) : ensureLocalSecret(context.cwd);
+    return terminal.print(done);
+  }
 
   const { db, close } = await context.openDatabase(project, options.remote);
   try {
@@ -147,6 +153,7 @@ const OPERANDS: Record<string, number> = {
   init: 0,
   'mcp add': 1,
   deploy: 0,
+  secret: 0,
   migrate: 0,
   'project create': 1,
   'project list': 0,

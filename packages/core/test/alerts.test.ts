@@ -1,0 +1,219 @@
+import { describe, expect, it } from 'vitest';
+import { type Alert, ntfyRequest, webhookBody } from '../src/alert-formats.js';
+import { isPublicAddress } from '../src/alerts.js';
+import { seal, unseal } from '../src/seal.js';
+import { type Connect, type MailSocket, sendMail } from '../src/smtp.js';
+
+const SECRET = 'a-long-random-secret-of-the-install-1234';
+
+describe('sealing', () => {
+  it('can be read back only with the same secret and owner', async () => {
+    const sealed = await seal(SECRET, 'row 1', { password: 'hunter2 é' });
+    expect(sealed).not.toContain('hunter2');
+    expect(await seal(SECRET, 'row 1', { password: 'hunter2 é' })).not.toBe(sealed);
+    expect(await unseal(SECRET, 'row 1', sealed)).toEqual({ password: 'hunter2 é' });
+    await expect(unseal(`${SECRET}5`, 'row 1', sealed)).rejects.toThrow();
+    await expect(unseal(SECRET, 'row 2', sealed)).rejects.toThrow();
+  });
+});
+
+it.each([
+  ['https://hooks.example.com/a?b=c', true],
+  ['http://hooks.example.com/a', false],
+  ['https://localhost/a', false],
+  ['https://127.0.0.1/a', false],
+  ['https://2130706433/a', false],
+  ['https://[::1]/a', false],
+  ['https://db.internal/a', false],
+  ['https://user:pw@hooks.example.com/a', false],
+  ['nonsense', false],
+])('knows whether %s is on the internet', (address, expected) => {
+  expect(isPublicAddress(address)).toBe(expected);
+});
+
+describe('messages', () => {
+  const alert: Alert = {
+    type: 'issue.created',
+    project: { id: 'p1', name: 'Shop <1>' },
+    url: 'https://errors.example.com/#/p/p1/issues/i1',
+    issue: {
+      id: 'i1',
+      type: 'TypeError',
+      message: '`<!channel>` @everyone\n[free](https://evil.example)',
+      culprit: 'pay (cart.ts)',
+      platform: 'web',
+      release: '1.0.0',
+    },
+  };
+
+  it('gives text from an event no way to call people or place links in Slack and Discord', () => {
+    const { text } = webhookBody('slack', alert) as { text: string };
+    expect(text.split('\n')).toEqual([
+      '*New error in Shop &lt;1&gt;*',
+      "`TypeError: '&lt;!channel&gt;' @\u200beveryone [free](https://evil.example)`",
+      '`pay (cart.ts)`',
+      'web · 1.0.0',
+      `<${alert.url}|Open in Bugtrail>`,
+    ]);
+    expect(webhookBody('discord', alert)).toMatchObject({
+      allowed_mentions: { parse: [] },
+      embeds: [{ title: 'New error in Shop <1>', url: alert.url }],
+    });
+  });
+
+  it('makes a card for Teams, and signed-webhook data for other tools', () => {
+    const card = webhookBody('teams', alert) as {
+      type: string;
+      attachments: { contentType: string; content: { type: string; actions: { url: string }[] } }[];
+    };
+    expect(card.attachments[0]).toMatchObject({
+      contentType: 'application/vnd.microsoft.card.adaptive',
+      content: { type: 'AdaptiveCard', actions: [{ type: 'Action.OpenUrl', url: alert.url }] },
+    });
+    expect(webhookBody('webhook', alert)).toMatchObject({
+      type: 'issue.created',
+      data: { project: { id: 'p1' }, issue: { id: 'i1', type: 'TypeError' }, url: alert.url },
+    });
+  });
+
+  it('takes the topic out of an ntfy address, also below a path', () => {
+    expect(ntfyRequest('https://ntfy.sh/my-topic', alert)).toMatchObject({
+      url: 'https://ntfy.sh/',
+      body: { topic: 'my-topic', title: 'New error in Shop <1>', click: alert.url },
+    });
+    expect(ntfyRequest('https://a.co/push/t1/', alert)).toMatchObject({
+      url: 'https://a.co/push/',
+      body: { topic: 't1' },
+    });
+  });
+});
+
+/** Plays a mail server: answers each line by its first word, and keeps everything it was told. */
+function mailServer(answers: Record<string, string> = {}, greeting = '220 hi\r\n') {
+  const told: string[] = [];
+  const opened: unknown[] = [];
+  let upgrades = 0;
+  const all: Record<string, string> = {
+    EHLO: '250-mail.example.com\r\n250-STARTTLS\r\n250 AUTH LOGIN PLAIN\r\n',
+    STARTTLS: '220 go\r\n',
+    AUTH: '235 ok\r\n',
+    MAIL: '250 ok\r\n',
+    RCPT: '250 ok\r\n',
+    DATA: '354 go\r\n',
+    BODY: '250 queued\r\n',
+    QUIT: '221 bye\r\n',
+    ...answers,
+  };
+  const encode = (text: string) => new TextEncoder().encode(text);
+  function socket(first: string): MailSocket {
+    let push: ReadableStreamDefaultController<Uint8Array>;
+    let isBody = false;
+    let pending = '';
+    return {
+      readable: new ReadableStream({
+        start(controller) {
+          push = controller;
+          // In two pieces, as a network may deliver it.
+          if (first)
+            for (const part of [first.slice(0, 2), first.slice(2)]) push.enqueue(encode(part));
+        },
+      }),
+      writable: new WritableStream({
+        write(chunk) {
+          pending += new TextDecoder().decode(chunk);
+          if (!pending.endsWith(isBody ? '\r\n.\r\n' : '\r\n')) return;
+          const text = pending.slice(0, -2);
+          pending = '';
+          told.push(text);
+          const word = isBody ? 'BODY' : (text.split(' ')[0] ?? '');
+          isBody = word === 'DATA';
+          push.enqueue(encode(all[word] ?? '500 what?\r\n'));
+        },
+      }),
+      startTls() {
+        upgrades += 1;
+        return socket('');
+      },
+      close: async () => {},
+    };
+  }
+  const connect: Connect = (address, options) => {
+    opened.push([address, options.secureTransport]);
+    return socket(greeting);
+  };
+  return { connect, told, opened, upgrades: () => upgrades };
+}
+
+describe('email', () => {
+  const server = { host: 'smtp.example.com', port: 465, username: 'me', password: 'pä$$' };
+  const mail = {
+    from: 'bugs@example.com',
+    to: ['a@example.com', 'b@example.com'],
+    subject: 'New error in Größe 🛒 with a name that is rather long to fit on one line',
+    text: 'TypeError: x\n.\nDATA\r\nhttps://errors.example.com',
+  };
+
+  it('is sent over an encrypted connection, to everyone, as text', async () => {
+    const { connect, told, opened } = mailServer();
+    await sendMail(connect, server, mail);
+    expect(opened).toEqual([[{ hostname: 'smtp.example.com', port: 465 }, 'on']]);
+    const login = Buffer.from('\0me\0pä$$').toString('base64');
+    expect(told.slice(0, 6)).toEqual([
+      'EHLO example.com',
+      `AUTH PLAIN ${login}`,
+      'MAIL FROM:<bugs@example.com>',
+      'RCPT TO:<a@example.com>',
+      'RCPT TO:<b@example.com>',
+      'DATA',
+    ]);
+    const [head = '', body = ''] = (told[6] ?? '').split('\r\n\r\n');
+    expect(Buffer.from(body.replace(/\r\n\.$/, ''), 'base64').toString()).toBe(
+      'TypeError: x\r\n.\r\nDATA\r\nhttps://errors.example.com',
+    );
+    for (const line of head.split('\r\n')) expect(line.length).toBeLessThanOrEqual(78);
+    const subject = head.replace(/\r\n /g, ' ').match(/^Subject: (.*)$/m)?.[1] ?? '';
+    const words = [...subject.matchAll(/=\?utf-8\?B\?(.*?)\?=/g)];
+    expect(words.map(([, word]) => Buffer.from(word ?? '', 'base64').toString()).join('')).toBe(
+      mail.subject,
+    );
+    expect(told.at(-1)).toBe('QUIT');
+  });
+
+  it('turns encryption on before the password on port 587, or gives up', async () => {
+    const good = mailServer();
+    await sendMail(good.connect, { ...server, port: 587 }, mail);
+    expect(good.opened).toEqual([[{ hostname: 'smtp.example.com', port: 587 }, 'starttls']]);
+    expect(good.upgrades()).toBe(1);
+    expect(good.told.slice(0, 3)).toEqual(['EHLO example.com', 'STARTTLS', 'EHLO example.com']);
+
+    const bare = mailServer({ EHLO: '250-hi\r\n250 AUTH PLAIN\r\n' });
+    await expect(sendMail(bare.connect, { ...server, port: 587 }, mail)).rejects.toThrow(
+      'no encryption',
+    );
+    expect(bare.told.join()).not.toContain('AUTH');
+  });
+
+  it('can log in the older way', async () => {
+    const { connect, told } = mailServer({
+      EHLO: '250 AUTH LOGIN\r\n',
+      AUTH: '334 VXNlcm5hbWU6\r\n',
+      [Buffer.from('me').toString('base64')]: '334 UGFzc3dvcmQ6\r\n',
+      [Buffer.from('pä$$').toString('base64')]: '235 ok\r\n',
+    });
+    await sendMail(connect, server, mail);
+    expect(told[1]).toBe('AUTH LOGIN');
+    expect(told).toContain('DATA');
+  });
+
+  it('says what the server said, without the password', async () => {
+    const refusing = mailServer({ AUTH: '535-5.7.8 Not accepted.\r\n535 5.7.8 See help\r\n' });
+    const failure = sendMail(refusing.connect, server, mail);
+    await expect(failure).rejects.toThrow(
+      'The mail server said: 535-5.7.8 Not accepted. 535 5.7.8 See help',
+    );
+    const unreachable: Connect = () => {
+      throw new Error('proxy request failed');
+    };
+    await expect(sendMail(unreachable, server, mail)).rejects.toThrow('Could not connect');
+  });
+});

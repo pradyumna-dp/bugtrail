@@ -19,6 +19,7 @@ import {
   type Usage,
 } from 'bugtrail-core';
 import { accountStorage } from './accounts.js';
+import { alertStorage } from './alerts.js';
 import { insightStorage } from './insights.js';
 import { missingMigrations } from './migrate.js';
 import { sourceMapStorage } from './source-maps.js';
@@ -196,6 +197,7 @@ export function d1Storage(db: D1Database): StorageAdapter {
     ...statusStorage(db),
     ...insightStorage(db),
     ...sourceMapStorage(db),
+    ...alertStorage(db),
 
     async checkSchema() {
       const missing = await missingMigrations(db);
@@ -429,7 +431,7 @@ export function d1Storage(db: D1Database): StorageAdapter {
           .bind(issue.id, payload.release ?? null),
       ]);
 
-      const [before, stored, repeated] = results;
+      const [before, stored, repeated, created] = results;
       const known = before?.results[0];
       const result = !known?.project
         ? 'no_project'
@@ -442,7 +444,8 @@ export function d1Storage(db: D1Database): StorageAdapter {
               : known?.repeat
                 ? 'over_repeat_quota'
                 : 'over_quota';
-      return { result, issue: results.at(-1)?.results[0] ?? null };
+      const isNew = (created?.meta.changes ?? 0) > 0;
+      return { result, issue: results.at(-1)?.results[0] ?? null, isNew };
     },
 
     async addDropped(projectId, day, count) {
@@ -551,6 +554,8 @@ export function d1Storage(db: D1Database): StorageAdapter {
         run('DELETE FROM bugtrail_repeats WHERE project_id = ?1'),
         run('DELETE FROM bugtrail_usage WHERE project_id = ?1'),
         run('DELETE FROM bugtrail_lost WHERE project_id = ?1'),
+        run('DELETE FROM bugtrail_alert_channels WHERE project_id = ?1'),
+        run('DELETE FROM bugtrail_alert_counts WHERE project_id = ?1'),
         run('DELETE FROM bugtrail_statuses WHERE project_id = ?1'),
         run(`DELETE FROM bugtrail_source_map_parts WHERE map_id IN
                (SELECT id FROM bugtrail_source_maps WHERE project_id = ?1)`),

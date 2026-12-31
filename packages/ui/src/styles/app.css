@@ -523,6 +523,9 @@ kbd {
   width: 34px;
   height: 34px;
 }
+.app-bad {
+  color: var(--danger-ink, var(--danger));
+}
 .app-list b {
   font-weight: 550;
 }

@@ -1,4 +1,5 @@
 import type {
+  AlertChannel,
   IssueQuery,
   KeyRecord,
   NewStatusChange,
@@ -511,6 +512,69 @@ export function runStorageAdapterTests({ name, createStorage }: StorageAdapterTe
         ['android', 9],
         ['web', 1],
       ]);
+    });
+
+    it('says which event created the issue', async () => {
+      const project = await newProject();
+      const first = occurrence(project.id);
+      const isNew = async (input: RecordEventInput) => (await storage.recordEvent(input)).isNew;
+      const again = occurrence(project.id, { issueId: first.issue.id });
+      expect([await isNew(first), await isNew(first), await isNew(again)]).toEqual([
+        true,
+        false,
+        false,
+      ]);
+    });
+
+    it('keeps alert channels and counts alerts by the hour', async () => {
+      const [project, other] = [await newProject(), await newProject('Other')];
+      const channel: AlertChannel = {
+        id: crypto.randomUUID(),
+        projectId: project.id,
+        kind: 'slack',
+        name: 'team',
+        hint: 'hooks.example.com',
+        sealed: 'v1:abc',
+        includeMessage: false,
+        serviceUrl: 'https://errors.example.com',
+        createdAt: T0,
+        lastAt: null,
+        lastError: null,
+      };
+      const second = {
+        ...channel,
+        id: crypto.randomUUID(),
+        projectId: other.id,
+        createdAt: T0 + 1,
+      };
+      await storage.createAlertChannel(channel);
+      await storage.createAlertChannel(second);
+      expect(await storage.listAlertChannels(project.id)).toEqual([channel]);
+      expect(await storage.listAlertChannels('all')).toEqual(
+        expect.arrayContaining([channel, second]),
+      );
+      await storage.noteAlertResult(channel.id, T0 + 9, 'no answer');
+      expect(await storage.listAlertChannels(project.id)).toMatchObject([
+        { lastAt: T0 + 9, lastError: 'no answer' },
+      ]);
+      expect(await storage.deleteAlertChannel(project.id, second.id)).toBe(false);
+      expect(await storage.deleteAlertChannel(project.id, channel.id)).toBe(true);
+      expect(await storage.listAlertChannels(project.id)).toEqual([]);
+
+      const hour = Math.floor(T0 / 3_600_000);
+      const counts = [];
+      for (let i = 0; i < 3; i++) counts.push(await storage.countAlert(project.id, hour));
+      counts.push(await storage.countAlert(project.id, hour + 1));
+      await storage.countAlert(other.id, hour);
+      expect(counts).toEqual([1, 2, 3, 1]);
+      expect(await storage.takeHeldAlerts(hour + 1, 1)).toEqual([
+        { projectId: project.id, count: 2 },
+      ]);
+      expect(await storage.takeHeldAlerts(hour + 1, 1)).toEqual([]);
+      expect(await storage.countAlert(project.id, hour + 1)).toBe(2);
+
+      while (!(await storage.deleteProject(other.id, 10)));
+      expect(await storage.listAlertChannels(other.id)).toEqual([]);
     });
 
     it('expires events by the age limit of their project', async () => {

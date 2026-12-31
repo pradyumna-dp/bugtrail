@@ -40,11 +40,13 @@ import { href, navigate } from '../router';
 import { useNotify, useSession } from '../session';
 import { PRIVACY_GUIDE } from '../setup-guides';
 import { exactTime, timeAgo, timeUntil } from '../time';
+import { AlertSettings } from './alerts';
 
 const TABS = [
   { id: 'keys', label: 'Keys' },
   { id: 'statuses', label: 'Statuses' },
   { id: 'people', label: 'People' },
+  { id: 'alerts', label: 'Alerts' },
   { id: 'general', label: 'General' },
   { id: 'privacy', label: 'Privacy' },
   { id: 'data', label: 'Delete data' },
@@ -78,6 +80,7 @@ export function SettingsPage({ project, tab }: { project: Project; tab: string |
       {current === 'keys' && <Keys project={project} />}
       {current === 'statuses' && <Statuses project={project} />}
       {current === 'people' && <People project={project} />}
+      {current === 'alerts' && <AlertSettings project={project} />}
       {current === 'general' && <General project={project} />}
       {current === 'privacy' && <PrivacySettings project={project} />}
       {current === 'data' && <DeleteData project={project} />}
@@ -1055,6 +1058,8 @@ const ACTIONS: Record<string, string> = {
   'project.rename': 'Renamed the project',
   'project.limits': 'Changed the limits',
   'project.privacy': 'Changed what is kept about people',
+  'alert.create': 'Added an alert channel',
+  'alert.delete': 'Deleted an alert channel',
   'key.create': 'Created a key',
   'key.revoke': 'Revoked a key',
   'member.add': 'Added someone',

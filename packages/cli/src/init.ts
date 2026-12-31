@@ -160,6 +160,7 @@ crons = ["${HOURLY}"]
     `  npx wrangler d1 create ${name}     and put its ID in place of the zeros`,
     '  npx bugtrail migrate --remote',
     '  npx wrangler deploy',
+    '  npx bugtrail secret --remote       for alerts: encrypts their addresses and passwords',
     '  write {"url": "https://your-app/bugtrail"} to bugtrail.json',
     '  npx bugtrail user invite you@example.com --owner --remote',
   ];

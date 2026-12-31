@@ -21,6 +21,7 @@ less of it.
   over MCP do not.
 - To count affected users, each issue keeps a hash of the user ID, or of the install ID when there is none, until the
   issue is deleted. Deleting someone's data without dates removes theirs.
+- [Alerts](alerts.md#what-leaves-bugtrail) send part of an error to another service, if a project's admin sets them up.
 - Events are deleted after `retention.eventDays`, 30 days by default.
 - To answer a request to erase someone's data, use Settings > Delete data. It finds events by user ID, by install ID, or
   by text such as an IP address.

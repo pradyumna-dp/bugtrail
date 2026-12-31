@@ -75,6 +75,7 @@ Finish by sending a test error from each platform and confirming that it arrived
 export const SOURCE_MAP_GUIDE =
   'https://github.com/pradyumna-dp/bugtrail/blob/main/docs/source-maps.md';
 
+export const ALERTS_GUIDE = 'https://github.com/pradyumna-dp/bugtrail/blob/main/docs/alerts.md';
 export const PRIVACY_GUIDE = 'https://github.com/pradyumna-dp/bugtrail/blob/main/docs/privacy.md';
 
 /** Run in the Bugtrail folder, because it uses that folder's database. */

@@ -95,7 +95,7 @@ export const insightRoutes: Route[] = [
       const { limits, queue, storage } = config;
       const now = Date.now();
       const today = Math.floor(now / DAY_MS);
-      const [projects, ownLimits, usage, failures, maintenance, databaseBytes, lost] =
+      const [projects, ownLimits, usage, failures, maintenance, databaseBytes, lost, channels] =
         await Promise.all([
           storage.listProjects(who.projects),
           storage.listProjectLimits(),
@@ -104,6 +104,7 @@ export const insightRoutes: Route[] = [
           storage.getMeta(LAST_MAINTENANCE),
           storage.getDatabaseSize?.() ?? null,
           storage.listLost(today - LOST_DAYS + 1),
+          storage.listAlertChannels('all'),
         ]);
       return json({
         usesQueue: queue !== undefined,
@@ -129,6 +130,8 @@ export const insightRoutes: Route[] = [
             stored: used?.stored ?? 0,
             repeated: used?.repeated ?? 0,
             dropped: used?.dropped ?? 0,
+            failingAlerts: channels.filter((c) => c.projectId === id && c.lastError !== null)
+              .length,
             lost: lost
               .filter((row) => row.projectId === id)
               .map(({ platform, count }) => ({ platform, count })),

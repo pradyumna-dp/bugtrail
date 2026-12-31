@@ -321,6 +321,52 @@ it('points out keys that stop working soon or already did', async () => {
   expect(container.textContent).toContain('Create a key');
 });
 
+it('adds an email alert, and says what is stored and what is sent', async () => {
+  const alerts = { items: [], canStore: true, canEmail: true, maxPerHour: 10 };
+  const channel = { id: 'c1', kind: 'email', name: 'me', hint: 'a@b.co through smtp.b.co' };
+  await open('#/p/p1/settings/alerts', {
+    'GET projects/p1/alerts': alerts,
+    'POST projects/p1/alerts': { ...channel, signingSecret: null },
+  });
+  expect(container.textContent).toContain('stored encrypted in your database');
+  expect(container.textContent).toContain('It never holds user IDs, IP addresses');
+  const set = async (element: Element | null, value: string) => {
+    const type = element instanceof HTMLSelectElement ? HTMLSelectElement : HTMLInputElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(type.prototype, 'value')?.set?.call(element, value);
+      element?.dispatchEvent(new Event('input', { bubbles: true }));
+      element?.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  };
+  await set(container.querySelector('form select'), 'email');
+  expect(container.textContent).toContain('create an app password');
+  const boxes = [...container.querySelectorAll('form input:not([type=checkbox])')];
+  const values = ['me', 'smtp.b.co', '587', 'u', 'pw', 'x@b.co', 'a@b.co, c@b.co'];
+  for (const [i, value] of values.entries()) await set(boxes[i] ?? null, value);
+  expect((boxes[4] as HTMLInputElement).type).toBe('password');
+  await click(button('Add channel'));
+  expect(requests.find(({ method }) => method === 'POST')?.body).toEqual({
+    kind: 'email',
+    name: 'me',
+    includeMessage: true,
+    target: {
+      host: 'smtp.b.co',
+      port: 587,
+      username: 'u',
+      password: 'pw',
+      from: 'x@b.co',
+      to: ['a@b.co', 'c@b.co'],
+    },
+  });
+});
+
+it('explains how to get an encryption key when there is none', async () => {
+  const alerts = { items: [], canStore: false, canEmail: true, maxPerHour: 10 };
+  await open('#/p/p1/settings/alerts', { 'GET projects/p1/alerts': alerts });
+  expect(container.textContent).toContain('npx bugtrail secret --remote');
+  expect(container.textContent).not.toContain('Send to');
+});
+
 it('says so when an older version did not keep the key', async () => {
   await open('#/p/p1/setup', {
     ...nothingYet,
@@ -391,7 +437,14 @@ it.each([
 });
 
 it('says which apps gave up on errors', async () => {
-  const today = { maxEventsPerDay: 5000, stored: 0, repeated: 0, dropped: 0, sampled: 0 };
+  const today = {
+    maxEventsPerDay: 5000,
+    stored: 0,
+    repeated: 0,
+    dropped: 0,
+    sampled: 0,
+    failingAlerts: 0,
+  };
   await open('#/health', {
     'GET health': {
       usesQueue: false,

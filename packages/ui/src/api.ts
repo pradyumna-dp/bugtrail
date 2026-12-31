@@ -177,6 +177,8 @@ export interface Health {
     repeated: number;
     dropped: number;
     sampled: number;
+    /** Alert channels whose last message did not get through. */
+    failingAlerts: number;
     /** Events that apps gave up on in the last 7 days, most first. */
     lost: { platform: string; count: number }[];
   }[];
@@ -191,6 +193,28 @@ export interface ProjectLimits {
 export interface Privacy {
   storeUserId: boolean;
   storeIp: boolean;
+}
+
+export type AlertKind = 'slack' | 'discord' | 'teams' | 'ntfy' | 'webhook' | 'email';
+
+export interface AlertChannel {
+  id: string;
+  kind: AlertKind;
+  name: string;
+  /** What may be shown of the destination. The rest never leaves the server. */
+  hint: string;
+  includeMessage: boolean;
+  createdAt: string;
+  lastAt: string | null;
+  lastError: string | null;
+}
+
+export interface Alerts {
+  items: AlertChannel[];
+  /** False while the install has no key to encrypt with. */
+  canStore: boolean;
+  canEmail: boolean;
+  maxPerHour: number;
 }
 
 export class ApiError extends Error {

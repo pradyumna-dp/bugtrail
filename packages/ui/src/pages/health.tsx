@@ -67,7 +67,9 @@ export function HealthPage() {
 
   const gaveUp = data.projects.filter((project) => project.lost.length > 0);
 
-  const hasProblem = lost > 0 || gaveUp.length > 0 || cleanupIsLate || sizeProblem;
+  const unheard = data.projects.filter((project) => project.failingAlerts > 0);
+  const hasProblem =
+    unheard.length > 0 || lost > 0 || gaveUp.length > 0 || cleanupIsLate || sizeProblem;
 
   return (
     <>
@@ -95,6 +97,12 @@ export function HealthPage() {
         >
           The database refused them, most recently in the hour from {exactTime(latest.from)}.
           {data.usesQueue && ' The queue tries each one again for about a day.'}
+        </Banner>
+      )}
+      {unheard.length > 0 && (
+        <Banner tone="warning" title="Some alerts did not get through">
+          The last alert failed in {unheard.map(({ name }) => name).join(', ')}. See Settings, then
+          Alerts, for the reason.
         </Banner>
       )}
       {gaveUp.length > 0 && (

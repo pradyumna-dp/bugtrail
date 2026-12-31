@@ -1,3 +1,4 @@
+import { type AlertRequest, createAlerts } from './alerts.js';
 import { authenticate, cachedKeyLookup } from './auth.js';
 import type { Limits, ResolvedConfig } from './config.js';
 import { createDropCounter, DAY_MS } from './drops.js';
@@ -50,6 +51,7 @@ const PERSONAL = new Set<Platform>(['web', 'android', 'ios', 'desktop']);
 /** Creates the way from ingest to storage, with the state it keeps between requests. */
 export function createPipeline(config: ResolvedConfig): Pipeline {
   const { limits, onError, queue, rateLimiter, storage } = config;
+  const alerts = createAlerts(config);
   const findKey = cachedKeyLookup(storage, onError);
   const countDropped = createDropCounter((...args) => storage.addDropped(...args));
   const countSampled = createDropCounter((...args) => storage.addSampled(...args));
@@ -62,10 +64,12 @@ export function createPipeline(config: ResolvedConfig): Pipeline {
   /** Failures not saved yet. They can only be saved once the database works again. */
   let failures = 0;
 
-  async function process(job: EventJob): Promise<void> {
+  /** Returns the alert to send, because sending can take longer than storing. */
+  async function process(job: EventJob): Promise<AlertRequest | null> {
     let result: RecordEventResult;
+    let alert: AlertRequest | null;
     try {
-      result = await processEvent(job, config, await dailyLimit(job.projectId));
+      ({ result, alert } = await processEvent(job, config, await dailyLimit(job.projectId)));
     } catch (error) {
       failures += 1;
       throw error;
@@ -80,11 +84,24 @@ export function createPipeline(config: ResolvedConfig): Pipeline {
       // Only a statistic: failing to save it must not send the job round again.
       await countDropped(job.projectId, 1).catch(onError);
     }
+    return alert;
   }
+
+  /** An alert that fails must not make the queue store the event again. */
+  const notify = (alert: AlertRequest) => alerts.notify(alert).catch(onError);
 
   /** One failure does not stop the rest. */
   async function processInline(jobs: EventJob[]): Promise<void> {
-    for (const job of jobs) await process(job).catch(onError);
+    const waiting: AlertRequest[] = [];
+    for (const job of jobs) {
+      try {
+        const alert = await process(job);
+        if (alert) waiting.push(alert);
+      } catch (error) {
+        onError(error);
+      }
+    }
+    await Promise.all(waiting.map(notify));
   }
 
   async function ingest(request: Request, context: HandlerContext): Promise<Response> {
@@ -209,7 +226,8 @@ export function createPipeline(config: ResolvedConfig): Pipeline {
     async processJob(job) {
       if (!isEventJob(job))
         throw new Error('This is not a Bugtrail job, or it is from a newer version');
-      await process(job);
+      const alert = await process(job);
+      if (alert) await notify(alert);
     },
   };
 }

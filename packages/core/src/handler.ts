@@ -1,4 +1,5 @@
 import { type Principal, requireSameOrigin, sessionPrincipal } from './accounts.js';
+import { alertRoutes } from './alert-api.js';
 import { authenticate } from './auth.js';
 import { createAuthApi } from './auth-api.js';
 import { type BugtrailConfig, type ResolvedConfig, resolveConfig } from './config.js';
@@ -37,7 +38,13 @@ export interface Bugtrail {
 const API = '/api/v1/';
 const INGEST = `${API}events`;
 const AUTH = `${API}auth/`;
-const ROUTES: Route[] = [...readRoutes, ...insightRoutes, ...statusRoutes, ...settingsRoutes];
+const ROUTES: Route[] = [
+  ...readRoutes,
+  ...insightRoutes,
+  ...statusRoutes,
+  ...settingsRoutes,
+  ...alertRoutes,
+];
 
 export function createBugtrail(input: BugtrailConfig): Bugtrail {
   const config = resolveConfig(input);

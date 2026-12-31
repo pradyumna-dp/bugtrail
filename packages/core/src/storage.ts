@@ -1,4 +1,5 @@
 import type { AccountStorage } from './account-storage.js';
+import type { AlertKind } from './alert-formats.js';
 import type { BugtrailEvent, Platform } from './event.js';
 import type { CustomStatus, IssueState, StatusChange } from './status.js';
 
@@ -67,6 +68,26 @@ export interface KeyRecord {
   createdAt: number;
   expiresAt: number | null;
   revokedAt: number | null;
+}
+
+/** Where alerts of one project go. */
+export interface AlertChannel {
+  id: string;
+  projectId: string;
+  kind: AlertKind;
+  name: string;
+  /** What people may see of the destination, such as its host name. */
+  hint: string;
+  /** The address and any password, encrypted. */
+  sealed: string;
+  /** False leaves the error's message out of what is sent. */
+  includeMessage: boolean;
+  /** The address of this install, for links. */
+  serviceUrl: string;
+  createdAt: number;
+  /** When something was last sent, and what went wrong with it. */
+  lastAt: number | null;
+  lastError: string | null;
 }
 
 export interface NewIssue {
@@ -263,10 +284,11 @@ export interface StorageAdapter extends AccountStorage {
 
   /**
    * Records an event and adds it to its issue, creating the issue if needed, in one transaction.
+   * `isNew` tells whether it created the issue.
    */
   recordEvent(
     input: RecordEventInput,
-  ): Promise<{ result: RecordEventResult; issue: IssueState | null }>;
+  ): Promise<{ result: RecordEventResult; issue: IssueState | null; isNew: boolean }>;
   addDropped(projectId: string, day: Day, count: number): Promise<void>;
   addSampled(projectId: string, day: Day, count: number): Promise<void>;
 
@@ -354,6 +376,17 @@ export interface StorageAdapter extends AccountStorage {
   listSourceMaps(projectId: string): Promise<SourceMapRelease[]>;
   /** Returns how many files were deleted. */
   deleteSourceMaps(projectId: string, release: string): Promise<number>;
+
+  createAlertChannel(channel: AlertChannel): Promise<void>;
+  /** Oldest first. */
+  listAlertChannels(projectId: string | 'all'): Promise<AlertChannel[]>;
+  /** Returns false when the project has no such channel. */
+  deleteAlertChannel(projectId: string, id: string): Promise<boolean>;
+  noteAlertResult(id: string, at: number, error: string | null): Promise<void>;
+  /** Counts one more alert, and returns how many that makes this hour. */
+  countAlert(projectId: string, hour: Hour): Promise<number>;
+  /** Clears the counts of the hours before this one, and returns by how much they passed the limit. */
+  takeHeldAlerts(beforeHour: Hour, limit: number): Promise<{ projectId: string; count: number }[]>;
 
   /** By position. */
   listStatuses(projectId: string): Promise<CustomStatus[]>;

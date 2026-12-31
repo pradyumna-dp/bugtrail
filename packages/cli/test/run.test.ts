@@ -54,18 +54,34 @@ const openLocal: Context['openDatabase'] = async (project, remote) => {
 
 /** Stands in for Cloudflare, and notes everything that would change it. */
 function cloudflare(
-  options: { accounts?: object[]; databases?: string[]; loggedIn?: boolean } = {},
+  options: {
+    accounts?: object[];
+    databases?: string[];
+    loggedIn?: boolean;
+    isDeployed?: boolean;
+  } = {},
 ) {
   const { accounts = [{ name: 'Mine', id: 'a1' }], databases = [], loggedIn = true } = options;
   const queues: string[] = [];
+  const secrets: string[] = [];
   const changes: string[] = [];
   const ok = (value: unknown = ''): WranglerResult => ({ code: 0, stdout: JSON.stringify(value) });
   const wrangler: Context['wrangler'] = {
-    async capture(args) {
+    async capture(args, input) {
       const [group, action, name = ''] = args;
       if (group === 'whoami') return loggedIn ? ok({ accounts }) : { code: 1, stdout: '{}' };
       const command = `${group} ${action}`;
       if (command === 'd1 list') return ok(databases.map((d) => ({ name: d, uuid: REAL_ID })));
+      if (command === 'secret list') {
+        // Only a Worker that was deployed has a list.
+        return changes.includes('deploy') || options.isDeployed
+          ? ok(secrets.map((secret) => ({ name: secret, type: 'secret_text' })))
+          : { code: 1, stdout: 'not found' };
+      }
+      if (command === 'secret put') {
+        expect(input).toMatch(/^[\w-]{43}$/);
+        secrets.push(name);
+      }
       if (command === 'queues info') return queues.includes(name) ? ok() : { code: 1, stdout: '' };
       changes.push(args.join(' '));
       if (command === 'd1 create') databases.push(name);
@@ -117,6 +133,36 @@ it('uploads, lists and deletes source maps', async () => {
   expect(printed.at(-1)).toContain('No source maps yet');
 });
 
+describe('the key for alerts', () => {
+  it('is created once on Cloudflare, and never replaced', async () => {
+    const { wrangler, changes } = cloudflare({ isDeployed: true });
+    const bugtrail = start({ wrangler });
+    await bugtrail('secret', '--remote');
+    expect(printed.at(-1)).toContain('Created the secret BUGTRAIL_SECRET');
+    await bugtrail('secret', '--remote');
+    expect(printed.at(-1)).toContain('is there already');
+    expect(changes).toEqual(['secret put BUGTRAIL_SECRET']);
+  });
+
+  it('is left alone when Cloudflare does not say whether it is there', async () => {
+    const { wrangler, changes } = cloudflare();
+    await start({ wrangler })('secret', '--remote');
+    expect(printed.at(-1)).toContain('Could not check');
+    expect(changes).toEqual([]);
+  });
+
+  it('is kept in a file for local use', async () => {
+    writeFileSync(join(cwd, '.dev.vars'), 'OTHER=1');
+    const bugtrail = start();
+    await bugtrail('secret');
+    const saved = readFileSync(join(cwd, '.dev.vars'), 'utf8');
+    expect(saved).toMatch(/^OTHER=1\nBUGTRAIL_SECRET=[\w-]{43}\n$/);
+    expect(printed.join()).not.toContain(saved.split('BUGTRAIL_SECRET=')[1]?.trim());
+    await bugtrail('secret');
+    expect(readFileSync(join(cwd, '.dev.vars'), 'utf8')).toBe(saved);
+  });
+});
+
 describe('deploy', () => {
   /** The remote database, played by a local one. */
   const remote = (changes: string[]): Context['openDatabase'] => {
@@ -138,6 +184,7 @@ describe('deploy', () => {
       'queues create my-errors-events-dead',
       'open database',
       'deploy',
+      'secret put BUGTRAIL_SECRET',
     ]);
     expect(readProject(cwd).database.id).toBe(REAL_ID);
     expect(JSON.parse(readFileSync(join(cwd, 'bugtrail.json'), 'utf8'))).toEqual({
@@ -170,7 +217,7 @@ describe('deploy', () => {
   it('uses a database that a failed attempt left behind', async () => {
     const { wrangler, changes } = cloudflare({ databases: ['my-errors'] });
     await start({ wrangler, openDatabase: remote(changes) })('deploy', '--yes');
-    expect(changes).toEqual(['open database', 'deploy']);
+    expect(changes).toEqual(['open database', 'deploy', 'secret put BUGTRAIL_SECRET']);
     expect(printed.join('\n')).toContain('use the existing D1 database "my-errors"');
   });
 

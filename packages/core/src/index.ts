@@ -11,6 +11,8 @@ export type { Invitation } from './accounts.js';
 export { derivePasswordProof, inviteUser, renewInvitation } from './accounts.js';
 export type { CreatedKey, CreateKeyInput } from './admin.js';
 export { createKey, createProject, isOrigin, isPackageName } from './admin.js';
+export type { AlertKind } from './alert-formats.js';
+export { ALERT_KINDS } from './alert-formats.js';
 export type { BugtrailConfig, Limits } from './config.js';
 export { ConfigError } from './config.js';
 export type { BugtrailEvent, EventError, Platform, StackFrame } from './event.js';
@@ -23,9 +25,11 @@ export type { EventJob, QueueAdapter } from './queue.js';
 export type { RateLimiter } from './rate-limit.js';
 export { memoryRateLimiter } from './rate-limit.js';
 export type { ScrubRule } from './scrub.js';
+export type { Connect, MailSocket } from './smtp.js';
 export type { CustomStatus, IssueState, StatusChange, StatusView } from './status.js';
 export type {
   AgentPermission,
+  AlertChannel,
   Cursor,
   Day,
   EventFilter,
