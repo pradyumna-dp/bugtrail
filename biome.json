@@ -10,7 +10,9 @@
       "!**/*.generated.ts",
       "!packages/ui/design",
       "!packages/ui/src/styles/tokens.css",
-      "!.changeset/*.md"
+      "!.changeset/*.md",
+      "!docs/guide",
+      "!docs/*.html"
     ]
   },
   "formatter": {
@@ -27,6 +29,16 @@
     "enabled": true
   },
   "overrides": [
+    {
+      "includes": ["site/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noDescendingSpecificity": "off"
+          }
+        }
+      }
+    },
     {
       "includes": ["packages/ui/**"],
       "linter": {

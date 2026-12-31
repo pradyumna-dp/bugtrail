@@ -30,7 +30,7 @@ text{font:500 15px ui-sans-serif,-apple-system,"Segoe UI",Helvetica,Arial,sans-s
 <path class="trail" d="M650 230C714 230 740 177 806 177"/><path class="run" style="animation-delay:-1.1s" d="M650 230C714 230 740 177 806 177"/>
 <path class="trail" d="M650 230C714 230 740 230 806 230"/><path class="run" style="animation-delay:-2.2s" d="M650 230C714 230 740 230 806 230"/>
 <path class="trail" d="M650 230C714 230 740 283 806 283"/><path class="run" style="animation-delay:-3.3000000000000003s" d="M650 230C714 230 740 283 806 283"/>
-<path class="trail later" d="M650 230C714 230 740 336 806 336"/>
+<path class="trail" d="M650 230C714 230 740 336 806 336"/><path class="run" style="animation-delay:-4.4s" d="M650 230C714 230 740 336 806 336"/>
 <path class="trail" d="M500 388C500 422 258 400 258 440"/><path class="run" style="animation-delay:-0.6s" d="M500 388C500 422 258 400 258 440"/>
 <path class="trail" d="M500 388C500 422 742 400 742 440"/><path class="run" style="animation-delay:-2.2s" d="M500 388C500 422 742 400 742 440"/>
 <rect class="now" x="24.5" y="77" width="206" height="42" rx="11"/>
@@ -63,9 +63,9 @@ text{font:500 15px ui-sans-serif,-apple-system,"Segoe UI",Helvetica,Arial,sans-s
 <rect class="now" x="806.5" y="262.5" width="170" height="42" rx="11"/>
 <circle class="now-dot" cx="825" cy="283" r="4"/>
 <text class="ink" x="839" y="288">Coding agents</text>
-<rect class="soon" x="806.5" y="315.5" width="170" height="42" rx="11"/>
-<circle class="soon-dot" cx="825" cy="336" r="4"/>
-<text class="muted" x="839" y="341">Alerts</text>
+<rect class="now" x="806.5" y="315.5" width="170" height="42" rx="11"/>
+<circle class="now-dot" cx="825" cy="336" r="4"/>
+<text class="ink" x="839" y="341">Alerts</text>
 <rect class="card" x="350" y="72" width="300" height="316" rx="24"/>
 <g transform="translate(376 104) scale(1.625)"><rect width="32" height="32" rx="8.5" fill="#2c5bf2"/><path d="M5 8h1.500C11 8 11.5 16 16 16s5-8 9.5-8H27M5 24h1.500C11 24 11.5 16 16 16s5 8 9.5 8H27M4.5 16h23" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><circle cx="16" cy="16" r="5" fill="#fff"/></g>
 <text class="name" x="444" y="128">Bugtrail</text>

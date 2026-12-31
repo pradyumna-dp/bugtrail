@@ -61,7 +61,8 @@ Every address below starts with `/api/v1/`, except `/healthz`.
 | `GET issues/{id}`, `issues/{id}/events`, `stats`, `history`, `GET events/{id}`, `GET health` | Viewer                          |
 | `POST projects/{id}/issues/status`, `DELETE issues/{id}/history/{change}` (undo)             | Member                          |
 | `PATCH projects/{id}`, and `projects/{id}/keys`, `statuses`, `members`, `audit`              | Admin                           |
-| `GET` and `PUT projects/{id}/limits`, `DELETE projects/{id}`                                 | Admin                           |
+| `GET` and `PUT projects/{id}/limits` and `privacy`, `DELETE projects/{id}`                   | Admin                           |
+| `GET` and `POST projects/{id}/alerts`, `POST .../alerts/{channel}/test`, `DELETE`            | Admin                           |
 | `POST projects/{id}/data/search` and `data/delete`                                           | Admin                           |
 | `POST projects`, `users`                                                                     | Owner                           |
 | `auth/login`, `logout`, `me`, `invite`, `accept`, `salt`                                     | Anyone                          |
@@ -150,7 +151,21 @@ arrived (`retention.eventDays`, or the project's own) and issues 90 days after t
 (`retention.issueDays`). An issue's `eventCount` still includes its deleted events.
 
 **Scrubbing** removes emails, passwords, tokens and card-like numbers from messages, URLs, stack
-frames, context and tags. `userId` and `installId` are stored as sent. Add `scrubRules` for more.
+frames, context and tags. Add `scrubRules` for more. A project keeps the `userId` as sent, unless an admin turns that off,
+and the IP address of browsers and devices only if an admin turns that on. See the
+[privacy guide](https://github.com/pradyumna-dp/bugtrail/blob/main/docs/privacy.md).
+
+**Affected users**: an issue's `userCount` counts each `userId` once, or each `installId` where there is no user ID. It is
+kept as a hash until the issue is deleted.
+
+**Keys** can stop working at a set time: pass `expiresAt` when you create one.
+
+**Alerts** go out for a new issue and for one that regressed, at most `limits.maxAlertsPerHour` for each project (10). They need
+`alerts.encryptionSecret`, which the Workers runtime reads from `BUGTRAIL_SECRET`, and for email also `alerts.connect`. See the
+[alerts guide](https://github.com/pradyumna-dp/bugtrail/blob/main/docs/alerts.md).
+
+**Lost events**: an SDK that had to give up on events says how many with the next batch, in `dropped`. The health page shows
+them for the last 7 days.
 
 **Source maps** uploaded with `bugtrail sourcemaps upload` put the source's files, lines and function names in place of
 the built ones before grouping. They are deleted once no error has needed them for `retention.issueDays`.

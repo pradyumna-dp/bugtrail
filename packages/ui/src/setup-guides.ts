@@ -72,11 +72,10 @@ Detect which platforms this repository uses, show me your plan, and ask before
 creating cloud resources or changing a database. Never print or commit secret keys.
 Finish by sending a test error from each platform and confirming that it arrived.`;
 
-export const SOURCE_MAP_GUIDE =
-  'https://github.com/pradyumna-dp/bugtrail/blob/main/docs/source-maps.md';
+export const SOURCE_MAP_GUIDE = 'https://pradyumna-dp.github.io/bugtrail/guide/source-maps/';
 
-export const ALERTS_GUIDE = 'https://github.com/pradyumna-dp/bugtrail/blob/main/docs/alerts.md';
-export const PRIVACY_GUIDE = 'https://github.com/pradyumna-dp/bugtrail/blob/main/docs/privacy.md';
+export const ALERTS_GUIDE = 'https://pradyumna-dp.github.io/bugtrail/guide/alerts/';
+export const PRIVACY_GUIDE = 'https://pradyumna-dp.github.io/bugtrail/guide/privacy/';
 
 /** Run in the Bugtrail folder, because it uses that folder's database. */
 export const uploadCommand = (projectId: string) =>

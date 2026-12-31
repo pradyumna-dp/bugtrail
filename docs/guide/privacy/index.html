@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy · Bugtrail</title>
+<meta name="description" content="What is stored about people, and how to keep less of it.">
+<link rel="canonical" href="https://pradyumna-dp.github.io/bugtrail/guide/privacy/">
+<meta property="og:title" content="Privacy · Bugtrail">
+<meta property="og:description" content="What is stored about people, and how to keep less of it.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://pradyumna-dp.github.io/bugtrail/guide/privacy/">
+<meta property="og:image" content="https://pradyumna-dp.github.io/bugtrail/images/issues-light.png">
+<link rel="icon" href="../../guide/assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../guide/assets/style.css">
+<script>document.documentElement.dataset.theme=(()=>{try{return localStorage.getItem('theme')}catch{}})()||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.classList.add('js')</script>
+<script src="../../guide/assets/script.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to the text</a>
+<header class="top">
+<button type="button" class="tool open-menu" data-menu aria-label="Menu" aria-controls="menu" aria-expanded="false"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+<a class="brand" href="../../"><img src="../../guide/assets/logo.svg" width="28" height="28" alt="">Bugtrail<span>Docs</span></a>
+<nav class="links" aria-label="Main">
+<a href="../../guide/start/">Get started</a>
+<a href="../../guide/reference/">Reference</a>
+<a href="https://github.com/pradyumna-dp/bugtrail/releases">Releases</a>
+</nav>
+<button type="button" class="find" data-search><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4"/></svg><span>Search</span><kbd>Ctrl</kbd><kbd>K</kbd></button>
+<button type="button" class="tool" data-theme-switch aria-label="Switch between light and dark"><svg class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18zM12 3a9 9 0 0 1 0 18"/></svg></button>
+<a class="button small" href="https://github.com/pradyumna-dp/bugtrail">GitHub</a>
+</header>
+<div class="frame">
+<nav class="menu" id="menu" aria-label="Guides">
+<ul><li><a href="../../"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5zM3 13l9 5 9-5"/></svg>Overview</a></li></ul>
+<h2>Get started</h2>
+<ul>
+<li><a href="../../guide/start/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 15c-1.5 1.3-2 5-2 5s3.7-.5 5-2M9 14l-3-3c1-4 4.5-8 14-8 0 9.5-4 13-8 14zM15 9h.01"/></svg>Get started</a></li>
+<li><a href="../../guide/coding-agents/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v4M5 8h14v11H5zM2 13v2M22 13v2M9.5 12.5v2M14.5 12.5v2"/></svg>Coding agents</a></li>
+</ul>
+<h2>Connect your app</h2>
+<ul>
+<li><a href="../../guide/web/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"/></svg>Web</a></li>
+<li><a href="../../guide/react/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12h.01M12 8c5.5 0 10 1.8 10 4s-4.5 4-10 4S2 14.2 2 12s4.5-4 10-4zM8.5 14C5.8 9.2 5.1 4.4 7 3.300S12.8 5.2 15.5 10s3.4 9.6 1.5 10.700S11.2 18.8 8.5 14z"/></svg>React</a></li>
+<li><a href="../../guide/node/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01"/></svg>Node.js</a></li>
+<li><a href="../../guide/workers/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3 4 14h7l-1 7 9-11h-7z"/></svg>Cloudflare Workers</a></li>
+<li><a href="../../guide/android/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 2h10v20H7zM11 18h2"/></svg>Android</a></li>
+</ul>
+<h2>Use Bugtrail</h2>
+<ul>
+<li><a href="../../guide/alerts/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20h4"/></svg>Alerts</a></li>
+<li><a href="../../guide/source-maps/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></svg>Readable stack traces</a></li>
+<li><a href="../../guide/privacy/" aria-current="page"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5c0 5 3 8 7 10 4-2 7-5 7-10V6zM9 12l2 2 4-4"/></svg>Privacy</a></li>
+<li><a href="../../guide/capacity/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>Database size</a></li>
+</ul>
+<h2>Reference</h2>
+<ul>
+<li><a href="../../guide/command-line/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 4 4-4 4M12 16h7"/></svg>Command line</a></li>
+<li><a href="../../guide/reference/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2zM5 18a2 2 0 0 1 2-2h12M9 8h6"/></svg>API and settings</a></li>
+</ul>
+</nav>
+<div class="page">
+<main id="content" class="guide">
+<article>
+<nav class="crumbs" aria-label="Where you are"><a href="../../">Bugtrail</a><span>/</span><span>Use Bugtrail</span></nav>
+<h1>Privacy</h1>
+<p class="lead">What is stored about people, and how to keep less of it.</p>
+<div class="meta">
+<a href="../../privacy.md">View as Markdown</a>
+<a href="https://github.com/pradyumna-dp/bugtrail/edit/main/docs/privacy.md">Edit on GitHub</a>
+</div>
+
+<div class="text">
+<p>You run Bugtrail yourself, so the data stays in your own database. This page says what can end up there, and how to keep
+less of it.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>What</th>
+<th>Kept</th>
+<th>How to change it</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>User ID</strong>, which your app passes with <code>setUser</code></td>
+<td>Yes</td>
+<td>Settings &gt; Privacy, or do not pass one</td>
+</tr>
+<tr>
+<td><strong>IP address</strong> of the browser or device</td>
+<td>No</td>
+<td>Settings &gt; Privacy</td>
+</tr>
+<tr>
+<td><strong>Install ID</strong>, a random ID that the web and Android SDKs make</td>
+<td>Yes</td>
+<td><code>installId: false</code> in the web SDK; Android always sends it, and a new installation gets a new one</td>
+</tr>
+<tr>
+<td><strong>Page address and browser</strong>, from the web SDK</td>
+<td>Yes</td>
+<td><code>beforeSend</code></td>
+</tr>
+<tr>
+<td><strong>Error messages, tags and context</strong></td>
+<td>Yes</td>
+<td><code>beforeSend</code>, or <code>scrubRules</code> in <code>bugtrail.config.ts</code></td>
+</tr>
+<tr>
+<td>Emails, passwords, tokens and card-like numbers</td>
+<td>Removed before storing</td>
+<td><code>scrubRules</code> removes more</td>
+</tr>
+</tbody></table></div>
+<ul>
+<li>The settings are for each project, need the admin role, and apply to new events within a minute. The Activity page
+shows who changed them.</li>
+<li>With user IDs off, the server removes them before an event is queued or stored. The app still sends them, so do not
+call <code>setUser</code> if they must not leave the device.</li>
+<li>An IP address is only kept for errors from browsers and devices. For a server, it would be the server&#39;s own.</li>
+<li>Everyone who can open the project sees these values, and so does anyone with a read key. Coding agents that connect
+over MCP do not.</li>
+<li>To count affected users, each issue keeps a hash of the user ID, or of the install ID when there is none, until the
+issue is deleted. Deleting someone&#39;s data without dates removes theirs.</li>
+<li><a href="../alerts/#what-leaves-bugtrail">Alerts</a> send part of an error to another service, if a project&#39;s admin sets them up.</li>
+<li>Events are deleted after <code>retention.eventDays</code>, 30 days by default.</li>
+<li>To answer a request to erase someone&#39;s data, use Settings &gt; Delete data. It finds events by user ID, by install ID, or
+by text such as an IP address.</li>
+</ul>
+<h2 id="your-responsibility">Your responsibility<a class="anchor" href="#your-responsibility" aria-label="Link to this section">#</a></h2>
+<p>User IDs, install IDs and IP addresses are personal data under many privacy laws, such as the GDPR. You decide what to
+collect. Before you do, check which laws apply to you, tell your users, and ask for consent where that is needed.</p>
+<p>Bugtrail is a tool that you run yourself. Its authors do not receive or see your data, and are not responsible for how
+you use it or for whether that use follows the law. Bugtrail comes without warranty, under the
+<a href="https://github.com/pradyumna-dp/bugtrail/blob/main/LICENSE" class="outside">Apache 2.0 licence</a>. This page is not legal advice.</p>
+</div>
+<nav class="steps" aria-label="More guides"><a href="../source-maps/"><span>Previous</span><b>Readable stack traces</b></a><a href="../capacity/"><span>Next</span><b>Database size</b></a></nav>
+</article>
+
+</main>
+<footer>
+<p>Bugtrail is open source under the <a href="https://github.com/pradyumna-dp/bugtrail/blob/main/LICENSE">Apache 2.0 licence</a>. It is an independent project, and not part of Cloudflare or any other company named here.</p>
+<p><a href="https://github.com/pradyumna-dp/bugtrail">Source code</a><a href="https://github.com/pradyumna-dp/bugtrail/issues">Report a problem</a><a href="https://github.com/pradyumna-dp/bugtrail/blob/main/SECURITY.md">Security</a><a href="../../guide/privacy/">Privacy</a></p>
+</footer>
+</div>
+</div>
+<dialog class="search" aria-label="Search the guides">
+<form method="dialog"><label><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4"/></svg><input type="search" placeholder="Search the guides" autocomplete="off" spellcheck="false" aria-label="Search the guides"></label><button aria-label="Close">Esc</button></form>
+<div class="results" aria-live="polite"></div>
+</dialog>
+</body>
+</html>

@@ -1,36 +1,208 @@
 <!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Bugtrail guides</title>
-    <meta name="description" content="Open-source error tracking that runs in your own cloud.">
-    <link rel="icon" href="images/logo.png">
-    <style>
-      :root { color-scheme: light dark; }
-      body { max-width: 40rem; margin: 0 auto; padding: 3rem 1.25rem; font: 1rem/1.6 system-ui, sans-serif; }
-      img { width: 72px; height: 72px; }
-      h1 { margin: 0.5rem 0 0; }
-      li { margin-bottom: 0.5rem; }
-    </style>
-  </head>
-  <body>
-    <img src="images/logo.png" alt="">
-    <h1>Bugtrail</h1>
-    <p>Open-source error tracking that runs in your own cloud, without a server to look after.</p>
-    <p><a href="https://github.com/pradyumna-dp/bugtrail#get-started">Get started on GitHub</a></p>
+<html lang="en" data-root="./">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bugtrail: error tracking in your own cloud</title>
+<meta name="description" content="Open-source error tracking that runs in your own cloud, without a server to look after.">
+<link rel="canonical" href="https://pradyumna-dp.github.io/bugtrail/">
+<meta property="og:title" content="Bugtrail: error tracking in your own cloud">
+<meta property="og:description" content="Open-source error tracking that runs in your own cloud, without a server to look after.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://pradyumna-dp.github.io/bugtrail/">
+<meta property="og:image" content="https://pradyumna-dp.github.io/bugtrail/images/issues-light.png">
+<link rel="icon" href="./guide/assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./guide/assets/style.css">
+<script>document.documentElement.dataset.theme=(()=>{try{return localStorage.getItem('theme')}catch{}})()||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.classList.add('js')</script>
+<script src="./guide/assets/script.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to the text</a>
+<header class="top">
+<button type="button" class="tool open-menu" data-menu aria-label="Menu" aria-controls="menu" aria-expanded="false"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+<a class="brand" href="./"><img src="./guide/assets/logo.svg" width="28" height="28" alt="">Bugtrail<span>Docs</span></a>
+<nav class="links" aria-label="Main">
+<a href="./guide/start/">Get started</a>
+<a href="./guide/reference/">Reference</a>
+<a href="https://github.com/pradyumna-dp/bugtrail/releases">Releases</a>
+</nav>
+<button type="button" class="find" data-search><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4"/></svg><span>Search</span><kbd>Ctrl</kbd><kbd>K</kbd></button>
+<button type="button" class="tool" data-theme-switch aria-label="Switch between light and dark"><svg class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18zM12 3a9 9 0 0 1 0 18"/></svg></button>
+<a class="button small" href="https://github.com/pradyumna-dp/bugtrail">GitHub</a>
+</header>
+<div class="frame">
+<nav class="menu" id="menu" aria-label="Guides">
+<ul><li><a href="./" aria-current="page"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5zM3 13l9 5 9-5"/></svg>Overview</a></li></ul>
+<h2>Get started</h2>
+<ul>
+<li><a href="./guide/start/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 15c-1.5 1.3-2 5-2 5s3.7-.5 5-2M9 14l-3-3c1-4 4.5-8 14-8 0 9.5-4 13-8 14zM15 9h.01"/></svg>Get started</a></li>
+<li><a href="./guide/coding-agents/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v4M5 8h14v11H5zM2 13v2M22 13v2M9.5 12.5v2M14.5 12.5v2"/></svg>Coding agents</a></li>
+</ul>
+<h2>Connect your app</h2>
+<ul>
+<li><a href="./guide/web/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"/></svg>Web</a></li>
+<li><a href="./guide/react/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12h.01M12 8c5.5 0 10 1.8 10 4s-4.5 4-10 4S2 14.2 2 12s4.5-4 10-4zM8.5 14C5.8 9.2 5.1 4.4 7 3.300S12.8 5.2 15.5 10s3.4 9.6 1.5 10.700S11.2 18.8 8.5 14z"/></svg>React</a></li>
+<li><a href="./guide/node/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01"/></svg>Node.js</a></li>
+<li><a href="./guide/workers/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3 4 14h7l-1 7 9-11h-7z"/></svg>Cloudflare Workers</a></li>
+<li><a href="./guide/android/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 2h10v20H7zM11 18h2"/></svg>Android</a></li>
+</ul>
+<h2>Use Bugtrail</h2>
+<ul>
+<li><a href="./guide/alerts/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20h4"/></svg>Alerts</a></li>
+<li><a href="./guide/source-maps/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></svg>Readable stack traces</a></li>
+<li><a href="./guide/privacy/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5c0 5 3 8 7 10 4-2 7-5 7-10V6zM9 12l2 2 4-4"/></svg>Privacy</a></li>
+<li><a href="./guide/capacity/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>Database size</a></li>
+</ul>
+<h2>Reference</h2>
+<ul>
+<li><a href="./guide/command-line/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 4 4-4 4M12 16h7"/></svg>Command line</a></li>
+<li><a href="./guide/reference/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2zM5 18a2 2 0 0 1 2-2h12M9 8h6"/></svg>API and settings</a></li>
+</ul>
+</nav>
+<div class="page">
+<main id="content" class="front">
+<section class="hero">
+<svg class="trail" viewBox="0 0 520 300" fill="none" aria-hidden="true">
+<path class="steps-line" pathLength="100" d="M-10 262C70 262 74 172 146 172s70 72 142 72 66-164 152-164"/>
+<g class="bug" transform="translate(440 80)"><circle r="46" class="halo"/><circle r="29" class="body"/><path d="M-13-13c7 0 8 13 13 13s6-13 13-13M-13 13C-6 13-5 0 0 0s6 13 13 13M-14 0h28"/><circle r="5" class="heart"/></g>
+</svg>
+<h1>Find the bug.<br>Keep the data.</h1>
+<p class="lead">Open-source error tracking that runs in your own cloud, without a server to look after.</p>
+<div class="actions">
+<a class="button primary" href="./guide/start/">Get started</a>
+<button type="button" class="button command" data-copy-text="npx create-bugtrail my-errors"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 4 4-4 4M12 16h7"/></svg><code>npx create-bugtrail my-errors</code></button>
+<button type="button" class="button" data-copy-prompt><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v4M5 8h14v11H5zM2 13v2M22 13v2M9.5 12.5v2M14.5 12.5v2"/></svg>Copy prompt for your agent</button>
+</div>
+<p class="fine">Free and open source. Cloudflare’s free plan is enough to begin with.</p>
+</section>
 
-    <h2>Guides</h2>
-    <ul>
-      <li><a href="https://github.com/pradyumna-dp/bugtrail/blob/main/docs/source-maps.md">Readable stack traces with source maps</a></li>
-      <li><a href="https://github.com/pradyumna-dp/bugtrail/blob/main/docs/capacity.md">How much it can hold</a></li>
-    </ul>
+<section>
+<h2>Every app reports to one place</h2>
+<div class="tabs" data-tabs>
+<div class="tablist" role="tablist" aria-label="Your app">
+<button type="button" role="tab" id="tab-web" aria-controls="panel-web" aria-selected="true">Web</button>
+<button type="button" role="tab" id="tab-react" aria-controls="panel-react" aria-selected="false" tabindex="-1">React</button>
+<button type="button" role="tab" id="tab-node" aria-controls="panel-node" aria-selected="false" tabindex="-1">Node.js</button>
+<button type="button" role="tab" id="tab-workers" aria-controls="panel-workers" aria-selected="false" tabindex="-1">Workers</button>
+<button type="button" role="tab" id="tab-android" aria-controls="panel-android" aria-selected="false" tabindex="-1">Android</button>
+</div>
+<div role="tabpanel" id="panel-web" aria-labelledby="tab-web">
+<div class="panel-text"><h3>One call in your first file</h3><p>Uncaught errors and rejected promises are reported on their own.</p><a class="more" href="./guide/web/">Read the guide <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
+<div class="code"><pre class="shiki shiki-themes github-light-high-contrast github-dark-default" style="--shiki-light:#010409;--shiki-dark:#f0f6fc;--shiki-light-bg:#ffffff;--shiki-dark-bg:#0d1117" tabindex="0"><code><span class="line"><span style="--shiki-light:#A0111F;--shiki-dark:#FF7B72">import</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC"> { init } </span><span style="--shiki-light:#A0111F;--shiki-dark:#FF7B72">from</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> 'bugtrail-sdk-web'</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">;</span></span>
+<span class="line"></span>
+<span class="line"><span style="--shiki-light:#512598;--shiki-dark:#D2A8FF">init</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">({</span></span>
+<span class="line"><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">  url: </span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF">'https://my-errors.example.workers.dev'</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">, </span><span style="--shiki-light:#59636E;--shiki-dark:#9198A1">// your Bugtrail</span></span>
+<span class="line"><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">  key: </span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF">'bt_ingest_…'</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">,</span></span>
+<span class="line"><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">  release: </span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF">'1.0.0'</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">,</span></span>
+<span class="line"><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">});</span></span></code></pre><button type="button" class="copy" data-copy aria-label="Copy the code"></button></div>
+</div>
+<div role="tabpanel" id="panel-react" aria-labelledby="tab-react" data-later>
+<div class="panel-text"><h3>A boundary that reports</h3><p>Shows a fallback, and names the components that led to the error.</p><a class="more" href="./guide/react/">Read the guide <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
+<div class="code"><pre class="shiki shiki-themes github-light-high-contrast github-dark-default" style="--shiki-light:#010409;--shiki-dark:#f0f6fc;--shiki-light-bg:#ffffff;--shiki-dark-bg:#0d1117" tabindex="0"><code><span class="line"><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">&#x3C;</span><span style="--shiki-light:#023B95;--shiki-dark:#7EE787">BugtrailProvider</span><span style="--shiki-light:#023B95;--shiki-dark:#79C0FF"> client</span><span style="--shiki-light:#A0111F;--shiki-dark:#FF7B72">={</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">bugtrail</span><span style="--shiki-light:#A0111F;--shiki-dark:#FF7B72">}</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">></span></span>
+<span class="line"><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">  &#x3C;</span><span style="--shiki-light:#023B95;--shiki-dark:#7EE787">ErrorBoundary</span><span style="--shiki-light:#023B95;--shiki-dark:#79C0FF"> fallback</span><span style="--shiki-light:#A0111F;--shiki-dark:#FF7B72">={</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">&#x3C;</span><span style="--shiki-light:#023B95;--shiki-dark:#7EE787">p</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">>Please reload the page.&#x3C;/</span><span style="--shiki-light:#023B95;--shiki-dark:#7EE787">p</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">></span><span style="--shiki-light:#A0111F;--shiki-dark:#FF7B72">}</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">></span></span>
+<span class="line"><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">    &#x3C;</span><span style="--shiki-light:#023B95;--shiki-dark:#7EE787">App</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC"> /></span></span>
+<span class="line"><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">  &#x3C;/</span><span style="--shiki-light:#023B95;--shiki-dark:#7EE787">ErrorBoundary</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">></span></span>
+<span class="line"><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">&#x3C;/</span><span style="--shiki-light:#023B95;--shiki-dark:#7EE787">BugtrailProvider</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">></span></span></code></pre><button type="button" class="copy" data-copy aria-label="Copy the code"></button></div>
+</div>
+<div role="tabpanel" id="panel-node" aria-labelledby="tab-node" data-later>
+<div class="panel-text"><h3>One line for Express</h3><p>Uncaught exceptions are reported before the process ends.</p><a class="more" href="./guide/node/">Read the guide <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
+<div class="code"><pre class="shiki shiki-themes github-light-high-contrast github-dark-default" style="--shiki-light:#010409;--shiki-dark:#f0f6fc;--shiki-light-bg:#ffffff;--shiki-dark-bg:#0d1117" tabindex="0"><code><span class="line"><span style="--shiki-light:#A0111F;--shiki-dark:#FF7B72">const</span><span style="--shiki-light:#023B95;--shiki-dark:#79C0FF"> bugtrail</span><span style="--shiki-light:#A0111F;--shiki-dark:#FF7B72"> =</span><span style="--shiki-light:#512598;--shiki-dark:#D2A8FF"> init</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">({ url, key, release: </span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF">'1.0.0'</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC"> });</span></span>
+<span class="line"></span>
+<span class="line"><span style="--shiki-light:#59636E;--shiki-dark:#9198A1">// After your routes</span></span>
+<span class="line"><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">app.</span><span style="--shiki-light:#512598;--shiki-dark:#D2A8FF">use</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">(</span><span style="--shiki-light:#512598;--shiki-dark:#D2A8FF">expressErrorHandler</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">(bugtrail));</span></span></code></pre><button type="button" class="copy" data-copy aria-label="Copy the code"></button></div>
+</div>
+<div role="tabpanel" id="panel-workers" aria-labelledby="tab-workers" data-later>
+<div class="panel-text"><h3>Wrap your handlers</h3><p>Errors are sent after the response, so nothing gets slower.</p><a class="more" href="./guide/workers/">Read the guide <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
+<div class="code"><pre class="shiki shiki-themes github-light-high-contrast github-dark-default" style="--shiki-light:#010409;--shiki-dark:#f0f6fc;--shiki-light-bg:#ffffff;--shiki-dark-bg:#0d1117" tabindex="0"><code><span class="line"><span style="--shiki-light:#A0111F;--shiki-dark:#FF7B72">export</span><span style="--shiki-light:#A0111F;--shiki-dark:#FF7B72"> default</span><span style="--shiki-light:#512598;--shiki-dark:#D2A8FF"> withBugtrail</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">((</span><span style="--shiki-light:#702C00;--shiki-dark:#FFA657">env</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">) </span><span style="--shiki-light:#A0111F;--shiki-dark:#FF7B72">=></span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC"> ({ url, key: env.</span><span style="--shiki-light:#023B95;--shiki-dark:#79C0FF">BUGTRAIL_KEY</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC"> }), {</span></span>
+<span class="line"><span style="--shiki-light:#A0111F;--shiki-dark:#FF7B72">  async</span><span style="--shiki-light:#512598;--shiki-dark:#D2A8FF"> fetch</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">(</span><span style="--shiki-light:#702C00;--shiki-dark:#FFA657">request</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">, </span><span style="--shiki-light:#702C00;--shiki-dark:#FFA657">env</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">, </span><span style="--shiki-light:#702C00;--shiki-dark:#FFA657">ctx</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">) {</span></span>
+<span class="line"><span style="--shiki-light:#A0111F;--shiki-dark:#FF7B72">    return</span><span style="--shiki-light:#512598;--shiki-dark:#D2A8FF"> checkout</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">(request);</span></span>
+<span class="line"><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">  },</span></span>
+<span class="line"><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">});</span></span></code></pre><button type="button" class="copy" data-copy aria-label="Copy the code"></button></div>
+</div>
+<div role="tabpanel" id="panel-android" aria-labelledby="tab-android" data-later>
+<div class="panel-text"><h3>Start it with your app</h3><p>A crash is kept on the device and sent at the next start.</p><a class="more" href="./guide/android/">Read the guide <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
+<div class="code"><pre class="shiki shiki-themes github-light-high-contrast github-dark-default" style="--shiki-light:#010409;--shiki-dark:#f0f6fc;--shiki-light-bg:#ffffff;--shiki-dark-bg:#0d1117" tabindex="0"><code><span class="line"><span style="--shiki-light:#A0111F;--shiki-dark:#FF7B72">class</span><span style="--shiki-light:#702C00;--shiki-dark:#FFA657"> ShopApp</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC"> : </span><span style="--shiki-light:#702C00;--shiki-dark:#FFA657">Application</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">() {</span></span>
+<span class="line"><span style="--shiki-light:#A0111F;--shiki-dark:#FF7B72">    override</span><span style="--shiki-light:#A0111F;--shiki-dark:#FF7B72"> fun</span><span style="--shiki-light:#512598;--shiki-dark:#D2A8FF"> onCreate</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">() {</span></span>
+<span class="line"><span style="--shiki-light:#023B95;--shiki-dark:#79C0FF">        super</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">.</span><span style="--shiki-light:#512598;--shiki-dark:#D2A8FF">onCreate</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">()</span></span>
+<span class="line"><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">        Bugtrail.</span><span style="--shiki-light:#512598;--shiki-dark:#D2A8FF">init</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">(</span><span style="--shiki-light:#023B95;--shiki-dark:#79C0FF">this</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">, </span><span style="--shiki-light:#512598;--shiki-dark:#D2A8FF">BugtrailOptions</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">(url, key))</span></span>
+<span class="line"><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">    }</span></span>
+<span class="line"><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">}</span></span></code></pre><button type="button" class="copy" data-copy aria-label="Copy the code"></button></div>
+</div>
+</div>
+</section>
 
-    <h2>For coding agents</h2>
-    <p>Plain text files that an agent reads and follows.</p>
-    <ul>
-      <li><a href="agents/setup.md">Set up Bugtrail</a></li>
-      <li><a href="agents/fix.md">Fix an error that Bugtrail reports</a></li>
-    </ul>
-  </body>
+<section>
+<h2>One page for each cause</h2>
+<p class="lead">Errors are grouped by what went wrong, so you work through issues and not through logs.</p>
+<div class="shot"><img class="on-light" src="./images/issues-light.png" width="2560" height="1600" alt="The issues page of Bugtrail: a chart of errors over time above a list of grouped errors, each with its count and status" loading="lazy"><img class="on-dark" src="./images/issues-dark.png" width="2560" height="1600" alt="The issues page of Bugtrail: a chart of errors over time above a list of grouped errors, each with its count and status" loading="lazy"></div>
+<div class="features">
+<div><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5zM3 13l9 5 9-5"/></svg><h3>Issues, not logs</h3><p>A thousand copies of an error become one issue, with its count, releases and users.</p></div>
+<div><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></svg><h3>Your own lines</h3><p>Source maps and R8 mappings turn minified stack traces back into your code.</p></div>
+<div><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5M20 12a8 8 0 0 1-14 5l-2-2M4 20v-5h5"/></svg><h3>Knows what came back</h3><p>A resolved error that happens again in a newer release opens by itself.</p></div>
+<div><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20h4"/></svg><h3>Tells you first</h3><p>New errors reach Slack, Discord, Teams, your phone or your inbox.</p></div>
+<div><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5c0 5 3 8 7 10 4-2 7-5 7-10V6zM9 12l2 2 4-4"/></svg><h3>Private by default</h3><p>Emails, passwords, tokens and card-like numbers go before anything is stored.</p></div>
+<div><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-4 3-6 7-6s7 2 7 6M17 11a3.5 3.5 0 1 0-1-6.800M22 21c0-3-1.5-5-4-5.7"/></svg><h3>Room for a team</h3><p>Separate projects, with admins, members and viewers for each.</p></div>
+</div>
+</section>
+
+<section class="agent">
+<div>
+<h2>Let your coding agent do it</h2>
+<p>Paste one prompt. It finds out which apps you have, shows you a plan, sets Bugtrail up and checks that errors arrive. Later it can read your errors and fix them.</p>
+<div class="actions"><button type="button" class="button primary" data-copy-prompt><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 9h11v11H9zM5 15H4V4h11v1"/></svg>Copy prompt</button><a class="button" href="./guide/coding-agents/">What agents can do</a></div>
+</div>
+<pre id="prompt" tabindex="0">Set up Bugtrail error tracking in this project.
+Read https://pradyumna-dp.github.io/bugtrail/agents/setup.md and follow it. Read the whole file: if you only get a
+summary of it, download it first.
+Detect which platforms this repository uses, show me your plan, and ask before
+creating cloud resources or changing a database. Never print or commit secret keys.
+Finish by sending a test error from each platform and confirming that it arrived.</pre>
+</section>
+
+<section>
+<h2>Guides</h2>
+<h3 class="group">Get started</h3>
+<div class="cards">
+<a class="card" href="./guide/start/"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 15c-1.5 1.3-2 5-2 5s3.7-.5 5-2M9 14l-3-3c1-4 4.5-8 14-8 0 9.5-4 13-8 14zM15 9h.01"/></svg><b>Get started</b><span>From nothing to your first error, on your own Cloudflare account.</span></a>
+<a class="card" href="./guide/coding-agents/"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v4M5 8h14v11H5zM2 13v2M22 13v2M9.5 12.5v2M14.5 12.5v2"/></svg><b>Coding agents</b><span>Set up from one prompt, and let an agent read and fix your errors.</span></a>
+</div>
+<h3 class="group">Connect your app</h3>
+<div class="cards">
+<a class="card" href="./guide/web/"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"/></svg><b>Web</b><span>See what breaks in your users’ browsers.</span></a>
+<a class="card" href="./guide/react/"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12h.01M12 8c5.5 0 10 1.8 10 4s-4.5 4-10 4S2 14.2 2 12s4.5-4 10-4zM8.5 14C5.8 9.2 5.1 4.4 7 3.300S12.8 5.2 15.5 10s3.4 9.6 1.5 10.700S11.2 18.8 8.5 14z"/></svg><b>React</b><span>Catch errors from rendering, with the components they came from.</span></a>
+<a class="card" href="./guide/node/"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01"/></svg><b>Node.js</b><span>Uncaught exceptions, rejections and Express errors from your servers.</span></a>
+<a class="card" href="./guide/workers/"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3 4 14h7l-1 7 9-11h-7z"/></svg><b>Cloudflare Workers</b><span>Report what your handlers throw, without slowing the response.</span></a>
+<a class="card" href="./guide/android/"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 2h10v20H7zM11 18h2"/></svg><b>Android</b><span>Crashes are kept on the device and sent at the next start.</span></a>
+</div>
+<h3 class="group">Use Bugtrail</h3>
+<div class="cards">
+<a class="card" href="./guide/alerts/"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20h4"/></svg><b>Alerts</b><span>Hear about new errors in chat, on your phone or by email.</span></a>
+<a class="card" href="./guide/source-maps/"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></svg><b>Readable stack traces</b><span>See your own files and lines instead of minified ones.</span></a>
+<a class="card" href="./guide/privacy/"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5c0 5 3 8 7 10 4-2 7-5 7-10V6zM9 12l2 2 4-4"/></svg><b>Privacy</b><span>What is stored about people, and how to keep less of it.</span></a>
+<a class="card" href="./guide/capacity/"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg><b>Database size</b><span>How much room your errors need, on each Cloudflare plan.</span></a>
+</div>
+<h3 class="group">Reference</h3>
+<div class="cards">
+<a class="card" href="./guide/command-line/"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 4 4-4 4M12 16h7"/></svg><b>Command line</b><span>Deploy Bugtrail and manage projects, keys and people.</span></a>
+<a class="card" href="./guide/reference/"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2zM5 18a2 2 0 0 1 2-2h12M9 8h6"/></svg><b>API and settings</b><span>Every endpoint, limit and setting, and how grouping works.</span></a>
+</div>
+</section>
+
+<section class="closing">
+<h2>Yours, all of it</h2>
+<p class="lead">Your errors stay in your own database. Nothing is sent to the makers of Bugtrail, and you can read every line of its code.</p>
+<div class="actions"><a class="button primary" href="./guide/start/">Get started</a><a class="button" href="https://github.com/pradyumna-dp/bugtrail">See the code</a></div>
+</section>
+</main>
+<footer>
+<p>Bugtrail is open source under the <a href="https://github.com/pradyumna-dp/bugtrail/blob/main/LICENSE">Apache 2.0 licence</a>. It is an independent project, and not part of Cloudflare or any other company named here.</p>
+<p><a href="https://github.com/pradyumna-dp/bugtrail">Source code</a><a href="https://github.com/pradyumna-dp/bugtrail/issues">Report a problem</a><a href="https://github.com/pradyumna-dp/bugtrail/blob/main/SECURITY.md">Security</a><a href="./guide/privacy/">Privacy</a></p>
+</footer>
+</div>
+</div>
+<dialog class="search" aria-label="Search the guides">
+<form method="dialog"><label><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4"/></svg><input type="search" placeholder="Search the guides" autocomplete="off" spellcheck="false" aria-label="Search the guides"></label><button aria-label="Close">Esc</button></form>
+<div class="results" aria-live="polite"></div>
+</dialog>
+</body>
 </html>
