@@ -1,5 +1,32 @@
 # bugtrail-ui
 
+## 0.3.0
+
+### Minor Changes
+
+- 91ca9ff: Issues show how many users they affected, by user ID or else by install ID. Counting starts with this version. Storage
+  adapters need a new `forgetPerson`, and get the `person` of each event. Run `bugtrail deploy` to apply the new migration.
+- fd6f2fa: Alerts for new errors and for resolved ones that come back: to Slack and tools that take its format, Discord, Microsoft
+  Teams, ntfy, any other tool with a signed webhook, and email through your own mail service. Addresses and passwords are
+  stored encrypted, with a key that `bugtrail deploy` creates as the secret `BUGTRAIL_SECRET`. The new command
+  `bugtrail secret` creates it by itself. Storage adapters need the new alert methods, and `recordEvent` returns `isNew`.
+- 443a9ad: Every SDK, Android included, counts the errors it had to give up on and tells the server with the next one that arrives.
+  The health page shows them by project and platform. Storage adapters need the new `addLost` and `listLost`. Run
+  `bugtrail deploy` to apply the new migration.
+- 70e6ba8: A key can stop working by itself: choose when under Settings > Keys, or pass `--expires <days>` to
+  `bugtrail key create`. The list points out keys that end within two weeks.
+- 0fd3e33: Each project chooses what it keeps about people: user IDs, which are on, and IP addresses, which are off. Settings >
+  Privacy says what that means under privacy laws. Run `bugtrail deploy` to apply the new migration.
+
+### Patch Changes
+
+- 0347495: The prompt for a coding agent now says when the key only works in a browser, so that the agent asks for a second key for
+  a server, and tells it to read the whole setup guide.
+- d20cb3c: Links to the guides lead to the new documentation site.
+- The four numbers of an issue stand in one row, or two by two on a narrow screen, never three and one.
+- a960bb2: Password boxes have a button to show what was typed. Deleting a project shows the name to type, and
+  the button stays off until it matches.
+
 ## 0.2.0
 
 From this version on, the licence is Apache 2.0. Version 0.1.0 stays under the MIT licence.

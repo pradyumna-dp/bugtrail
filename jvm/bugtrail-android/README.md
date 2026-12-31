@@ -31,7 +31,7 @@
 ## Set up
 
 ```kotlin
-implementation("io.github.pradyumna-dp:bugtrail-android:0.2.0")
+implementation("io.github.pradyumna-dp:bugtrail-android:0.3.0")
 ```
 
 ```kotlin

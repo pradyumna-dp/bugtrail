@@ -351,6 +351,11 @@ kbd {
   flex: 1 1 160px;
   background: var(--surface);
 }
+/* Four of them stand in one row, or two by two when that is too narrow, but never three and one. */
+.app-metrics > :nth-last-child(4):first-child,
+.app-metrics > :nth-last-child(4):first-child ~ * {
+  flex-basis: min(40%, max(160px, (680px - 100%) * 999));
+}
 .app-metrics + .bt-cardbody {
   border-top: 1px solid var(--border);
 }
