@@ -87,7 +87,13 @@ const keyBody = z.object({
     .array(z.string().refine(isPackageName, 'must be a package name, such as com.example.shop'))
     .max(50)
     .optional(),
+  /** Without it, the key works until it is revoked. */
+  expiresAt: z.iso
+    .datetime()
+    .refine((time) => isLater(time), 'must be in the future')
+    .nullish(),
 });
+const isLater = (time: string) => Date.parse(time) > Date.now();
 const memberBody = z.object({ email: z.email().max(200), role });
 const roleBody = z.object({ role });
 
@@ -272,7 +278,7 @@ export const settingsRoutes: Route[] = [
     async (call) => {
       const [id = ''] = call.params;
       requireRole(call, id, 'admin');
-      const { allowedOrigins, allowedApps, permissions, ...body } = await readBody(
+      const { allowedOrigins, allowedApps, permissions, expiresAt, ...body } = await readBody(
         call.request,
         keyBody,
       );
@@ -284,8 +290,10 @@ export const settingsRoutes: Route[] = [
         ...(body.type === 'ingest' && allowedOrigins?.length && { allowedOrigins }),
         ...(body.type === 'ingest' && allowedApps?.length && { allowedApps }),
         ...(body.type === 'agent' && permissions && { permissions }),
+        ...(expiresAt && { expiresAt: Date.parse(expiresAt) }),
       });
-      await audit(call, 'key.create', id, `${record.type} key "${record.name}"`);
+      const until = expiresAt ? `, until ${expiresAt.slice(0, 10)}` : '';
+      await audit(call, 'key.create', id, `${record.type} key "${record.name}"${until}`);
       const { hash: _hash, ...view } = record;
       return json({ ...view, key }, 201);
     },

@@ -63,6 +63,7 @@ Options
   --type <type>      ingest (default), read or agent, for key create
   --allow setup      Let an agent key create projects and ingest keys
   --read-only        Do not let an agent key change the status of issues
+  --expires <days>   Stop the new key from working after this many days
   --name <name>      A name to recognise the key by
   --project <id>     The project, when there are several; repeat it for an agent key
   --release <name>   The release the build is for, the same as in init()
@@ -86,6 +87,7 @@ interface Options {
   url?: string | undefined;
   type?: string | undefined;
   name?: string | undefined;
+  expires?: string | undefined;
 }
 
 export async function run(args: string[], context: Context): Promise<void> {
@@ -180,6 +182,7 @@ function parse(args: string[]) {
         url: { type: 'string' },
         type: { type: 'string' },
         name: { type: 'string' },
+        expires: { type: 'string' },
       },
     });
   } catch (error) {
@@ -258,6 +261,10 @@ async function manage(
       }
       checkOrigins(options.origin);
       checkApps(options['android-app']);
+      const days = options.expires === undefined ? null : Number(options.expires);
+      if (days !== null && !(Number.isInteger(days) && days >= 1 && days <= 3650)) {
+        throw new CliError('--expires must be a number of days, from 1 to 3650.');
+      }
       const setsUp = options.allow.includes('setup');
       // An agent that sets up projects may start before there is one.
       const startsEmpty =
@@ -280,6 +287,7 @@ async function manage(
         ...(type === 'agent' && { permissions }),
         ...(options.origin.length > 0 && { allowedOrigins: options.origin }),
         ...(options['android-app'].length > 0 && { allowedApps: options['android-app'] }),
+        ...(days !== null && { expiresAt: Date.now() + days * 86_400_000 }),
       });
       return output({ id: record.id, key }, [
         `Created the ${type} key ${record.id} for ${
@@ -288,6 +296,7 @@ async function manage(
         '',
         `  ${key}`,
         ...(type === 'ingest' ? [] : ['', 'It is not shown again.']),
+        ...(record.expiresAt === null ? [] : ['', `It stops working ${expiry(record)}.`]),
         ...(type === 'agent'
           ? [
               `May: ${record.permissions?.join(', ')}. Connect your agent to ${url ?? 'your Bugtrail'}/mcp`,
@@ -456,9 +465,17 @@ async function manage(
   }
 }
 
+const expiry = ({ expiresAt }: Pick<KeyRecord, 'expiresAt'>) =>
+  `on ${new Date(expiresAt ?? 0).toISOString().slice(0, 10)}`;
+
 function keyLine(key: Omit<KeyRecord, 'hash'>, projectNames: Map<string, string>): string {
   const projects = key.projectIds.map((id) => printable(projectNames.get(id) ?? id)).join(', ');
-  const state = key.revokedAt === null ? '' : '  (revoked)';
+  const state =
+    key.revokedAt !== null
+      ? '  (revoked)'
+      : key.expiresAt === null
+        ? ''
+        : `  (${key.expiresAt <= Date.now() ? 'expired' : 'expires'} ${expiry(key)})`;
   const origins = key.allowedOrigins ? `  from ${key.allowedOrigins.join(', ')}` : '';
   const apps = key.allowedApps ? `  for ${key.allowedApps.join(', ')}` : '';
   return `${key.id}  ${key.type.padEnd(6)}  ${printable(key.name)}  ${projects}${origins}${apps}${state}`;

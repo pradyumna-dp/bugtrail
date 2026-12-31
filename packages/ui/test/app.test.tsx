@@ -256,6 +256,7 @@ const key = {
   permissions: null,
   projectIds: ['p1'],
   createdAt: 0,
+  expiresAt: null,
   revokedAt: null,
 };
 const nothingYet: Answers = {
@@ -298,6 +299,26 @@ it('asks before a project keeps IP addresses', async () => {
   expect(container.textContent).toContain('Following the privacy laws');
   await click(button('Keep them'));
   expect(saved).toEqual([{ storeUserId: true, storeIp: true }]);
+});
+
+it('points out keys that stop working soon or already did', async () => {
+  const day = 86_400_000;
+  const ending = (id: string, days: number) => ({
+    ...key,
+    id,
+    name: id,
+    // Half a day more, so that the text does not depend on the time the test takes.
+    expiresAt: Date.now() + (days + 0.5) * day,
+  });
+  const items = [ending('far', 40), ending('soon', 5), ending('gone', -4)];
+  await open('#/p/p1/settings/keys', { 'GET projects/p1/keys': { items } });
+  const bold = [...container.querySelectorAll('li b')].map((b) => b.textContent);
+  expect(container.textContent).toContain('stops working in 40 days');
+  expect(bold).toContain(' · stops working in 5 days');
+  expect(bold).toContain(' · expired 3 d ago');
+
+  await open('#/p/p1/setup', { ...nothingYet, 'GET projects/p1/keys': { items: [items[2]] } });
+  expect(container.textContent).toContain('Create a key');
 });
 
 it('says so when an older version did not keep the key', async () => {

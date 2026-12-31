@@ -2,6 +2,7 @@ import { type FormEvent, useState } from 'react';
 import {
   type AuditEntry,
   call,
+  isExpired,
   type Key,
   type Member,
   type Person,
@@ -38,7 +39,7 @@ import { useAction, useGet } from '../hooks';
 import { href, navigate } from '../router';
 import { useNotify, useSession } from '../session';
 import { PRIVACY_GUIDE } from '../setup-guides';
-import { exactTime, timeAgo } from '../time';
+import { exactTime, timeAgo, timeUntil } from '../time';
 
 const TABS = [
   { id: 'keys', label: 'Keys' },
@@ -85,6 +86,24 @@ export function SettingsPage({ project, tab }: { project: Project; tab: string |
   );
 }
 
+const DAY_MS = 86_400_000;
+/** From here on, a key that ends is pointed out. */
+const EXPIRES_SOON_MS = 14 * DAY_MS;
+const LIFETIMES = [
+  { value: '', label: 'Never' },
+  { value: '7', label: 'After 7 days' },
+  { value: '30', label: 'After 30 days' },
+  { value: '90', label: 'After 90 days' },
+  { value: '365', label: 'After a year' },
+];
+
+function KeyExpiry({ item }: { item: Key }) {
+  if (item.expiresAt === null || item.revokedAt !== null) return null;
+  if (isExpired(item)) return <b> · expired {timeAgo(item.expiresAt)}</b>;
+  const text = ` · stops working ${timeUntil(item.expiresAt)}`;
+  return item.expiresAt - Date.now() < EXPIRES_SOON_MS ? <b>{text}</b> : text;
+}
+
 function Keys({ project }: { project: Project }) {
   const path = `projects/${project.id}/keys`;
   const keys = useGet<{ items: Key[] }>(path);
@@ -97,6 +116,7 @@ function Keys({ project }: { project: Project }) {
   const [apps, setApps] = useState('');
   const [triage, setTriage] = useState(true);
   const [setup, setSetup] = useState(false);
+  const [lifetime, setLifetime] = useState('');
   const { me } = useSession();
   const [created, setCreated] = useState<(Key & { key: string }) | null>(null);
   const [leaving, setLeaving] = useState<Key | null>(null);
@@ -115,6 +135,9 @@ function Keys({ project }: { project: Project }) {
           name,
           ...(type === 'ingest' && limits),
           ...(type === 'agent' && { permissions }),
+          ...(lifetime && {
+            expiresAt: new Date(Date.now() + Number(lifetime) * DAY_MS).toISOString(),
+          }),
         }),
       );
       setName('');
@@ -184,6 +207,20 @@ function Keys({ project }: { project: Project }) {
               />
             </Field>
           </div>
+          <Field
+            label="Stops working"
+            help={
+              type === 'ingest'
+                ? 'Apps that use the key stop reporting then, so choose Never unless you will replace it.'
+                : undefined
+            }
+          >
+            <Select
+              value={lifetime}
+              onChange={(event) => setLifetime(event.target.value)}
+              options={LIFETIMES}
+            />
+          </Field>
           {type === 'agent' && (
             <div className="app-stack">
               <span className="bt-muted">It can always read the errors of this project.</span>
@@ -239,7 +276,10 @@ function Keys({ project }: { project: Project }) {
             {keys.data.items
               .filter((key) => showRevoked || !key.revokedAt)
               .map((key) => (
-                <li key={key.id} className={key.revokedAt ? 'app-faded' : undefined}>
+                <li
+                  key={key.id}
+                  className={key.revokedAt || isExpired(key) ? 'app-faded' : undefined}
+                >
                   <div className="app-item">
                     <Icon name={key.type === 'ingest' ? 'zap' : 'key'} />
                     <div>
@@ -255,6 +295,7 @@ function Keys({ project }: { project: Project }) {
                               ', ',
                             ) || 'usable from anywhere'
                           }`}
+                        <KeyExpiry item={key} />
                       </span>
                     </div>
                   </div>

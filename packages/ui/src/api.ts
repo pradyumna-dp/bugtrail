@@ -124,11 +124,16 @@ export interface Key {
   /** Android package names. */
   allowedApps: string[] | null;
   createdAt: number;
+  /** Null for a key that works until it is revoked. */
+  expiresAt: number | null;
   revokedAt: number | null;
 }
 
+export const isExpired = ({ expiresAt }: Key) => expiresAt !== null && expiresAt <= Date.now();
+
 /** Whether apps can send errors with this key. */
-export const canIngest = (key: Key) => key.type === 'ingest' && key.revokedAt === null;
+export const canIngest = (key: Key) =>
+  key.type === 'ingest' && key.revokedAt === null && !isExpired(key);
 
 export interface Person {
   id: string;

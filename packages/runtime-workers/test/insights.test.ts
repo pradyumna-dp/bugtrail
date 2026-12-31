@@ -1,5 +1,5 @@
 import { beforeAll, expect, it } from 'vitest';
-import { type Client, setUp } from './api-client.js';
+import { Client, setUp } from './api-client.js';
 
 let t: Awaited<ReturnType<typeof setUp>>;
 let viewer: Client;
@@ -114,6 +114,24 @@ it('reports events that could not be stored, once the database works again', asy
   await t.sendEvents({});
   const { failures } = await viewer.ok('GET', 'health');
   expect(failures.at(-1).count).toBe(2);
+});
+
+it('creates a key that stops working at a set time', async () => {
+  const admin = (await t.withRole('admin')).client;
+  const create = (expiresAt: string) =>
+    admin.post(path('keys'), { type: 'read', name: 'report', expiresAt });
+  expect((await create(new Date(Date.now() - 1000).toISOString())).status).toBe(400);
+
+  const soon = Date.now() + 1500;
+  const { status, body } = await create(new Date(soon).toISOString());
+  expect([status, body.expiresAt]).toEqual([201, soon]);
+  const read = () =>
+    new Client(t.app).send('GET', path('issues'), undefined, {
+      authorization: `Bearer ${body.key}`,
+    });
+  expect((await read()).status).toBe(200);
+  await new Promise((resolve) => setTimeout(resolve, soon - Date.now() + 10));
+  expect((await read()).status).toBe(401);
 });
 
 it('counts affected users, and forgets one with their data', async () => {

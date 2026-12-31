@@ -282,6 +282,18 @@ describe('projects and keys', () => {
     expect(printed.at(-1)).toContain('for com.example.shop');
   });
 
+  it('creates a key that stops working after some days', async () => {
+    const bugtrail = start();
+    await bugtrail('migrate');
+    await bugtrail('project', 'create', 'App');
+    await expect(bugtrail('key', 'create', '--expires', '0')).rejects.toThrow('number of days');
+    await bugtrail('key', 'create', '--type', 'read', '--expires', '30');
+    const day = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+    expect(printed.at(-1)).toContain(`It stops working on ${day}.`);
+    await bugtrail('key', 'list');
+    expect(printed.at(-1)).toContain(`(expires on ${day})`);
+  });
+
   it('uploads an R8 mapping next to the source maps', async () => {
     const bugtrail = start();
     await bugtrail('migrate');
