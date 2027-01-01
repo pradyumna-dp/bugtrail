@@ -51,6 +51,7 @@
 <li><a href="../../guide/alerts/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20h4"/></svg>Alerts</a></li>
 <li><a href="../../guide/source-maps/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></svg>Readable stack traces</a></li>
 <li><a href="../../guide/privacy/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5c0 5 3 8 7 10 4-2 7-5 7-10V6zM9 12l2 2 4-4"/></svg>Privacy</a></li>
+<li><a href="../../guide/databases/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01"/></svg>Choose a database</a></li>
 <li><a href="../../guide/capacity/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>Database size</a></li>
 </ul>
 <h2>Reference</h2>
@@ -79,13 +80,14 @@
 <div class="code"><pre class="shiki shiki-themes github-light-high-contrast github-dark-default" style="--shiki-light:#010409;--shiki-dark:#f0f6fc;--shiki-light-bg:#ffffff;--shiki-dark-bg:#0d1117" tabindex="0"><code><span class="line"><span style="--shiki-light:#702C00;--shiki-dark:#FFA657">npx</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> create-bugtrail</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> my-errors</span></span>
 <span class="line"><span style="--shiki-light:#512598;--shiki-dark:#D2A8FF">cd</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> my-errors</span></span>
 <span class="line"><span style="--shiki-light:#702C00;--shiki-dark:#FFA657">npm</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> install</span></span></code></pre><button type="button" class="copy" data-copy aria-label="Copy the code"></button></div>
-<p>It asks which Cloudflare plan you have, and what to do when the database is nearly full: delete the oldest errors, or
-refuse new ones. You can change both later in <code>bugtrail.config.ts</code>.
+<p>It asks where to store your errors. Cloudflare D1 is the usual choice and needs nothing else; with Postgres, MySQL or Turso,
+follow <a href="../databases/">their steps</a> first. Then it asks how much the database holds, and what to do when it is nearly full:
+delete the oldest errors, or refuse new ones. You can change both later in <code>bugtrail.config.ts</code>.
 <a href="../capacity/">How big a database do you need?</a></p>
 <h2 id="2-put-it-on-your-cloudflare-account">2. Put it on your Cloudflare account<a class="anchor" href="#2-put-it-on-your-cloudflare-account" aria-label="Link to this section">#</a></h2>
 <div class="code"><pre class="shiki shiki-themes github-light-high-contrast github-dark-default" style="--shiki-light:#010409;--shiki-dark:#f0f6fc;--shiki-light-bg:#ffffff;--shiki-dark-bg:#0d1117" tabindex="0"><code><span class="line"><span style="--shiki-light:#702C00;--shiki-dark:#FFA657">npx</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> wrangler</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> login</span></span>
 <span class="line"><span style="--shiki-light:#702C00;--shiki-dark:#FFA657">npx</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> bugtrail</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> deploy</span></span></code></pre><button type="button" class="copy" data-copy aria-label="Copy the code"></button></div>
-<p><code>deploy</code> lists what it will create, a Worker and a D1 database, and asks before it does anything. At the end it prints
+<p><code>deploy</code> lists what it will create, such as a Worker and a database, and asks before it does anything. At the end it prints
 the address of your Bugtrail.</p>
 <h2 id="3-create-your-login">3. Create your login<a class="anchor" href="#3-create-your-login" aria-label="Link to this section">#</a></h2>
 <div class="code"><pre class="shiki shiki-themes github-light-high-contrast github-dark-default" style="--shiki-light:#010409;--shiki-dark:#f0f6fc;--shiki-light-bg:#ffffff;--shiki-dark-bg:#0d1117" tabindex="0"><code><span class="line"><span style="--shiki-light:#702C00;--shiki-dark:#FFA657">npx</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> bugtrail</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> user</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> invite</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> you@example.com</span><span style="--shiki-light:#023B95;--shiki-dark:#79C0FF"> --owner</span><span style="--shiki-light:#023B95;--shiki-dark:#79C0FF"> --remote</span></span></code></pre><button type="button" class="copy" data-copy aria-label="Copy the code"></button></div>
@@ -142,7 +144,7 @@ without an address.</p>
 <div class="code"><pre class="shiki shiki-themes github-light-high-contrast github-dark-default" style="--shiki-light:#010409;--shiki-dark:#f0f6fc;--shiki-light-bg:#ffffff;--shiki-dark-bg:#0d1117" tabindex="0"><code><span class="line"><span style="--shiki-light:#702C00;--shiki-dark:#FFA657">npm</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> install</span></span>
 <span class="line"><span style="--shiki-light:#702C00;--shiki-dark:#FFA657">npx</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> bugtrail</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> deploy</span></span></code></pre><button type="button" class="copy" data-copy aria-label="Copy the code"></button></div>
 <p>It adds what the new version needs to the database first. Before a big step, make a copy with
-<code>npx wrangler d1 export &lt;name&gt; --remote --output backup.sql</code>.</p>
+<code>npx wrangler d1 export &lt;name&gt; --remote --output backup.sql</code>. With another database, use its own backup.</p>
 </div>
 <nav class="steps" aria-label="More guides"><i></i><a href="../coding-agents/"><span>Next</span><b>Coding agents</b></a></nav>
 </article>

@@ -14,7 +14,6 @@ import {
   type StorageAdapter,
 } from 'bugtrail-core';
 import { R8_FILE } from 'bugtrail-core/source-maps';
-import { d1Storage, migrate } from 'bugtrail-storage-d1';
 import { readProject, readServiceUrl } from './config.js';
 import type { openDatabase } from './database.js';
 import { deploy } from './deploy.js';
@@ -44,7 +43,8 @@ const HELP = `Usage: bugtrail <command>
   migrate                        Apply missing migrations to the database
   project create <name>          Create a project with an ingest key and a read key
   project list
-  init                           Add Bugtrail to an existing Cloudflare Worker, on /bugtrail
+  init                           Add Bugtrail to an existing Cloudflare Worker, on /bugtrail;
+                                 --database postgres, mysql or turso for one that is not D1
   mcp add <agent>                Connect claude, codex or antigravity; --url for the address
   key create --project <id>      Create one more key; --type agent for a coding agent
   key list
@@ -59,7 +59,7 @@ const HELP = `Usage: bugtrail <command>
   sourcemaps delete <release>
 
 Options
-  --remote           Use the real database on Cloudflare; without it, the local one
+  --remote           Use the real database; without it, the one on this computer
   --origin <origin>  Web origin that may use the ingest key; repeat it for several
   --android-app <name>  Android package the ingest key is for; repeat it for several
   --type <type>      ingest (default), read or agent, for key create
@@ -87,6 +87,7 @@ interface Options {
   'read-only': boolean;
   release?: string | undefined;
   url?: string | undefined;
+  database?: string | undefined;
   type?: string | undefined;
   name?: string | undefined;
   expires?: string | undefined;
@@ -110,7 +111,7 @@ export async function run(args: string[], context: Context): Promise<void> {
   }
 
   // These two work in the folder of an app, which need not be a Bugtrail project.
-  if (command === 'init') return terminal.print(init(context.cwd).join('\n'));
+  if (command === 'init') return terminal.print(init(context.cwd, options.database).join('\n'));
   if (command === 'mcp add') {
     const url = options.url ?? readServiceUrl(context.cwd);
     if (!url) throw new CliError('Give the address of your Bugtrail with --url.');
@@ -124,15 +125,14 @@ export async function run(args: string[], context: Context): Promise<void> {
     return terminal.print(done);
   }
 
-  const { db, close } = await context.openDatabase(project, options.remote);
+  const { storage, migrate, close } = await context.openDatabase(project, options.remote);
   try {
     if (command === 'migrate') {
-      const { applied } = await migrate(db);
+      const { applied } = await migrate();
       return terminal.print(
         applied.length ? `Applied ${applied.join(', ')}` : 'The database is up to date.',
       );
     }
-    const storage = d1Storage(db);
     await storage.checkSchema();
     await manage(command, operands[0], storage, options, context);
   } catch (error) {
@@ -187,6 +187,7 @@ function parse(args: string[]) {
         'read-only': { type: 'boolean', default: false },
         release: { type: 'string' },
         url: { type: 'string' },
+        database: { type: 'string' },
         type: { type: 'string' },
         name: { type: 'string' },
         expires: { type: 'string' },

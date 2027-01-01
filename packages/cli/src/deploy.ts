@@ -1,8 +1,16 @@
-import { d1Storage, migrate } from 'bugtrail-storage-d1';
-import { PLACEHOLDER_ID, type ProjectConfig, writeDatabaseId, writeServiceUrl } from './config.js';
+import {
+  type Database,
+  HYPERDRIVE_PLACEHOLDER,
+  PLACEHOLDER_ID,
+  type ProjectConfig,
+  writeDatabaseId,
+  writeServiceUrl,
+} from './config.js';
+import { tursoSecrets } from './database.js';
 import { CliError } from './error.js';
 import type { Context } from './run.js';
 import { ensureSecret, hasSecret } from './secret.js';
+import { serverAddress } from './server-database.js';
 
 const HEALTH_TRIES = 60;
 
@@ -26,8 +34,7 @@ export async function deploy(project: ProjectConfig, context: Context, yes: bool
     );
   }
   const account = await findAccount(project, context);
-  const isNew = project.database.id === PLACEHOLDER_ID;
-  const existingId = isNew ? await findDatabase(project.database.name, context) : undefined;
+  const database = await prepareDatabase(project, context);
   const missingQueues = [];
   for (const queue of project.queues) {
     if ((await wrangler.capture(['queues', 'info', queue])).code !== 0) missingQueues.push(queue);
@@ -37,8 +44,7 @@ export async function deploy(project: ProjectConfig, context: Context, yes: bool
   const needsSecret = !(await hasSecret(context));
 
   const steps = [
-    ...(isNew && !existingId ? [`create the D1 database "${project.database.name}"`] : []),
-    ...(existingId ? [`use the existing D1 database "${project.database.name}"`] : []),
+    ...database.steps,
     ...missingQueues.map((queue) => `create the queue "${queue}"`),
     'apply any missing Bugtrail migrations to the database',
     `deploy the Worker "${project.name}" to a public address`,
@@ -52,11 +58,7 @@ export async function deploy(project: ProjectConfig, context: Context, yes: bool
     if (!answer) throw new CliError('Stopped. Nothing was changed.');
   }
 
-  if (isNew) {
-    const id = existingId ?? (await createDatabase(project.database.name, context));
-    writeDatabaseId(project, id);
-    project.database.id = id;
-  }
+  await database.create?.();
   for (const queue of missingQueues) {
     await expectSuccess(
       ['queues', 'create', queue],
@@ -68,18 +70,19 @@ export async function deploy(project: ProjectConfig, context: Context, yes: bool
   // Before the new code, which refuses to run on an older schema. The code still running copes,
   // because migrations only ever add.
   let hasUsers: boolean;
-  const { db, close } = await context.openDatabase(project, true);
+  const { storage, migrate, close } = await context.openDatabase(project, true);
   try {
-    const { applied } = await migrate(db);
+    const { applied } = await migrate();
     terminal.print(
       applied.length ? `Applied ${applied.join(', ')}` : 'The database is up to date.',
     );
-    hasUsers = (await d1Storage(db).listUsers()).length > 0;
+    hasUsers = (await storage.listUsers()).length > 0;
   } finally {
     await close();
   }
 
-  const url = await wrangler.deploy();
+  await database.connect?.();
+  const url = await wrangler.deploy(database.secrets);
   if (needsSecret) terminal.print(await ensureSecret(context));
   if (!url) {
     terminal.print('Deployed, but the Worker has no address of its own. Check its routes.');
@@ -90,6 +93,106 @@ export async function deploy(project: ProjectConfig, context: Context, yes: bool
   terminal.print(`\nBugtrail is running at ${url}`);
   if (hasUsers) return;
   terminal.print('Next, create your login: bugtrail user invite you@example.com --owner --remote');
+}
+
+interface Preparation {
+  /** What to tell the person before anything happens. */
+  steps: string[];
+  /** Before the migrations, which need a database. */
+  create?: () => Promise<void>;
+  /** After them: by then it is known that the address works. */
+  connect?: () => Promise<void>;
+  secrets?: Record<string, string>;
+}
+
+/** Looks at what is there, and changes nothing yet. */
+async function prepareDatabase(project: ProjectConfig, context: Context): Promise<Preparation> {
+  const { database } = project;
+  if (database.kind === 'turso') {
+    return {
+      steps: ['give the address and the token of your Turso database to the Worker, as secrets'],
+      secrets: tursoSecrets(project),
+    };
+  }
+  if (database.kind === 'server') return prepareHyperdrive(project, database, context);
+
+  if (database.id !== PLACEHOLDER_ID) return { steps: [] };
+  const existingId = await findDatabase(database.name, context);
+  return {
+    steps: [
+      existingId
+        ? `use the existing D1 database "${database.name}"`
+        : `create the D1 database "${database.name}"`,
+    ],
+    async create() {
+      database.id = existingId ?? (await createDatabase(database.name, context));
+      writeDatabaseId(project, database.id);
+    },
+  };
+}
+
+async function prepareHyperdrive(
+  project: ProjectConfig,
+  database: Extract<Database, { kind: 'server' }>,
+  context: Context,
+): Promise<Preparation> {
+  const { url, engine, shown, isLocal } = serverAddress(project, true);
+  if (isLocal) {
+    throw new CliError(
+      `Cloudflare cannot reach a database on your own computer (${shown}). Use one that it can reach from the internet.`,
+    );
+  }
+  const name = `bugtrail-${project.name}`;
+  // Cached answers would be a minute old, also to the question whether an event was stored.
+  const options = [`--connection-string=${connectionString(url)}`, '--caching-disabled'];
+  const hide = (text: string) =>
+    [connectionString(url), url.password, decoded(url.password)]
+      .filter(Boolean)
+      .reduce((clean, secret) => clean.replaceAll(secret, '…'), text);
+  const isNew = database.id === HYPERDRIVE_PLACEHOLDER;
+  // A first attempt that failed halfway can have left one behind.
+  const existingId = isNew ? await findHyperdrive(name, context) : undefined;
+  return {
+    steps: [
+      isNew && !existingId
+        ? `connect Cloudflare to your ${engine} database at ${shown}, through Hyperdrive`
+        : `give the address of your ${engine} database at ${shown} to Hyperdrive again`,
+    ],
+    async connect() {
+      const known = existingId ?? (isNew ? undefined : database.id);
+      const args = known ? ['update', known] : ['create', name];
+      const { code, stdout } = await context.wrangler.capture(['hyperdrive', ...args, ...options]);
+      const id = known ?? /\b[0-9a-f]{32}\b/.exec(stdout)?.[0];
+      if (code !== 0 || !id) {
+        throw new CliError(
+          `Could not connect Cloudflare to the database at ${shown}:\n${hide(stdout).trim()}\nIt has to be reachable from the internet, with encryption.`,
+        );
+      }
+      if (isNew) writeDatabaseId(project, id, HYPERDRIVE_PLACEHOLDER);
+      database.id = id;
+    },
+  };
+}
+
+function decoded(text: string): string {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return text;
+  }
+}
+
+/** What only the packages on this computer understand would make Hyperdrive refuse the address. */
+function connectionString(url: URL): string {
+  const clean = new URL(url);
+  clean.search = '';
+  return clean.href;
+}
+
+async function findHyperdrive(name: string, context: Context): Promise<string | undefined> {
+  const list = await expectSuccess(['hyperdrive', 'list'], 'Could not list Hyperdrive', context);
+  const line = list.split('\n').find((row) => row.split(/[│|\s]+/).includes(name));
+  return line && /\b[0-9a-f]{32}\b/.exec(line)?.[0];
 }
 
 async function expectSuccess(args: string[], problem: string, { wrangler }: Context) {

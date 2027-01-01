@@ -27,11 +27,8 @@ const PLACES = [
   ],
 ];
 const DATABASES = [
-  [['Cloudflare D1'], ['Postgres', SOON]],
-  [
-    ['SQLite', SOON],
-    ['ClickHouse', SOON],
-  ],
+  [['Cloudflare D1'], ['Postgres']],
+  [['MySQL'], ['SQLite'], ['ClickHouse', SOON]],
 ];
 
 const THEMES = {

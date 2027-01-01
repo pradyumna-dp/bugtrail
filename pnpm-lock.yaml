@@ -364,6 +364,9 @@ importers:
       bugtrail-storage-d1:
         specifier: workspace:*
         version: link:../storage-d1
+      bugtrail-storage-sqlite:
+        specifier: workspace:*
+        version: link:../storage-sqlite
     devDependencies:
       '@cloudflare/workers-types':
         specifier: 'catalog:'
@@ -371,6 +374,21 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 22.20.8
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
+      bugtrail-storage-mysql:
+        specifier: workspace:*
+        version: link:../storage-mysql
+      bugtrail-storage-postgres:
+        specifier: workspace:*
+        version: link:../storage-postgres
+      mysql2:
+        specifier: ^3.27.0
+        version: 3.27.0(@types/node@22.20.8)
+      pg:
+        specifier: ^8.23.1
+        version: 8.23.1
       vite:
         specifier: 'catalog:'
         version: 8.4.6(@types/node@22.20.8)(esbuild@0.28.2)(yaml@2.9.1)

@@ -88,6 +88,13 @@ export const SECTIONS = [
         icon: 'shield',
       },
       {
+        slug: 'databases',
+        title: 'Choose a database',
+        source: 'docs/databases.md',
+        about: 'D1, Postgres, MySQL or Turso, and how to set each one up.',
+        icon: 'server',
+      },
+      {
         slug: 'capacity',
         title: 'Database size',
         source: 'docs/capacity.md',

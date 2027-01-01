@@ -50,7 +50,11 @@ because a Worker cannot keep one between requests. It needs the compatibility fl
 ```ts
 const { host, port, user, password, database } = env.HYPERDRIVE;
 const db = mysqlDatabase(() =>
-  createConnection({ host, port, user, password, database, disableEval: true }),
+  createConnection({
+    ...{ host, port, user, password, database },
+    disableEval: true, // Workers may not make code from text
+    allowPublicKeyRetrieval: true, // safe here: the connection to Hyperdrive stays inside Cloudflare
+  }),
 );
 const storage = mysqlStorage(db);
 ```

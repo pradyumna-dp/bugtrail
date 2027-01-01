@@ -69,8 +69,12 @@ it.each([
 it('asks only for what the flags left out', async () => {
   const answers = ['3', '2'];
   const ask = async () => answers.shift() ?? '';
-  expect(await askForChoices(['my-errors', '--when-full=refuse'], ask)).toEqual(['--plan', 'paid']);
+  expect(await askForChoices(['my-errors', '--database', 'd1', '--when-full=refuse'], ask)).toEqual(
+    ['--plan', 'paid'],
+  );
   expect(await askForChoices(['my-errors'], async () => '')).toEqual([
+    '--database',
+    'd1',
     '--plan',
     'free',
     '--when-full',

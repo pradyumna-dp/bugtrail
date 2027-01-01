@@ -30,6 +30,12 @@ and deleting one writes a few more, so a busy install reaches that before it run
 [D1's limits](https://developers.cloudflare.com/d1/platform/limits/) and
 [pricing](https://developers.cloudflare.com/d1/platform/pricing/).
 
+## Postgres, MySQL and Turso
+
+You decide how much errors may take: `create-bugtrail` asks for a number of GB, and 1 GB is about 500,000 events. Choose
+less than your disk or plan holds. Postgres and MySQL keep the space of deleted errors for new ones, so their files can be
+somewhat bigger than what Bugtrail shows. [Choose a database](databases.md)
+
 ## Settings
 
 In `bugtrail.config.ts`:

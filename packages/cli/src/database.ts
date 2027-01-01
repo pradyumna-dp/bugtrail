@@ -1,25 +1,87 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { D1Database } from '@cloudflare/workers-types';
+import type { StorageAdapter } from 'bugtrail-core';
+import { d1Storage, migrate } from 'bugtrail-storage-d1';
+import { migrate as migrateSqlite, sqliteStorage } from 'bugtrail-storage-sqlite';
+import { tursoDatabase } from 'bugtrail-storage-sqlite/turso';
 import { getPlatformProxy } from 'wrangler';
-import { PLACEHOLDER_ID, type ProjectConfig } from './config.js';
+import { type Database, PLACEHOLDER_ID, type ProjectConfig, readSetting } from './config.js';
 import { CliError } from './error.js';
+import { openServer } from './server-database.js';
 
 export interface OpenDatabase {
-  db: D1Database;
+  storage: StorageAdapter;
+  /** Applies missing migrations, and returns their names. */
+  migrate(): Promise<{ applied: string[] }>;
   close(): Promise<void>;
 }
 
-/** Opens the database `wrangler dev` uses, or with `remote` the real one on Cloudflare. */
-export async function openDatabase(project: ProjectConfig, remote: boolean): Promise<OpenDatabase> {
+/** Opens the database `wrangler dev` uses, or with `remote` the real one. */
+export function openDatabase(project: ProjectConfig, remote: boolean): Promise<OpenDatabase> {
+  const { database } = project;
+  if (database.kind === 'turso') return openTurso(project, remote);
+  return database.kind === 'server'
+    ? openServer(project, remote)
+    : openD1(project, database, remote);
+}
+
+export const TURSO_URL = 'BUGTRAIL_TURSO_URL';
+export const TURSO_TOKEN = 'BUGTRAIL_TURSO_TOKEN';
+
+/** The address and the token, from .env. The Worker gets them as secrets of the same name. */
+export function tursoSecrets(project: ProjectConfig): Record<string, string> {
+  const url = readSetting(project, TURSO_URL);
+  if (!url) {
+    throw new CliError(
+      `Put the address of your database in the file .env, as:\n  ${TURSO_URL}=libsql://name-you.turso.io\nand its token as:\n  ${TURSO_TOKEN}=…`,
+    );
+  }
+  const token = readSetting(project, TURSO_TOKEN);
+  return { [TURSO_URL]: url, ...(token && { [TURSO_TOKEN]: token }) };
+}
+
+async function openTurso(project: ProjectConfig, remote: boolean): Promise<OpenDatabase> {
+  const local = {
+    [TURSO_URL]: readSetting(project, TURSO_URL, '.dev.vars') ?? 'http://127.0.0.1:8080',
+    [TURSO_TOKEN]: readSetting(project, TURSO_TOKEN, '.dev.vars'),
+  };
+  const settings = remote ? tursoSecrets(project) : local;
+  const connect = () => {
+    try {
+      return tursoDatabase({ url: settings[TURSO_URL] ?? '', authToken: settings[TURSO_TOKEN] });
+    } catch (error) {
+      throw new CliError(`${TURSO_URL}: ${(error as Error).message}`);
+    }
+  };
+  const db = connect();
+  try {
+    await db.prepare('SELECT 1').run();
+  } catch (error) {
+    throw new CliError(
+      `Could not connect to the database: ${(error as Error).message}\n${
+        remote
+          ? `Check ${TURSO_URL} and ${TURSO_TOKEN} in .env.`
+          : 'Start a local one with: turso dev --db-file local.db\nFor the real database, add --remote.'
+      }`,
+    );
+  }
+  return { storage: sqliteStorage(db), migrate: () => migrateSqlite(db), close: async () => {} };
+}
+
+async function openD1(
+  project: ProjectConfig,
+  database: Extract<Database, { kind: 'd1' }>,
+  remote: boolean,
+): Promise<OpenDatabase> {
   const folder = join(dirname(project.path), '.wrangler');
   const state = join(folder, 'state', 'v3');
-  const { binding } = project.database;
+  const { binding } = database;
   if (!remote) return connect(project.path, binding, state);
-  if (project.database.id === PLACEHOLDER_ID) {
+  if (database.id === PLACEHOLDER_ID) {
     throw new CliError(
       project.isMounted
-        ? `There is no database on Cloudflare yet. Run "npx wrangler d1 create ${project.database.name}" and put its ID in ${project.path}.`
+        ? `There is no database on Cloudflare yet. Run "npx wrangler d1 create ${database.name}" and put its ID in ${project.path}.`
         : 'There is no database on Cloudflare yet. Run "bugtrail deploy" first.',
     );
   }
@@ -35,8 +97,8 @@ export async function openDatabase(project: ProjectConfig, remote: boolean): Pro
       d1_databases: [
         {
           binding,
-          database_name: project.database.name,
-          database_id: project.database.id,
+          database_name: database.name,
+          database_id: database.id,
           remote: true,
         },
       ],
@@ -75,7 +137,11 @@ async function connect(
     });
     const db = env[binding];
     if (!db) throw new CliError(`No D1 binding called ${binding} in ${configPath}`);
-    return { db, close: () => dispose().finally(restore) };
+    return {
+      storage: d1Storage(db),
+      migrate: () => migrate(db),
+      close: () => dispose().finally(restore),
+    };
   } catch (error) {
     restore();
     throw error;

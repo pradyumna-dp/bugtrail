@@ -28,7 +28,7 @@ function app(config = APP) {
   write('wrangler.toml', config);
   mkdirSync(join(cwd, 'src'));
   write('src/index.ts', 'export default {};\n');
-  for (const name of ['core', 'runtime-workers', 'storage-d1', 'ui']) {
+  for (const name of ['core', 'runtime-workers', 'storage-d1', 'storage-postgres', 'ui']) {
     const folder = join(cwd, 'node_modules', `bugtrail-${name}`);
     mkdirSync(join(folder, 'dist'), { recursive: true });
     writeFileSync(join(folder, 'package.json'), '{}');
@@ -37,6 +37,22 @@ function app(config = APP) {
 }
 
 describe('init', () => {
+  it('connects another database through Hyperdrive, beside the one of the app', () => {
+    app(`${APP}\n[[hyperdrive]]\nbinding = "DB2"\nid = "1"\n`);
+    expect(() => init(cwd, 'postgres')).toThrow('npm install pg\n');
+    mkdirSync(join(cwd, 'node_modules', 'pg'));
+    write('node_modules/pg/package.json', '{}');
+    const said = init(cwd, 'postgres').join('\n');
+    expect(said).toContain('wrangler hyperdrive create shop-bugtrail --caching-disabled');
+    expect(said).not.toContain('d1');
+    expect(read('src/bugtrail.ts')).toContain('env.BUGTRAIL_DB.connectionString');
+    expect(readProject(cwd)).toMatchObject({
+      isMounted: true,
+      database: { kind: 'server', binding: 'BUGTRAIL_DB' },
+    });
+    expect(() => init(cwd, 'oracle')).toThrow('d1, postgres, mysql or turso');
+  });
+
   it('adds Bugtrail beside what the app has, and can run again', () => {
     app();
     const said = init(cwd).join('\n');
@@ -50,7 +66,7 @@ describe('init', () => {
       expect(config).toContain(part);
     }
     // The other commands have to use Bugtrail's database, not the app's.
-    expect(readProject(cwd).database.name).toBe('shop-bugtrail');
+    expect(readProject(cwd).database).toMatchObject({ name: 'shop-bugtrail' });
 
     write('src/bugtrail.ts', '// mine');
     init(cwd);

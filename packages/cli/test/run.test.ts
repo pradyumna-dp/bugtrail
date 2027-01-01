@@ -1,7 +1,6 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { d1Storage } from 'bugtrail-storage-d1';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLACEHOLDER_ID, readProject } from '../src/config.js';
 import { type OpenDatabase, openDatabase } from '../src/database.js';
@@ -49,7 +48,7 @@ afterEach(async () => {
 const openLocal: Context['openDatabase'] = async (project, remote) => {
   if (remote) return openDatabase(project, remote);
   connection ??= openDatabase(project, false);
-  return { db: (await connection).db, close: async () => {} };
+  return { ...(await connection), close: async () => {} };
 };
 
 /** Stands in for Cloudflare, and notes everything that would change it. */
@@ -168,7 +167,7 @@ describe('deploy', () => {
   const remote = (changes: string[]): Context['openDatabase'] => {
     return (project, isRemote) => {
       expect(isRemote).toBe(true);
-      expect(project.database.id).toBe(REAL_ID);
+      expect(project.database).toMatchObject({ id: REAL_ID });
       changes.push('open database');
       return openLocal(project, false);
     };
@@ -186,7 +185,7 @@ describe('deploy', () => {
       'deploy',
       'secret put BUGTRAIL_SECRET',
     ]);
-    expect(readProject(cwd).database.id).toBe(REAL_ID);
+    expect(readProject(cwd).database).toMatchObject({ id: REAL_ID });
     expect(JSON.parse(readFileSync(join(cwd, 'bugtrail.json'), 'utf8'))).toEqual({
       url: 'https://my-errors.me.workers.dev',
     });
@@ -229,7 +228,7 @@ describe('deploy', () => {
     const { wrangler, changes } = cloudflare();
     await expect(start({ wrangler })('deploy')).rejects.toThrow(message);
     expect(changes).toEqual([]);
-    expect(readProject(cwd).database.id).toBe(PLACEHOLDER_ID);
+    expect(readProject(cwd).database).toMatchObject({ id: PLACEHOLDER_ID });
   });
 
   it('explains a missing login, and an unclear account', async () => {
@@ -402,10 +401,10 @@ describe('projects and keys', () => {
     await bugtrail('migrate');
     await bugtrail('project', 'create', 'Shop', '--json');
     const { project } = lastJson<{ project: { id: string } }>();
-    const { db } = await openLocal(readProject(cwd), false);
+    const { storage } = await openLocal(readProject(cwd), false);
     const eventId = crypto.randomUUID();
     const error = { type: 'TypeError', message: 'bad\u001b[2J\u202e\nthing' };
-    await d1Storage(db).recordEvent({
+    await storage.recordEvent({
       issue: { id: 'i', fingerprint: 'f', culprit: 'submit (a.js)', ...error },
       event: {
         id: eventId,
