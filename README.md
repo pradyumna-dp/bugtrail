@@ -214,6 +214,7 @@ and its keys, keep Bugtrail running, and start `pnpm --dir examples/web dev` in 
 | [bugtrail-storage-d1](packages/storage-d1)             | Stores data in Cloudflare D1                   |
 | [bugtrail-storage-sqlite](packages/storage-sqlite)     | Stores data in a SQLite file, or on Turso      |
 | [bugtrail-storage-postgres](packages/storage-postgres) | Stores data in Postgres                        |
+| [bugtrail-storage-mysql](packages/storage-mysql)       | Stores data in MySQL                           |
 | [bugtrail-runtime-workers](packages/runtime-workers)   | Runs the core on Cloudflare Workers            |
 | [bugtrail-queue-cloudflare](packages/queue-cloudflare) | Queues events with Cloudflare Queues           |
 | [bugtrail-sdk-web](packages/sdk-web)                   | Reports errors from web pages                  |

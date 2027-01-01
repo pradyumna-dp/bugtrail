@@ -21,13 +21,14 @@ jobs:
       WRANGLER_SEND_METRICS: "false"
       BUGTRAIL_TEST_LIBSQL_URL: http://127.0.0.1:8080
       BUGTRAIL_TEST_POSTGRES_URL: postgres://postgres@127.0.0.1:5432/postgres
+      BUGTRAIL_TEST_MYSQL_URL: mysql://root@127.0.0.1:3306
     services:
       # What Turso runs, to test its storage adapter on the real thing.
       libsql:
         image: ghcr.io/tursodatabase/libsql-server@sha256:3b0bca083ed804b0c916a26b0b07651432851bbe1a2deeb4a0efc15639f686c7
         ports:
           - 8080:8080
-      # The newest Postgres, and the oldest that Bugtrail supports.
+      # Of Postgres and MySQL, a new version and the oldest that Bugtrail supports.
       postgres:
         image: postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
         env:
@@ -42,6 +43,20 @@ jobs:
         ports:
           - 5433:5432
         options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 20
+      mysql:
+        image: mysql:8.4@sha256:40cbe63f35f4ebcf8261d4bf3eceabce8a7d0043fef38b36315206a0c91a60ea
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+        ports:
+          - 3306:3306
+        options: --health-cmd "mysqladmin ping -h 127.0.0.1" --health-interval 2s --health-timeout 5s --health-retries 45
+      mysql-oldest:
+        image: mysql:8.0@sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+        ports:
+          - 3307:3306
+        options: --health-cmd "mysqladmin ping -h 127.0.0.1" --health-interval 2s --health-timeout 5s --health-retries 45
     steps:
       # Pinned to commits, because a tag can be moved to different code.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -61,9 +76,10 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm exec vitest run
-      - name: Test the storage adapter on the oldest Postgres
-        run: pnpm exec vitest run --project storage-postgres
+      - name: Test the storage adapters on the oldest Postgres and MySQL
+        run: pnpm exec vitest run --project storage-postgres --project storage-mysql
         env:
+          BUGTRAIL_TEST_MYSQL_URL: mysql://root@127.0.0.1:3307
           BUGTRAIL_TEST_POSTGRES_URL: postgres://postgres@127.0.0.1:5433/postgres
 
   template:
