@@ -20,12 +20,28 @@ jobs:
     env:
       WRANGLER_SEND_METRICS: "false"
       BUGTRAIL_TEST_LIBSQL_URL: http://127.0.0.1:8080
+      BUGTRAIL_TEST_POSTGRES_URL: postgres://postgres@127.0.0.1:5432/postgres
     services:
       # What Turso runs, to test its storage adapter on the real thing.
       libsql:
         image: ghcr.io/tursodatabase/libsql-server@sha256:3b0bca083ed804b0c916a26b0b07651432851bbe1a2deeb4a0efc15639f686c7
         ports:
           - 8080:8080
+      # The newest Postgres, and the oldest that Bugtrail supports.
+      postgres:
+        image: postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 20
+      postgres-oldest:
+        image: postgres:14-alpine@sha256:e7d9e6aac7fe3232f7661da103aebc0ce38b04105b46af5e9edd5ef6bc343f20
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5433:5432
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 20
     steps:
       # Pinned to commits, because a tag can be moved to different code.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -45,6 +61,10 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm exec vitest run
+      - name: Test the storage adapter on the oldest Postgres
+        run: pnpm exec vitest run --project storage-postgres
+        env:
+          BUGTRAIL_TEST_POSTGRES_URL: postgres://postgres@127.0.0.1:5433/postgres
 
   template:
     # Installs the packed packages the way a new user would, outside the repository.

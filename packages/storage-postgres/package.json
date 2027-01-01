@@ -1,0 +1,45 @@
+{
+  "name": "bugtrail-storage-postgres",
+  "version": "0.3.0",
+  "description": "Bugtrail storage adapter for Postgres",
+  "keywords": [
+    "bugtrail",
+    "error-tracking",
+    "error-monitoring",
+    "postgres",
+    "postgresql"
+  ],
+  "homepage": "https://github.com/pradyumna-dp/bugtrail/tree/main/packages/storage-postgres#readme",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pradyumna-dp/bugtrail.git",
+    "directory": "packages/storage-postgres"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "migrations"
+  ],
+  "scripts": {
+    "build": "node ../../scripts/generate-migrations.mjs && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "bugtrail-core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/pg": "^8.23.1",
+    "bugtrail-testkit": "workspace:*",
+    "pg": "^8.23.1",
+    "vitest": "catalog:"
+  }
+}

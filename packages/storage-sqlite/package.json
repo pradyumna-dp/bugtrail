@@ -38,7 +38,7 @@
     "migrations"
   ],
   "scripts": {
-    "build": "node scripts/generate-migrations.mjs && tsc -p tsconfig.build.json",
+    "build": "node ../../scripts/generate-migrations.mjs && tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {

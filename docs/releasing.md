@@ -39,8 +39,9 @@ git pull
 pnpm install
 pnpm build
 npm login
-pnpm --filter bugtrail-storage-sqlite publish
+pnpm --filter bugtrail-storage-sqlite --filter bugtrail-storage-postgres publish
 npm trust github bugtrail-storage-sqlite --repo pradyumna-dp/bugtrail --file release.yml --allow-stage-publish
+npm trust github bugtrail-storage-postgres --repo pradyumna-dp/bugtrail --file release.yml --allow-stage-publish
 ```
 
 ## Android

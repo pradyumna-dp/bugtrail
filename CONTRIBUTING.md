@@ -32,6 +32,9 @@ needs Java and the Android SDK; see [jvm](jvm).
 
 - Keep a pull request to one subject, and add a test for what you change.
 - A new storage or queue adapter has to pass the shared tests in [bugtrail-testkit](packages/testkit).
+- The tests of the Postgres adapter need a server, and are skipped without one. CI always runs them. To run them yourself,
+  set `BUGTRAIL_TEST_POSTGRES_URL`, such as `postgres://postgres@127.0.0.1:5432/postgres`, to a server for tests: they
+  make new databases on it and delete those at the end.
 - Database migrations only ever add. The old version has to keep working while the new one is deployed.
 - Never put real keys or personal data into code, tests or screenshots.
 
