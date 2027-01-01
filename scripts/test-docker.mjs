@@ -13,14 +13,9 @@ const IMAGE = 'bugtrail:test';
 const repository = fileURLToPath(new URL('..', import.meta.url));
 const folder = mkdtempSync(join(tmpdir(), 'bugtrail-docker-'));
 const step = (text) => console.log(`== ${text}`);
+// What a command says when it fails becomes part of the error.
 const run = (command, args, { cwd = folder, input } = {}) =>
-  execFileSync(command, args, {
-    cwd,
-    input,
-    encoding: 'utf8',
-    stdio: ['pipe', 'pipe', 'inherit'],
-    timeout: 240_000,
-  });
+  execFileSync(command, args, { cwd, input, encoding: 'utf8', timeout: 240_000 });
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function until(what, check) {
@@ -186,10 +181,7 @@ try {
 } catch (error) {
   console.error(error);
   // Shows on the page of the run, also for those who cannot read its log.
-  console.log(
-    `::error::${String(error?.stack ?? error)
-      .slice(0, 1500)
-      .replaceAll('\n', '%0A')}`,
-  );
+  const text = `${error?.stdout ?? ''}\n${error?.stack ?? error}`.slice(0, 3000);
+  console.log(`::error::${text.replaceAll('\n', '%0A')}`);
   process.exitCode = 1;
 }

@@ -4,10 +4,10 @@
  */
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, join, relative, resolve } from 'node:path';
-import { unstable_readConfig } from 'wrangler';
 import { MOUNTED_BINDING, MOUNTED_LIMITER } from './config.js';
 import { CHOICES, type Choice, MOUNTED } from './database-code.js';
 import { CliError } from './error.js';
+import { loadWrangler } from './load-wrangler.js';
 
 const NEEDED = ['bugtrail-core', 'bugtrail-runtime-workers', 'bugtrail-ui'];
 const ASSETS = 'bugtrail-public';
@@ -73,7 +73,7 @@ export function init(cwd: string, database = 'd1'): string[] {
         `  npm install --save-dev ${['bugtrail-cli', 'wrangler', '@cloudflare/workers-types', ...(choice.devPackages ?? [])].join(' ')}`,
     );
   }
-  const worker = unstable_readConfig({ config });
+  const worker = loadWrangler().unstable_readConfig({ config });
   if (!worker.main) throw new CliError('The Wrangler config names no "main" file.');
 
   const done: string[] = [];
@@ -180,7 +180,7 @@ function addToConfig(path: string, blocks: string[]): string {
   const before = readFileSync(path, 'utf8');
   writeFileSync(path, `${before.trimEnd()}\n\n${added}`);
   try {
-    unstable_readConfig({ config: path });
+    loadWrangler().unstable_readConfig({ config: path });
   } catch {
     writeFileSync(path, before);
     return byHand;

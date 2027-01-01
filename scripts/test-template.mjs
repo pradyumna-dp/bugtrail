@@ -5,7 +5,8 @@
 // Postgres and MySQL need a server, such as BUGTRAIL_TEST_POSTGRES_URL=postgres://postgres@127.0.0.1/postgres
 // or BUGTRAIL_TEST_MYSQL_URL=mysql://root@127.0.0.1. Without one, it only checks that those projects build.
 import assert from 'node:assert/strict';
-import { execFile, execFileSync } from 'node:child_process';
+import { execFile, execFileSync, spawn } from 'node:child_process';
+import { once } from 'node:events';
 import {
   appendFileSync,
   existsSync,
@@ -26,7 +27,7 @@ const folder = mkdtempSync(join(tmpdir(), 'bugtrail-template-'));
 const windows = process.platform === 'win32';
 const env = { ...process.env, WRANGLER_SEND_METRICS: 'false' };
 const databases = process.argv.slice(2);
-if (databases.length === 0) databases.push('d1', 'turso', 'postgres', 'mysql', 'mix');
+if (databases.length === 0) databases.push('d1', 'turso', 'postgres', 'mysql', 'mix', 'server');
 
 /** npm and pnpm are .cmd files on Windows, which only a shell can start. */
 function run(command, args, cwd) {
@@ -114,6 +115,24 @@ process.exit(0);
 /** A main database on D1, and one of each other kind that single projects use. */
 const MIX = ['d1', 'turso', 'postgres', 'mysql'];
 
+/** Has npm take every package of ours from the packed files, and not from its registry. */
+function usePacked(manifest) {
+  manifest.overrides ??= {};
+  const own = new Set();
+  for (const group of [manifest.dependencies, manifest.devDependencies]) {
+    for (const dependency of Object.keys(group ?? {}).filter((n) => n.startsWith('bugtrail-'))) {
+      group[dependency] = `file:${tarball(dependency)}`;
+      manifest.overrides[dependency] = `$${dependency}`;
+      own.add(dependency);
+    }
+  }
+  // Needed by one of those, and not on npm before this version is.
+  for (const dependency of ['runtime-node', 'storage-d1', 'storage-sqlite']) {
+    const name = `bugtrail-${dependency}`;
+    if (!own.has(name)) manifest.overrides[name] = `file:${tarball(name)}`;
+  }
+}
+
 async function useProject(kind) {
   const isMix = kind === 'mix';
   const name = `my-${kind}`;
@@ -137,19 +156,7 @@ async function useProject(kind) {
     Object.assign(manifest.dependencies, { pg: '^8.23.1', mysql2: '^3.27.0' });
     Object.assign(manifest.devDependencies, { '@types/pg': '^8.23.1', '@types/node': '^22.19.0' });
   }
-  manifest.overrides ??= {};
-  const own = new Set();
-  for (const group of [manifest.dependencies, manifest.devDependencies]) {
-    for (const dependency of Object.keys(group).filter((n) => n.startsWith('bugtrail-'))) {
-      group[dependency] = `file:${tarball(dependency)}`;
-      manifest.overrides[dependency] = `$${dependency}`;
-      own.add(dependency);
-    }
-  }
-  // Needed by one of those, and not on npm before this version is.
-  for (const dependency of ['bugtrail-storage-d1', 'bugtrail-storage-sqlite']) {
-    if (!own.has(dependency)) manifest.overrides[dependency] = `file:${tarball(dependency)}`;
-  }
+  usePacked(manifest);
   writeFileSync(path, JSON.stringify(manifest, null, 2));
   run('npm', ['install', '--no-audit', '--no-fund'], project);
   assert(existsSync(join(project, 'node_modules/.bin/bugtrail')), 'npx bugtrail would not work');
@@ -203,6 +210,61 @@ async function useProject(kind) {
   }
 }
 
+/** A server of its own, on Node.js with a SQLite file, and no wrangler anywhere. */
+async function useServer() {
+  const project = join(folder, 'my-server');
+  step('server: create a project, and install it from the packed packages');
+  const create = `--package=${tarball('create-bugtrail')}`;
+  run(
+    'npm',
+    ['exec', '--yes', create, '--', 'create-bugtrail', 'my-server', '--on', 'node'],
+    folder,
+  );
+  const path = join(project, 'package.json');
+  const manifest = JSON.parse(readFileSync(path, 'utf8'));
+  usePacked(manifest);
+  writeFileSync(path, JSON.stringify(manifest, null, 2));
+  run('npm', ['install', '--no-audit', '--no-fund'], project);
+  assert(!existsSync(join(project, 'node_modules/wrangler')), 'a server does not need wrangler');
+
+  step('server: migrate, and create a project with keys');
+  const bugtrail = (...args) => command(project, 'node_modules/bugtrail-cli/dist/bin.js', ...args);
+  assert.match(await bugtrail('migrate'), /0001_init\.sql/);
+  const { ingestKey, project: made } = JSON.parse(
+    await bugtrail('project', 'create', 'Shop', '--json'),
+  );
+
+  step('server: start it, send an error and read it back');
+  const port = 20_000 + Math.floor(Math.random() * 20_000);
+  const server = spawn(process.execPath, ['node_modules/bugtrail-runtime-node/dist/bin.js'], {
+    cwd: project,
+    env: { ...env, PORT: String(port) },
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
+  try {
+    await once(server.stdout, 'data');
+    const url = `http://127.0.0.1:${port}`;
+    assert.match(await (await fetch(url)).text(), /<title>Bugtrail<\/title>/);
+    const event = {
+      eventId: crypto.randomUUID(),
+      timestamp: new Date().toISOString(),
+      platform: 'node',
+      error: { type: 'TypeError', message: 'from the server' },
+    };
+    const sent = await fetch(`${url}/api/v1/events`, {
+      method: 'POST',
+      headers: { 'x-bugtrail-key': ingestKey },
+      body: JSON.stringify({ events: [event] }),
+    });
+    assert.equal(sent.status, 202);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    assert.match(await bugtrail('issues', made.id), /1x .* TypeError: from the server/);
+  } finally {
+    server.kill();
+    await once(server, 'exit');
+  }
+}
+
 /** Takes out of wrangler.toml what has no server, because Wrangler does not start with it. */
 function withoutOthers(project, started) {
   const path = join(project, 'wrangler.toml');
@@ -231,7 +293,7 @@ try {
     ['--filter', './packages/*', 'exec', 'pnpm', 'pack', '--pack-destination', folder],
     repository,
   );
-  for (const kind of databases) await useProject(kind);
+  for (const kind of databases) await (kind === 'server' ? useServer() : useProject(kind));
   step('done: the template works');
 } catch (error) {
   console.error(error.stdout ?? '', error.stderr ?? '');
