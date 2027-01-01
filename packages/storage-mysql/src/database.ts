@@ -30,6 +30,11 @@ export interface Queries {
 export interface MysqlDatabase extends Queries {
   /** All of it happens or none does. It can run again after a conflict, so do nothing else in it. */
   transaction<T>(work: (queries: Queries) => Promise<T>): Promise<T>;
+  /**
+   * Calls a procedure that does its own transaction, starts another one, and leaves its answer there as
+   * JSON in `@bugtrail_answer`. It can run again after a conflict.
+   */
+  call<Answer>(sql: string, values: unknown[]): Promise<Answer>;
   /** Uses one connection for several statements. */
   session<T>(work: (queries: Queries) => Promise<T>): Promise<T>;
 }
@@ -85,6 +90,22 @@ export function mysqlDatabase(
   return {
     ...queriesOf((sql) => withRetries((connection) => send(connection, sql))),
     session: (work) => withConnection((c) => work(queriesOf((sql) => send(c, sql)))),
+    call: <Answer>(sql: string, values: unknown[]) =>
+      withRetries(async (connection) => {
+        const { first, run } = queriesOf((statement) => send(connection, statement));
+        // Hyperdrive gives a connection to others between two statements, except in a transaction.
+        await run('START TRANSACTION');
+        try {
+          await run(sql, values);
+          const row = await first<{ answer: string | null }>('SELECT @bugtrail_answer AS answer');
+          await run('COMMIT');
+          if (!row?.answer) throw new Error('The database did not say what it did');
+          return JSON.parse(row.answer) as Answer;
+        } catch (error) {
+          await run('ROLLBACK').catch(ignore);
+          throw error;
+        }
+      }),
     transaction: (work) =>
       withRetries(async (connection) => {
         // Every statement sees what others have finished by then, and locks no gaps between rows.

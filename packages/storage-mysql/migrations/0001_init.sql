@@ -270,6 +270,8 @@ BEGIN
     ROLLBACK;
     RESIGNAL;
   END;
+  -- Ends the transaction of the caller, which did nothing in it yet.
+  COMMIT;
   -- Every statement sees what others have finished by then, and locks no gaps between rows.
   SET TRANSACTION ISOLATION LEVEL READ COMMITTED;
   START TRANSACTION;
@@ -350,9 +352,13 @@ BEGIN
     END IF;
   END IF;
   COMMIT;
-  SELECT v_result AS result, v_new AS isNew, i.status, i.resolved_at AS resolvedAt,
-      i.resolved_release AS resolvedRelease,
-      (SELECT f.first_seen FROM bugtrail_issue_facets f
-       WHERE f.issue_id = p_issue AND f.kind = 'release' AND f.value = p_release) AS releaseFirstSeen
-    FROM (SELECT 1 AS one) o LEFT JOIN bugtrail_issues i ON i.id = p_issue;
+  -- Hyperdrive cannot pass on rows from a procedure, so the answer waits in a variable. The caller reads
+  -- it in this transaction, which keeps the connection theirs.
+  START TRANSACTION;
+  SET @bugtrail_answer = (
+    SELECT json_object('result', v_result, 'isNew', v_new, 'status', i.status,
+        'resolvedAt', i.resolved_at, 'resolvedRelease', i.resolved_release,
+        'releaseFirstSeen', (SELECT f.first_seen FROM bugtrail_issue_facets f
+          WHERE f.issue_id = p_issue AND f.kind = 'release' AND f.value = p_release))
+      FROM (SELECT 1 AS one) o LEFT JOIN bugtrail_issues i ON i.id = p_issue);
 END;

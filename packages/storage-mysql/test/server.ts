@@ -24,7 +24,9 @@ export async function newDatabase(options = '') {
   made.push(name);
   const address = new URL(SERVER ?? '');
   address.pathname = `/${name}`;
-  const pool = createPool({ uri: address.href, connectionLimit: 10 });
+  // Hyperdrive does not take rows from a procedure either.
+  const flags = ['-MULTI_RESULTS', '-PS_MULTI_RESULTS'];
+  const pool = createPool({ uri: address.href, connectionLimit: 10, flags });
   pools.push(pool);
   return { name, address: address.href, pool, db: mysqlDatabase(pool) };
 }

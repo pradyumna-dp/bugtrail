@@ -269,13 +269,12 @@ export function mysqlStorage(db: MysqlDatabase): StorageAdapter {
 
     async recordEvent({ issue, event, person, contentHash, repeatWindowMs, maxEventsPerDay }) {
       const { payload } = event;
-      interface Row extends Omit<IssueState, 'status'> {
+      interface Answer extends Omit<IssueState, 'status'> {
         result: RecordEventResult;
         isNew: number;
         status: string | null;
       }
-      // A procedure answers with a list of results, and the first is the rows of its last SELECT.
-      const [rows] = await db.rows<Row[]>(
+      const answer = await db.call<Answer>(
         'CALL bugtrail_record_event_1(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [
           event.projectId,
@@ -297,9 +296,7 @@ export function mysqlStorage(db: MysqlDatabase): StorageAdapter {
           person,
         ],
       );
-      const row = rows?.[0];
-      if (!row) throw new Error('The database did not say what happened to the event');
-      const { result, isNew, status, ...state } = row;
+      const { result, isNew, status, ...state } = answer;
       return { result, isNew: isNew === 1, issue: status === null ? null : { status, ...state } };
     },
 
