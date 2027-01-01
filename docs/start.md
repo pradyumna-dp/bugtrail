@@ -52,6 +52,7 @@ key can only send errors, so it is safe inside a website or an app.
 | Node.js, Express   | [Node.js](../packages/sdk-node/README.md)    |
 | Cloudflare Workers | [Workers](../packages/sdk-workers/README.md) |
 | Android 6 or newer | [Android](../jvm/bugtrail-android/README.md) |
+| Go, Rust and more  | [OpenTelemetry](opentelemetry.md)            |
 
 A key that is limited to web addresses only works in a browser. Give servers and Android apps a key of their own,
 without an address.

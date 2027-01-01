@@ -13,6 +13,12 @@ const limitsSchema = z.strictObject({
   /** Largest accepted request body. */
   maxBodyBytes: positive.default(256 * 1024),
   maxEventsPerBatch: positive.default(20),
+  /**
+   * The same two for OpenTelemetry, whose exporters send everything they have at once. The size is that
+   * of the unpacked body.
+   */
+  maxOtlpBodyBytes: positive.default(4 * 1024 * 1024),
+  maxOtlpErrorsPerBatch: positive.default(100),
   /** Largest single event after scrubbing. Cloudflare Queues allows 128 KB per message. */
   maxEventBytes: positive.max(120 * 1024).default(100 * 1024),
   /** Events each project may store per UTC day. More are dropped and counted. */

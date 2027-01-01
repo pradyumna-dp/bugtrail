@@ -30,7 +30,8 @@ where and how often. You run it on your own Cloudflare account or your own serve
 
 - **Issues, not logs.** A thousand copies of the same error become one issue, with its count, releases, environments and
   when it was first and last seen.
-- **Errors from every side.** Web, React, Node.js, Cloudflare Workers and Android report to the same place.
+- **Errors from every side.** Web, React, Node.js, Cloudflare Workers, Android, and [Go, Rust and more](docs/opentelemetry.md) report to the
+  same place.
 - **Stack traces you can read.** Your own code stands out from libraries. Upload
   [source maps](docs/source-maps.md) to see your real files and lines for minified code, or the
   [R8 mapping](jvm/bugtrail-android#readable-stack-traces-with-r8) for Android; both are optional.
@@ -79,13 +80,14 @@ Cloudflare Worker you already have.
 Create an **ingest key** in your project's settings and add the SDK for your platform. An ingest key can only send errors,
 so it is safe inside a website or an app.
 
-| Platform           | Package                                                                                                              | Guide                                 |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| Web                | [`bugtrail-sdk-web`](https://www.npmjs.com/package/bugtrail-sdk-web) on npm                                          | [Web guide](packages/sdk-web)         |
-| React 18 and 19    | [`bugtrail-sdk-react`](https://www.npmjs.com/package/bugtrail-sdk-react) on npm                                      | [React guide](packages/sdk-react)     |
-| Node.js            | [`bugtrail-sdk-node`](https://www.npmjs.com/package/bugtrail-sdk-node) on npm                                        | [Node.js guide](packages/sdk-node)    |
-| Cloudflare Workers | [`bugtrail-sdk-workers`](https://www.npmjs.com/package/bugtrail-sdk-workers) on npm                                  | [Workers guide](packages/sdk-workers) |
-| Android 6 and up   | [`bugtrail-android`](https://central.sonatype.com/artifact/io.github.pradyumna-dp/bugtrail-android) on Maven Central | [Android guide](jvm/bugtrail-android) |
+| Platform           | Package                                                                                                              | Guide                                        |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| Web                | [`bugtrail-sdk-web`](https://www.npmjs.com/package/bugtrail-sdk-web) on npm                                          | [Web guide](packages/sdk-web)                |
+| React 18 and 19    | [`bugtrail-sdk-react`](https://www.npmjs.com/package/bugtrail-sdk-react) on npm                                      | [React guide](packages/sdk-react)            |
+| Node.js            | [`bugtrail-sdk-node`](https://www.npmjs.com/package/bugtrail-sdk-node) on npm                                        | [Node.js guide](packages/sdk-node)           |
+| Cloudflare Workers | [`bugtrail-sdk-workers`](https://www.npmjs.com/package/bugtrail-sdk-workers) on npm                                  | [Workers guide](packages/sdk-workers)        |
+| Go, Rust and more  | [OpenTelemetry](https://opentelemetry.io)                                                                            | [OpenTelemetry guide](docs/opentelemetry.md) |
+| Android 6 and up   | [`bugtrail-android`](https://central.sonatype.com/artifact/io.github.pradyumna-dp/bugtrail-android) on Maven Central | [Android guide](jvm/bugtrail-android)        |
 
 ### On a website
 
@@ -138,6 +140,10 @@ class ShopApp : Application() {
 
 Use an ingest key without web addresses. A crash is saved on the device and sent when the app next starts.
 
+### In any other language
+
+Go, Rust, Java, Python, .NET, Ruby and PHP programs report through [OpenTelemetry](docs/opentelemetry.md), without a package of ours.
+
 The guides in the table explain the rest, such as React error boundaries, Express and Workers handlers.
 
 ## How it works
@@ -171,7 +177,6 @@ The goal: any platform, any cloud, any database. The order may change, and there
 
 **More platforms to report from**
 
-- OpenTelemetry, with guides for Go and Rust
 - Spring Boot starter
 - iOS SDK
 

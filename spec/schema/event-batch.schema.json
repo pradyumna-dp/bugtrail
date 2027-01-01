@@ -33,7 +33,21 @@
           "pattern": "Z$"
         },
         "platform": {
-          "enum": ["web", "android", "ios", "desktop", "node", "java", "go", "rust"]
+          "enum": [
+            "web",
+            "android",
+            "ios",
+            "desktop",
+            "node",
+            "java",
+            "go",
+            "rust",
+            "python",
+            "dotnet",
+            "php",
+            "ruby",
+            "other"
+          ]
         },
         "release": { "type": "string", "maxLength": 200 },
         "environment": { "type": "string", "maxLength": 200 },

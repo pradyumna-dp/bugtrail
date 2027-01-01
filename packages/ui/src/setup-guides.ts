@@ -16,7 +16,7 @@ interface ReadableGuide {
   steps: { label: string; code: string }[];
 }
 
-export const PLATFORM_IDS = ['web', 'react', 'node', 'workers', 'android'] as const;
+export const PLATFORM_IDS = ['web', 'react', 'node', 'workers', 'android', 'go', 'rust'] as const;
 export type SetupPlatform = (typeof PLATFORM_IDS)[number];
 
 const options = (url: string, key: string) => `{
@@ -75,7 +75,15 @@ Finish by sending a test error from each platform and confirming that it arrived
 export const SOURCE_MAP_GUIDE = 'https://pradyumna-dp.github.io/bugtrail/guide/source-maps/';
 
 export const ALERTS_GUIDE = 'https://pradyumna-dp.github.io/bugtrail/guide/alerts/';
+export const OPENTELEMETRY_GUIDE = 'https://pradyumna-dp.github.io/bugtrail/guide/opentelemetry/';
 export const PRIVACY_GUIDE = 'https://pradyumna-dp.github.io/bugtrail/guide/privacy/';
+
+/** What a program with OpenTelemetry reads from its environment. */
+const variables = (signal: 'traces' | 'logs') => (url: string, key: string) =>
+  `OTEL_EXPORTER_OTLP_${signal.toUpperCase()}_ENDPOINT=${url}/otlp/v1/${signal}
+OTEL_EXPORTER_OTLP_HEADERS=x-bugtrail-key=${key}
+OTEL_SERVICE_NAME=shop
+OTEL_RESOURCE_ATTRIBUTES=service.version=1.0.0,deployment.environment.name=production`;
 
 /** Run in the Bugtrail folder, because it uses that folder's database. */
 export const uploadCommand = (projectId: string) =>
@@ -168,6 +176,30 @@ export default withBugtrail(${options(url, key)}, {
 )`,
     testLabel: 'Below init, to send a test error once',
     test: 'Bugtrail.captureException(Exception("Hello from Bugtrail"))',
+    readable: null,
+  },
+  go: {
+    label: 'Go',
+    isWebPage: false,
+    installLabel: 'Install OpenTelemetry',
+    install:
+      'go get go.opentelemetry.io/otel go.opentelemetry.io/otel/sdk go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp',
+    codeLabel: `Environment variables of your program. The code is in ${OPENTELEMETRY_GUIDE}`,
+    code: variables('traces'),
+    testLabel: 'Inside a span, to send a test error',
+    test: 'span.RecordError(errors.New("Hello from Bugtrail"), trace.WithStackTrace(true))',
+    readable: null,
+  },
+  rust: {
+    label: 'Rust',
+    isWebPage: false,
+    installLabel: 'Install OpenTelemetry',
+    install:
+      'cargo add tracing tracing-subscriber opentelemetry_sdk opentelemetry-appender-tracing && cargo add opentelemetry-otlp --features logs,reqwest-rustls',
+    codeLabel: `Environment variables of your program. The code is in ${OPENTELEMETRY_GUIDE}`,
+    code: variables('logs'),
+    testLabel: 'After the setup, to send a test error',
+    test: 'tracing::error!("Hello from Bugtrail");',
     readable: null,
   },
 };

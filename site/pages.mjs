@@ -68,6 +68,13 @@ export const SECTIONS = [
         about: 'Crashes are kept on the device and sent at the next start.',
         icon: 'phone',
       },
+      {
+        slug: 'opentelemetry',
+        title: 'Go, Rust and more',
+        source: 'docs/opentelemetry.md',
+        about: 'Every language that OpenTelemetry knows, without a package of ours.',
+        icon: 'layers',
+      },
     ],
   },
   {

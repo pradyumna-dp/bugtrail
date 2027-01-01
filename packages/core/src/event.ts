@@ -9,6 +9,11 @@ export const PLATFORMS = [
   'java',
   'go',
   'rust',
+  'python',
+  'dotnet',
+  'php',
+  'ruby',
+  'other',
 ] as const;
 
 const MAX_ATTRIBUTES = 50;

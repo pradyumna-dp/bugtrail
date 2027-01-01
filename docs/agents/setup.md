@@ -17,7 +17,7 @@ Read the whole page. If your web reader gives you only a summary, download the f
 ## 1. Look
 
 Find out which apps this repository holds: web or React, Cloudflare Workers, Node.js, Android, or a Java backend
-(Spring Boot has no SDK yet).
+(Spring Boot has no SDK yet), Go, Rust, Python or another language.
 
 ## 2. Find or make a Bugtrail
 
@@ -87,6 +87,8 @@ Each SDK's page shows the few lines it needs:
 [Workers](https://www.npmjs.com/package/bugtrail-sdk-workers),
 [Android](https://github.com/pradyumna-dp/bugtrail/tree/main/jvm/bugtrail-android).
 
+- Go, Rust, Java, Python, .NET, Ruby and PHP report through OpenTelemetry; follow
+  [this guide](https://github.com/pradyumna-dp/bugtrail/blob/main/docs/opentelemetry.md).
 - Set `release` to the app's version, and `environment`.
 - Give Android its own ingest key, limited to its package name:
   `npx bugtrail key create --name android --android-app com.example.shop --remote`.

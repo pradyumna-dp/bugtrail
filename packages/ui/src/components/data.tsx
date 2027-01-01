@@ -11,6 +11,11 @@ const PLATFORM_NAMES: Record<string, [IconName, string]> = {
   java: ['server', 'Java'],
   go: ['server', 'Go'],
   rust: ['server', 'Rust'],
+  python: ['server', 'Python'],
+  dotnet: ['server', '.NET'],
+  php: ['server', 'PHP'],
+  ruby: ['server', 'Ruby'],
+  other: ['server', 'Other'],
 };
 
 export const platformName = (platform: string) => PLATFORM_NAMES[platform]?.[1] ?? platform;

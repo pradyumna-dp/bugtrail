@@ -9,6 +9,7 @@ import { createPipeline, INGEST_CORS, ingestPreflight } from './ingest.js';
 import { insightRoutes } from './insight-api.js';
 import { type MaintenanceResult, runMaintenance } from './maintenance.js';
 import { createMcp } from './mcp.js';
+import { OTLP_PATHS, otlpErrorResponse } from './otlp.js';
 import { readRoutes } from './read.js';
 import { match, type Route } from './router.js';
 import { settingsRoutes } from './settings-api.js';
@@ -79,20 +80,27 @@ export function createBugtrail(input: BugtrailConfig): Bugtrail {
 
     async fetch(request, context = {}) {
       const path = routePath(request, config);
-      const cors = path === INGEST ? INGEST_CORS : undefined;
+      const signal =
+        path !== null && Object.hasOwn(OTLP_PATHS, path) ? OTLP_PATHS[path] : undefined;
+      const isIngest = path === INGEST || signal !== undefined;
+      const cors = isIngest ? INGEST_CORS : undefined;
+      const failed = (error: HttpError) =>
+        signal ? otlpErrorResponse(request, error, INGEST_CORS) : errorResponse(error, cors);
       try {
         if (path === null) throw new HttpError(404, 'not_found', 'Not found');
-        if (path === INGEST && request.method === 'OPTIONS') return ingestPreflight();
+        if (isIngest && request.method === 'OPTIONS') return ingestPreflight();
         await requireSchema();
-        if (path === INGEST) {
+        if (isIngest) {
           if (request.method !== 'POST') throw new HttpError(405, 'method_not_allowed', 'Use POST');
-          return await pipeline.ingest(request, context);
+          return await (signal
+            ? pipeline.ingestOtlp(request, signal, context)
+            : pipeline.ingest(request, context));
         }
         if (path === '/mcp') return await mcp(request);
         if (path.startsWith(AUTH)) return await authApi(request, path.slice(AUTH.length));
         return await route(request, path, config);
       } catch (error) {
-        if (error instanceof HttpError) return errorResponse(error, cors);
+        if (error instanceof HttpError) return failed(error);
         config.onError(error);
         const failure =
           error instanceof SchemaOutdatedError
@@ -100,7 +108,7 @@ export function createBugtrail(input: BugtrailConfig): Bugtrail {
             : error instanceof DatabaseUnavailableError
               ? new HttpError(503, 'database_unavailable', error.message)
               : new HttpError(500, 'internal_error', 'Something went wrong; see the server log');
-        return errorResponse(failure, cors);
+        return failed(failure);
       }
     },
   };

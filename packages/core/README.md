@@ -52,11 +52,12 @@ It uses no Node-only APIs. For storage, take [bugtrail-storage-d1](https://www.n
 
 ### Endpoints
 
-Every address below starts with `/api/v1/`, except `/healthz`.
+Every address below starts with `/api/v1/`, except those that begin with `/`.
 
 | Endpoint                                                                                     | Who may use it                  |
 | -------------------------------------------------------------------------------------------- | ------------------------------- |
 | `POST events`                                                                                | Ingest key, in `x-bugtrail-key` |
+| `POST /otlp/v1/logs` and `/otlp/v1/traces`, for OpenTelemetry                                | Ingest key, in `x-bugtrail-key` |
 | `GET projects`, `projects/{id}/issues`, `stats`, `facets`, `statuses`, `usage`               | Viewer                          |
 | `GET issues/{id}`, `issues/{id}/events`, `stats`, `history`, `GET events/{id}`, `GET health` | Viewer                          |
 | `POST projects/{id}/issues/status`, `DELETE issues/{id}/history/{change}` (undo)             | Member                          |
@@ -104,6 +105,8 @@ the result, of which only a hash is stored. An account locks for five minutes af
 | `limits.maxEventsPerDay`                          | 5,000 stored events per project  | Dropped, then `429` until midnight UTC |
 | `limits.maxEventBytes`                            | 100 KB per event after scrubbing | That event is rejected                 |
 | `limits.maxBodyBytes`, `limits.maxEventsPerBatch` | 256 KB, 20 events                | `413`                                  |
+| `limits.maxOtlpBodyBytes`                         | 4 MB, unpacked                   | `413`                                  |
+| `limits.maxOtlpErrorsPerBatch`                    | 100 errors                       | The rest is refused                    |
 
 The default rate limiter counts in memory, per process. The daily quota is exact. Dropped events are
 counted approximately and shown by the usage endpoint. Someone who copies a key can still use up that

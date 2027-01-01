@@ -30,22 +30,35 @@ export function errorResponse(error: HttpError, headers?: Record<string, string>
 
 /** Reads a body, stopping as soon as it passes the limit whatever Content-Length claims. */
 export async function readTextWithLimit(request: Request, maxBytes: number): Promise<string> {
+  return new TextDecoder().decode(await readBytesWithLimit(request, maxBytes));
+}
+
+export async function readBytesWithLimit(
+  request: Request,
+  maxBytes: number,
+): Promise<Uint8Array<ArrayBuffer>> {
   const tooLarge = new HttpError(413, 'too_large', `The body is larger than ${maxBytes} bytes`);
   if (Number(request.headers.get('content-length') ?? 0) > maxBytes) throw tooLarge;
-  if (!request.body) return '';
+  if (!request.body) return new Uint8Array();
 
   const reader = request.body.getReader();
-  const decoder = new TextDecoder();
+  const chunks: Uint8Array[] = [];
   let size = 0;
-  let text = '';
   for (;;) {
     const { done, value } = await reader.read();
-    if (done) return text + decoder.decode();
+    if (done) break;
     size += value.byteLength;
     if (size > maxBytes) {
       await reader.cancel().catch(() => {});
       throw tooLarge;
     }
-    text += decoder.decode(value, { stream: true });
+    chunks.push(value);
   }
+  const all = new Uint8Array(size);
+  let at = 0;
+  for (const chunk of chunks) {
+    all.set(chunk, at);
+    at += chunk.byteLength;
+  }
+  return all;
 }

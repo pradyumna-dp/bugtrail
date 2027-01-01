@@ -297,6 +297,9 @@ try {
   step('done: the template works');
 } catch (error) {
   console.error(error.stdout ?? '', error.stderr ?? '');
+  // Shows on the page of a run on GitHub, also for those who cannot read its log.
+  const text = `${error.stack}\n${String(error.stdout ?? '').slice(-1200)}\n${String(error.stderr ?? '').slice(-1200)}`;
+  if (process.env.CI) console.log(`::error::${text.replaceAll('\n', '%0A')}`);
   throw error;
 } finally {
   rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });

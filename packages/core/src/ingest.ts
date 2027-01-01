@@ -6,6 +6,7 @@ import { type BugtrailEvent, type ParsedBatch, type Platform, parseBatch } from 
 import { createFullGate } from './full.js';
 import type { HandlerContext } from './handler.js';
 import { HttpError, json, readTextWithLimit } from './http.js';
+import { otlpResponse, readOtlp, type Signal } from './otlp.js';
 import { isEventJob, processEvent } from './process.js';
 import { cachedProjectLimits, isSampled } from './project-limits.js';
 import type { EventJob } from './queue.js';
@@ -30,7 +31,7 @@ export function ingestPreflight(): Response {
     headers: {
       ...INGEST_CORS,
       'access-control-allow-methods': 'POST',
-      'access-control-allow-headers': `content-type, ${INGEST_KEY_HEADER}`,
+      'access-control-allow-headers': `content-type, content-encoding, ${INGEST_KEY_HEADER}`,
       'access-control-max-age': '86400',
     },
   });
@@ -38,6 +39,8 @@ export function ingestPreflight(): Response {
 
 export interface Pipeline {
   ingest(request: Request, context: HandlerContext): Promise<Response>;
+  /** The same for a request of OpenTelemetry. */
+  ingestOtlp(request: Request, signal: Signal, context: HandlerContext): Promise<Response>;
   /** Processes one queued job. Rejects when it should be tried again. */
   processJob(job: unknown): Promise<void>;
 }
@@ -104,7 +107,8 @@ export function createPipeline(config: ResolvedConfig): Pipeline {
     await Promise.all(waiting.map(notify));
   }
 
-  async function ingest(request: Request, context: HandlerContext): Promise<Response> {
+  /** Checks the key and the limits that come before the body, and returns what takes the events in. */
+  async function admit(request: Request, context: HandlerContext) {
     const key = await authenticate(findKey, request.headers.get(INGEST_KEY_HEADER), 'ingest');
     const [projectId] = key.projectIds;
     if (!projectId) throw new HttpError(401, 'invalid_key', 'A valid ingest key is required');
@@ -146,43 +150,63 @@ export function createPipeline(config: ResolvedConfig): Pipeline {
       throw await drop(1, 'storage_full', 'The database is full', 3600);
     }
 
-    const { events, rejected, dropped } = await readBatch(request, limits);
-    const total = events.length + rejected.length;
-    if (total > 1) await checkRate(total - 1);
+    return async ({ events, rejected, dropped }: ParsedBatch) => {
+      const total = events.length + rejected.length;
+      if (total > 1) await checkRate(total - 1);
 
-    const { samplePercent, storeUserId, storeIp } = await projectLimits(projectId);
-    const ip = storeIp ? context.clientIp : undefined;
-    const jobs: EventJob[] = [];
-    let sampled = 0;
-    for (const { index, event } of events) {
-      const app = event.context?.app;
-      // The Android SDK names the app in every event. It can be faked, so this stops only misuse
-      // by accident or without effort; the rate limit and quota are what stop a flood.
-      const result =
-        key.allowedApps && !(typeof app === 'string' && key.allowedApps.includes(app))
-          ? 'comes from an app this key is not for'
-          : prepare(event, storeUserId !== false);
-      if (typeof result === 'string') rejected.push({ index, problems: [result] });
-      else if (!isSampled(result.eventId, samplePercent)) sampled += 1;
-      else {
-        const kept = ip && PERSONAL.has(result.platform) ? { ...result, ip } : result;
-        jobs.push({ version: 1, projectId, receivedAt, event: kept });
+      const { samplePercent, storeUserId, storeIp } = await projectLimits(projectId);
+      const ip = storeIp ? context.clientIp : undefined;
+      const jobs: EventJob[] = [];
+      let sampled = 0;
+      for (const { index, event } of events) {
+        const app = event.context?.app;
+        // The Android SDK names the app in every event. It can be faked, so this stops only misuse
+        // by accident or without effort; the rate limit and quota are what stop a flood.
+        const result =
+          key.allowedApps && !(typeof app === 'string' && key.allowedApps.includes(app))
+            ? 'comes from an app this key is not for'
+            : prepare(event, storeUserId !== false);
+        if (typeof result === 'string') rejected.push({ index, problems: [result] });
+        else if (!isSampled(result.eventId, samplePercent)) sampled += 1;
+        else {
+          const kept = ip && PERSONAL.has(result.platform) ? { ...result, ip } : result;
+          jobs.push({ version: 1, projectId, receivedAt, event: kept });
+        }
       }
-    }
-    if (sampled > 0) await inBackground(countSampled(projectId, sampled));
-    if (jobs.length > 0 && !(await enqueue(jobs))) await inBackground(processInline(jobs));
+      if (sampled > 0) await inBackground(countSampled(projectId, sampled));
+      if (jobs.length > 0 && !(await enqueue(jobs))) await inBackground(processInline(jobs));
 
-    const platform = events[0]?.event.platform;
-    if (dropped && platform) {
-      const count = Math.min(dropped.count, MAX_LOST);
-      // The clock of a device can be wrong.
-      const since = Math.min(receivedAt, Math.max(dropped.since, receivedAt - 30 * DAY_MS));
-      await inBackground(storage.addLost(projectId, Math.floor(since / DAY_MS), platform, count));
-    }
+      const platform = events[0]?.event.platform;
+      if (dropped && platform) {
+        const count = Math.min(dropped.count, MAX_LOST);
+        // The clock of a device can be wrong.
+        const since = Math.min(receivedAt, Math.max(dropped.since, receivedAt - 30 * DAY_MS));
+        await inBackground(storage.addLost(projectId, Math.floor(since / DAY_MS), platform, count));
+      }
+      // A sampled event counts as accepted, so that no SDK sends it again.
+      return { accepted: jobs.length + sampled, rejected };
+    };
+  }
 
-    // A sampled event counts as accepted, so that no SDK sends it again.
-    const accepted = jobs.length + sampled;
+  async function ingest(request: Request, context: HandlerContext): Promise<Response> {
+    const take = await admit(request, context);
+    const { accepted, rejected } = await take(await readBatch(request, limits));
     return json({ accepted, rejected }, accepted > 0 ? 202 : 400, INGEST_CORS);
+  }
+
+  async function ingestOtlp(request: Request, signal: Signal, context: HandlerContext) {
+    const take = await admit(request, context);
+    const found = await readOtlp(request, signal, limits.maxOtlpBodyBytes);
+    const kept = found.slice(0, limits.maxOtlpErrorsPerBatch);
+    const batch = kept.length > 0 ? parseBatch({ events: kept }) : null;
+    const { rejected } = batch ? await take(batch) : { rejected: [] };
+    const tooMany = found.length - kept.length;
+    const problem = rejected[0]?.problems[0];
+    const words = [
+      ...(problem ? [`An error was refused: ${problem}`] : []),
+      ...(tooMany > 0 ? [`Send at most ${limits.maxOtlpErrorsPerBatch} errors at once`] : []),
+    ].join('. ');
+    return otlpResponse(request, rejected.length + tooMany, words || undefined, INGEST_CORS);
   }
 
   /**
@@ -223,6 +247,7 @@ export function createPipeline(config: ResolvedConfig): Pipeline {
 
   return {
     ingest,
+    ingestOtlp,
     async processJob(job) {
       if (!isEventJob(job))
         throw new Error('This is not a Bugtrail job, or it is from a newer version');
