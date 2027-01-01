@@ -1,5 +1,13 @@
 # bugtrail-storage-d1
 
+## 0.6.0
+
+### Patch Changes
+
+- Updated dependencies [a29e812]
+  - bugtrail-core@0.6.0
+  - bugtrail-storage-sqlite@0.6.0
+
 ## 0.5.0
 
 ### Patch Changes

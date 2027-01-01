@@ -1,6 +1,6 @@
 {
   "name": "bugtrail-runtime-workers",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Runs Bugtrail on Cloudflare Workers",
   "keywords": [
     "bugtrail",

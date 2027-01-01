@@ -1,6 +1,6 @@
 {
   "name": "bugtrail-queue-postgres",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Queues Bugtrail events in its Postgres database",
   "keywords": [
     "bugtrail",

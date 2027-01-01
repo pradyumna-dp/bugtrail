@@ -1,5 +1,11 @@
 # bugtrail-sdk-workers
 
+## 0.6.0
+
+### Patch Changes
+
+- bugtrail-sdk-core@0.6.0
+
 ## 0.5.0
 
 ### Patch Changes

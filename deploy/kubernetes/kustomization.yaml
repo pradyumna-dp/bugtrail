@@ -9,4 +9,4 @@ resources:
   - service.yaml
 images:
   - name: ghcr.io/pradyumna-dp/bugtrail
-    newTag: 0.5.0
+    newTag: 0.6.0

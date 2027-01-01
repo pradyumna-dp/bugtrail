@@ -1,5 +1,13 @@
 # bugtrail-queue-postgres
 
+## 0.6.0
+
+### Patch Changes
+
+- Updated dependencies [a29e812]
+  - bugtrail-core@0.6.0
+  - bugtrail-storage-postgres@0.6.0
+
 ## 0.5.0
 
 ### Minor Changes
