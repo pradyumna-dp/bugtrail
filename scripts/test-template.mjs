@@ -54,7 +54,7 @@ try {
   step('install it from the packed packages');
   const path = join(project, 'package.json');
   const manifest = JSON.parse(readFileSync(path, 'utf8'));
-  manifest.overrides = {};
+  manifest.overrides ??= {};
   for (const group of [manifest.dependencies, manifest.devDependencies]) {
     for (const name of Object.keys(group).filter((n) => n.startsWith('bugtrail-'))) {
       group[name] = `file:${tarball(name)}`;

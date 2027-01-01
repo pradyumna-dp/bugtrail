@@ -158,18 +158,19 @@ export function sourcePath(
 }
 
 /**
- * `total(cart)` can become `function(e){...}(cart)`. A stack trace points at the bracket after the
- * function, which has no mapping of its own, so it would seem to be the function's last line. This
- * maps it to the first argument, or to what comes next.
+ * `total(cart)` can become `function(e){...}(cart)`, or the same with the function in brackets. A
+ * stack trace points right after the function, which has no mapping of its own, so it would seem to
+ * be the function's last line. This maps it to the first argument, or to what comes next.
  */
 function mapMovedCalls(code: string, segments: Segment[]): Segment[] {
   const lines = code.split('\n');
+  const call = /\}\)*\(/y;
   return segments.flatMap((segment, i) => {
     const { line, column } = segment;
     const next = segments[i + 1];
     const text = lines[line - 1] ?? '';
-    const isMovedCall =
-      text.startsWith('}(', column) && next?.line === line && next.column > column + 1;
+    call.lastIndex = column;
+    const isMovedCall = next?.line === line && next.column > column + 1 && call.test(text);
     return isMovedCall ? [segment, { ...next, column: column + 1, name: -1 }] : [segment];
   });
 }
@@ -274,7 +275,11 @@ function functionNames(code: string, segments: Segment[], map: SourceMap): (stri
   const declaredName = (start: number): string | null => {
     const segment = at.get(start);
     const text = segment && segment.source >= 0 ? sourceText(segment) : '';
-    return /^(?:(?:export|default|async|abstract)\s+)*(?:function[\s*]+|class\s+(?!extends\b))([\w$]+)/.exec(text)?.[1] ?? null;
+    return (
+      /^(?:(?:export|default|async|abstract)\s+)*(?:function[\s*]+|class\s+(?!extends\b))([\w$]+)/.exec(
+        text,
+      )?.[1] ?? null
+    );
   };
 
   const functions = findFunctions(program, originalName).map((found): FunctionRange => {

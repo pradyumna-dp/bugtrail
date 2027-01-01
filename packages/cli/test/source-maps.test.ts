@@ -85,6 +85,8 @@ function handleSubmit() {
 
 export const handlers = {
   submit: handleSubmit,
+  // Used twice, so it stays a function of its own.
+  check: checkCart,
   later: async () => {
     await null;
     return half({});
