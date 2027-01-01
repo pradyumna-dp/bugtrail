@@ -5,7 +5,7 @@ themselves. So it works with every language that OpenTelemetry has a library for
 
 Bugtrail keeps **errors only**. Send it all your traces and logs if that is easier: what is no error is thrown away.
 
-For a website, Node.js, Cloudflare Workers and Android, our own SDKs do more, such as sending errors later when there is no
+For a website, Node.js, Cloudflare Workers, Spring Boot and Android, our own SDKs do more, such as sending errors later when there is no
 network.
 
 ## Tell your program where to send

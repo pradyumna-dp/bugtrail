@@ -1,7 +1,7 @@
 # Get started
 
 You need Node 22.19 or newer and a Cloudflare account. The free plan is enough to begin with. To use a server of your own instead, go to
-[Run it on your own server](server.md).
+[Run it on your own server](server.md); for AWS, Google or Azure, to [their functions](serverless.md).
 
 > [!NOTE]
 > Bugtrail is an early test version. It works, but expect changes between versions. Please
@@ -45,14 +45,15 @@ Open the link it prints and choose a password. Run the same command again if you
 Create your first project in the dashboard. It makes an **ingest key** and shows the code for your platform. An ingest
 key can only send errors, so it is safe inside a website or an app.
 
-| Your app           | Guide                                        |
-| ------------------ | -------------------------------------------- |
-| A website          | [Web](../packages/sdk-web/README.md)         |
-| React 18 or 19     | [React](../packages/sdk-react/README.md)     |
-| Node.js, Express   | [Node.js](../packages/sdk-node/README.md)    |
-| Cloudflare Workers | [Workers](../packages/sdk-workers/README.md) |
-| Android 6 or newer | [Android](../jvm/bugtrail-android/README.md) |
-| Go, Rust and more  | [OpenTelemetry](opentelemetry.md)            |
+| Your app           | Guide                                                        |
+| ------------------ | ------------------------------------------------------------ |
+| A website          | [Web](../packages/sdk-web/README.md)                         |
+| React 18 or 19     | [React](../packages/sdk-react/README.md)                     |
+| Node.js, Express   | [Node.js](../packages/sdk-node/README.md)                    |
+| Cloudflare Workers | [Workers](../packages/sdk-workers/README.md)                 |
+| Android 6 or newer | [Android](../jvm/bugtrail-android/README.md)                 |
+| Spring Boot        | [Spring Boot](../jvm/bugtrail-spring-boot-starter/README.md) |
+| Go, Rust and more  | [OpenTelemetry](opentelemetry.md)                            |
 
 A key that is limited to web addresses only works in a browser. Give servers and Android apps a key of their own,
 without an address.

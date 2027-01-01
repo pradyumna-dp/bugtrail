@@ -1,6 +1,6 @@
 {
   "name": "bugtrail-mcp",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Connects a coding agent that only starts local tools to your Bugtrail",
   "keywords": [
     "bugtrail",

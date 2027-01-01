@@ -16,8 +16,8 @@ Read the whole page. If your web reader gives you only a summary, download the f
 
 ## 1. Look
 
-Find out which apps this repository holds: web or React, Cloudflare Workers, Node.js, Android, or a Java backend
-(Spring Boot has no SDK yet), Go, Rust, Python or another language.
+Find out which apps this repository holds: web or React, Cloudflare Workers, Node.js, Android, Spring Boot, or a
+backend in Go, Rust, Python or another language.
 
 ## 2. Find or make a Bugtrail
 
@@ -59,6 +59,9 @@ itself, so to report its own errors with `bugtrail-sdk-workers`, pass
 [this guide](https://github.com/pradyumna-dp/bugtrail/blob/main/docs/server.md). The commands below then need no `--remote`, and with
 Docker they start with `docker compose exec bugtrail bugtrail` in place of `npx bugtrail`.
 
+**On AWS Lambda, Google Cloud Functions or Azure Functions**: follow
+[this guide](https://github.com/pradyumna-dp/bugtrail/blob/main/docs/serverless.md).
+
 Then create a project for the app, one for all its platforms, in the Bugtrail folder:
 
 ```sh
@@ -87,7 +90,9 @@ Each SDK's page shows the few lines it needs:
 [Workers](https://www.npmjs.com/package/bugtrail-sdk-workers),
 [Android](https://github.com/pradyumna-dp/bugtrail/tree/main/jvm/bugtrail-android).
 
-- Go, Rust, Java, Python, .NET, Ruby and PHP report through OpenTelemetry; follow
+- Spring Boot needs only a [starter](https://github.com/pradyumna-dp/bugtrail/tree/main/jvm/bugtrail-spring-boot-starter) and two
+  settings.
+- Go, Rust, Python, .NET, Ruby and PHP report through OpenTelemetry; follow
   [this guide](https://github.com/pradyumna-dp/bugtrail/blob/main/docs/opentelemetry.md).
 - Set `release` to the app's version, and `environment`.
 - Give Android its own ingest key, limited to its package name:

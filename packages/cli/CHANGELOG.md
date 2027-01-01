@@ -1,5 +1,16 @@
 # bugtrail-cli
 
+## 0.7.0
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+  - bugtrail-runtime-node@0.7.0
+  - bugtrail-core@0.7.0
+  - bugtrail-storage-d1@0.7.0
+  - bugtrail-storage-sqlite@0.7.0
+
 ## 0.6.0
 
 ### Patch Changes

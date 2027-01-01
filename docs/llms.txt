@@ -12,6 +12,7 @@
 - [Get started](https://pradyumna-dp.github.io/bugtrail/start.md): From nothing to your first error, on your own Cloudflare account.
 - [Coding agents](https://pradyumna-dp.github.io/bugtrail/coding-agents.md): Set up from one prompt, and let an agent read and fix your errors.
 - [Your own server](https://pradyumna-dp.github.io/bugtrail/server.md): With Docker, Kubernetes or Node.js, without Cloudflare.
+- [AWS, Google and Azure](https://pradyumna-dp.github.io/bugtrail/serverless.md): As a function on the cloud that you use already.
 
 ## Connect your app
 
@@ -20,6 +21,7 @@
 - [Node.js](https://raw.githubusercontent.com/pradyumna-dp/bugtrail/main/packages/sdk-node/README.md): Uncaught exceptions, rejections and Express errors from your servers.
 - [Cloudflare Workers](https://raw.githubusercontent.com/pradyumna-dp/bugtrail/main/packages/sdk-workers/README.md): Report what your handlers throw, without slowing the response.
 - [Android](https://raw.githubusercontent.com/pradyumna-dp/bugtrail/main/jvm/bugtrail-android/README.md): Crashes are kept on the device and sent at the next start.
+- [Spring Boot](https://raw.githubusercontent.com/pradyumna-dp/bugtrail/main/jvm/bugtrail-spring-boot-starter/README.md): Requests, scheduled tasks and threads, without writing code.
 - [Go, Rust and more](https://pradyumna-dp.github.io/bugtrail/opentelemetry.md): Every language that OpenTelemetry knows, without a package of ours.
 
 ## Use Bugtrail

@@ -1,6 +1,6 @@
 {
   "name": "bugtrail-queue-redis",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Queues Bugtrail events with Redis or Valkey",
   "keywords": [
     "bugtrail",

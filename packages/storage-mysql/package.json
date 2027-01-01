@@ -1,6 +1,6 @@
 {
   "name": "bugtrail-storage-mysql",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Bugtrail storage adapter for MySQL",
   "keywords": [
     "bugtrail",

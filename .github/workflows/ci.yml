@@ -22,7 +22,17 @@ jobs:
       BUGTRAIL_TEST_LIBSQL_URL: http://127.0.0.1:8080
       BUGTRAIL_TEST_POSTGRES_URL: postgres://postgres@127.0.0.1:5432/postgres
       BUGTRAIL_TEST_MYSQL_URL: mysql://root@127.0.0.1:3306
+      BUGTRAIL_TEST_REDIS_URLS: redis://127.0.0.1:6379,redis://127.0.0.1:6380
     services:
+      # The oldest Redis that Bugtrail supports, and a new Valkey.
+      redis:
+        image: redis:6-alpine
+        ports:
+          - 6379:6379
+      valkey:
+        image: valkey/valkey:9-alpine
+        ports:
+          - 6380:6379
       # What Turso runs, to test its storage adapter on the real thing.
       libsql:
         image: ghcr.io/tursodatabase/libsql-server@sha256:3b0bca083ed804b0c916a26b0b07651432851bbe1a2deeb4a0efc15639f686c7

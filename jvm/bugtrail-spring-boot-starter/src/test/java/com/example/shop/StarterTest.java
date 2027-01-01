@@ -1,10 +1,11 @@
-package io.github.pradyumnadp.bugtrail.spring;
+package com.example.shop;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import com.sun.net.httpserver.HttpServer;
+import io.github.pradyumnadp.bugtrail.spring.Bugtrail;
 import java.io.File;
 import java.net.InetSocketAddress;
 import java.net.URI;
@@ -159,8 +160,8 @@ public class StarterTest {
         assertHas(waitFor(text -> text.contains("thread over")), "\"uncaught\":true");
 
         app.getBean(Bugtrail.class)
-                .captureException(new RuntimeException("caught"), Map.of("feature", "orders"));
-        assertHas(waitFor(text -> text.contains("caught\"")), "\"feature\":\"orders\"");
+                .captureException(new RuntimeException("dealt with"), Map.of("feature", "orders"));
+        assertHas(waitFor(text -> text.contains("dealt with")), "\"feature\":\"orders\"");
         assertFalse(events.toString().contains("fine"));
     }
 

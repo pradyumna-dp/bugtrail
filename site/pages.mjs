@@ -24,6 +24,13 @@ export const SECTIONS = [
         about: 'With Docker, Kubernetes or Node.js, without Cloudflare.',
         icon: 'server',
       },
+      {
+        slug: 'serverless',
+        title: 'AWS, Google and Azure',
+        source: 'docs/serverless.md',
+        about: 'As a function on the cloud that you use already.',
+        icon: 'zap',
+      },
     ],
   },
   {
@@ -67,6 +74,13 @@ export const SECTIONS = [
         source: 'jvm/bugtrail-android/README.md',
         about: 'Crashes are kept on the device and sent at the next start.',
         icon: 'phone',
+      },
+      {
+        slug: 'spring-boot',
+        title: 'Spring Boot',
+        source: 'jvm/bugtrail-spring-boot-starter/README.md',
+        about: 'Requests, scheduled tasks and threads, without writing code.',
+        icon: 'server',
       },
       {
         slug: 'opentelemetry',

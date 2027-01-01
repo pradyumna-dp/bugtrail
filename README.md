@@ -80,14 +80,15 @@ Cloudflare Worker you already have.
 Create an **ingest key** in your project's settings and add the SDK for your platform. An ingest key can only send errors,
 so it is safe inside a website or an app.
 
-| Platform           | Package                                                                                                              | Guide                                        |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| Web                | [`bugtrail-sdk-web`](https://www.npmjs.com/package/bugtrail-sdk-web) on npm                                          | [Web guide](packages/sdk-web)                |
-| React 18 and 19    | [`bugtrail-sdk-react`](https://www.npmjs.com/package/bugtrail-sdk-react) on npm                                      | [React guide](packages/sdk-react)            |
-| Node.js            | [`bugtrail-sdk-node`](https://www.npmjs.com/package/bugtrail-sdk-node) on npm                                        | [Node.js guide](packages/sdk-node)           |
-| Cloudflare Workers | [`bugtrail-sdk-workers`](https://www.npmjs.com/package/bugtrail-sdk-workers) on npm                                  | [Workers guide](packages/sdk-workers)        |
-| Go, Rust and more  | [OpenTelemetry](https://opentelemetry.io)                                                                            | [OpenTelemetry guide](docs/opentelemetry.md) |
-| Android 6 and up   | [`bugtrail-android`](https://central.sonatype.com/artifact/io.github.pradyumna-dp/bugtrail-android) on Maven Central | [Android guide](jvm/bugtrail-android)        |
+| Platform           | Package                                                                                                              | Guide                                                 |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| Web                | [`bugtrail-sdk-web`](https://www.npmjs.com/package/bugtrail-sdk-web) on npm                                          | [Web guide](packages/sdk-web)                         |
+| React 18 and 19    | [`bugtrail-sdk-react`](https://www.npmjs.com/package/bugtrail-sdk-react) on npm                                      | [React guide](packages/sdk-react)                     |
+| Node.js            | [`bugtrail-sdk-node`](https://www.npmjs.com/package/bugtrail-sdk-node) on npm                                        | [Node.js guide](packages/sdk-node)                    |
+| Cloudflare Workers | [`bugtrail-sdk-workers`](https://www.npmjs.com/package/bugtrail-sdk-workers) on npm                                  | [Workers guide](packages/sdk-workers)                 |
+| Spring Boot        | `bugtrail-spring-boot-starter` on Maven Central                                                                      | [Spring Boot guide](jvm/bugtrail-spring-boot-starter) |
+| Go, Rust and more  | [OpenTelemetry](https://opentelemetry.io)                                                                            | [OpenTelemetry guide](docs/opentelemetry.md)          |
+| Android 6 and up   | [`bugtrail-android`](https://central.sonatype.com/artifact/io.github.pradyumna-dp/bugtrail-android) on Maven Central | [Android guide](jvm/bugtrail-android)                 |
 
 ### On a website
 
@@ -117,7 +118,7 @@ bugtrail.captureException(error, { tags: { feature: 'checkout' } });
 Add the SDK to your app's `build.gradle.kts`:
 
 ```kotlin
-implementation("io.github.pradyumna-dp:bugtrail-android:0.6.0")
+implementation("io.github.pradyumna-dp:bugtrail-android:0.7.0")
 ```
 
 Then start it in your `Application` class, and name that class in the manifest (`android:name=".ShopApp"`):
@@ -163,21 +164,15 @@ you already have, or run it on its own, and point every app you own at it.
 - **Keep what is yours.** Every error stays in your own infrastructure. Nothing is sent to the makers of Bugtrail.
 
 > [!IMPORTANT]
-> **Today it runs on Cloudflare Workers, and [on your own servers](docs/server.md) with Docker, Kubernetes or Node.js.** It stores errors
-> in D1, Postgres, MySQL, SQLite or Turso. Next come the serverless functions of the other clouds.
+> **Today it runs on Cloudflare Workers, and [on your own servers](docs/server.md) with Docker, Kubernetes or Node.js.** So do
+> [AWS Lambda, Google Cloud Functions and Azure Functions](docs/serverless.md). It stores errors in D1, Postgres, MySQL, SQLite or Turso.
 
 ## Coming soon
 
 The goal: any platform, any cloud, any database. The order may change, and there are no dates yet.
 
-**More places to run it**
-
-- AWS Lambda, Google Cloud Functions and Azure Functions
-- Queues on Amazon SQS and Redis
-
 **More platforms to report from**
 
-- Spring Boot starter
 - iOS SDK
 
 **Later**
@@ -210,28 +205,33 @@ and its keys, keep Bugtrail running, and start `pnpm --dir examples/web dev` in 
 <details>
 <summary>What is in this repository</summary>
 
-| Package                                                | What it does                                   |
-| ------------------------------------------------------ | ---------------------------------------------- |
-| [create-bugtrail](packages/create-bugtrail)            | Creates a project to deploy                    |
-| [bugtrail-cli](packages/cli)                           | Deploys Bugtrail and manages projects and keys |
-| [bugtrail-ui](packages/ui)                             | The dashboard                                  |
-| [bugtrail-mcp](packages/mcp)                           | Connects local coding agents to Bugtrail       |
-| [bugtrail-core](packages/core)                         | Ingest, scrubbing, grouping and the read API   |
-| [bugtrail-storage-d1](packages/storage-d1)             | Stores data in Cloudflare D1                   |
-| [bugtrail-storage-sqlite](packages/storage-sqlite)     | Stores data in a SQLite file, or on Turso      |
-| [bugtrail-storage-postgres](packages/storage-postgres) | Stores data in Postgres                        |
-| [bugtrail-storage-mysql](packages/storage-mysql)       | Stores data in MySQL                           |
-| [bugtrail-runtime-workers](packages/runtime-workers)   | Runs the core on Cloudflare Workers            |
-| [bugtrail-runtime-node](packages/runtime-node)         | Runs the core on a server, or in a Node.js app |
-| [bugtrail-queue-cloudflare](packages/queue-cloudflare) | Queues events with Cloudflare Queues           |
-| [bugtrail-queue-postgres](packages/queue-postgres)     | Queues events in Postgres                      |
-| [bugtrail-sdk-web](packages/sdk-web)                   | Reports errors from web pages                  |
-| [bugtrail-sdk-react](packages/sdk-react)               | Reports errors from React apps                 |
-| [bugtrail-sdk-node](packages/sdk-node)                 | Reports errors from Node.js                    |
-| [bugtrail-sdk-workers](packages/sdk-workers)           | Reports errors from Cloudflare Workers         |
-| [bugtrail-sdk-core](packages/sdk-core)                 | What the JavaScript SDKs share                 |
-| [bugtrail-android](jvm/bugtrail-android)               | Reports crashes from Android apps              |
-| [bugtrail-testkit](packages/testkit)                   | Contract tests for storage and queue adapters  |
+| Package                                                 | What it does                                   |
+| ------------------------------------------------------- | ---------------------------------------------- |
+| [create-bugtrail](packages/create-bugtrail)             | Creates a project to deploy                    |
+| [bugtrail-cli](packages/cli)                            | Deploys Bugtrail and manages projects and keys |
+| [bugtrail-ui](packages/ui)                              | The dashboard                                  |
+| [bugtrail-mcp](packages/mcp)                            | Connects local coding agents to Bugtrail       |
+| [bugtrail-core](packages/core)                          | Ingest, scrubbing, grouping and the read API   |
+| [bugtrail-storage-d1](packages/storage-d1)              | Stores data in Cloudflare D1                   |
+| [bugtrail-storage-sqlite](packages/storage-sqlite)      | Stores data in a SQLite file, or on Turso      |
+| [bugtrail-storage-postgres](packages/storage-postgres)  | Stores data in Postgres                        |
+| [bugtrail-storage-mysql](packages/storage-mysql)        | Stores data in MySQL                           |
+| [bugtrail-runtime-workers](packages/runtime-workers)    | Runs the core on Cloudflare Workers            |
+| [bugtrail-runtime-node](packages/runtime-node)          | Runs the core on a server, or in a Node.js app |
+| [bugtrail-queue-cloudflare](packages/queue-cloudflare)  | Queues events with Cloudflare Queues           |
+| [bugtrail-queue-postgres](packages/queue-postgres)      | Queues events in Postgres                      |
+| [bugtrail-queue-sqs](packages/queue-sqs)                | Queues events with Amazon SQS                  |
+| [bugtrail-queue-redis](packages/queue-redis)            | Queues events with Redis or Valkey             |
+| [bugtrail-runtime-lambda](packages/runtime-lambda)      | Runs the core on AWS Lambda                    |
+| [bugtrail-runtime-azure](packages/runtime-azure)        | Runs the core on Azure Functions               |
+| [bugtrail-sdk-web](packages/sdk-web)                    | Reports errors from web pages                  |
+| [bugtrail-sdk-react](packages/sdk-react)                | Reports errors from React apps                 |
+| [bugtrail-sdk-node](packages/sdk-node)                  | Reports errors from Node.js                    |
+| [bugtrail-sdk-workers](packages/sdk-workers)            | Reports errors from Cloudflare Workers         |
+| [bugtrail-sdk-core](packages/sdk-core)                  | What the JavaScript SDKs share                 |
+| [bugtrail-android](jvm/bugtrail-android)                | Reports crashes from Android apps              |
+| [Spring Boot starter](jvm/bugtrail-spring-boot-starter) | Reports errors from Spring Boot apps           |
+| [bugtrail-testkit](packages/testkit)                    | Contract tests for storage and queue adapters  |
 
 The event format is described in [spec](spec).
 

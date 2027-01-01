@@ -6,7 +6,7 @@ Spring Boot 3.5 and 4, on Java 17 or newer.
 ## Set up
 
 ```kotlin
-implementation("io.github.pradyumna-dp:bugtrail-spring-boot-starter:0.6.0")
+implementation("io.github.pradyumna-dp:bugtrail-spring-boot-starter:0.7.0")
 ```
 
 With Maven:
@@ -15,7 +15,7 @@ With Maven:
 <dependency>
   <groupId>io.github.pradyumna-dp</groupId>
   <artifactId>bugtrail-spring-boot-starter</artifactId>
-  <version>0.6.0</version>
+  <version>0.7.0</version>
 </dependency>
 ```
 

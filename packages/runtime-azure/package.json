@@ -1,6 +1,6 @@
 {
   "name": "bugtrail-runtime-azure",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Runs Bugtrail on Azure Functions",
   "keywords": [
     "bugtrail",

@@ -30,7 +30,8 @@ npm forgets this permission unless the workflow uses it within two days, so do t
 second release. Afterwards, choose "Require two-factor authentication and disallow tokens" in the publishing
 settings of each package.
 
-A new package, such as `bugtrail-storage-sqlite` in 0.4.0 or `bugtrail-runtime-node` and `bugtrail-queue-postgres` in 0.5.0, has to go out once from your computer before the workflow can
+A new package, such as `bugtrail-storage-sqlite` in 0.4.0 `bugtrail-runtime-node` and `bugtrail-queue-postgres` in 0.5.0, or
+`bugtrail-queue-sqs`, `bugtrail-queue-redis`, `bugtrail-runtime-lambda` and `bugtrail-runtime-azure` in 0.7.0, has to go out once from your computer before the workflow can
 publish it. After the version is merged, and before step 2 below:
 
 ```sh
@@ -47,7 +48,7 @@ npm trust github bugtrail-storage-mysql --repo pradyumna-dp/bugtrail --file rele
 
 ## Android
 
-`bugtrail-android` and `bugtrail-core` go to Maven Central, under `io.github.pradyumna-dp`. Their version is in
+`bugtrail-android`, `bugtrail-spring-boot-starter` and `bugtrail-core` go to Maven Central, under `io.github.pradyumna-dp`. Their version is in
 `jvm/build.gradle.kts`; keep it the same as the npm packages.
 
 Once, on GitHub:
@@ -81,7 +82,8 @@ After the first time, open the package on your GitHub profile, and under Package
 ## Every later release
 
 1. On a branch, run `pnpm changeset version`. Put the new number in `jvm/build.gradle.kts` and in the Android
-   install lines, and in `deploy/kubernetes/kustomization.yaml`: `README.md`, `jvm/bugtrail-android/README.md`, `examples/android/build.gradle.kts` and
+   and Spring Boot install lines, in `deploy/kubernetes/kustomization.yaml`, and in the `package.json` of the three cloud
+   examples: `README.md`, `jvm/bugtrail-spring-boot-starter/README.md`, `jvm/bugtrail-android/README.md`, `examples/android/build.gradle.kts` and
    `packages/ui/src/setup-guides.ts`. Check the notes, commit, and merge it into `main`.
 2. On GitHub, open Actions > Release > Run workflow. It runs every check and sends the packages to npm.
 3. Look at them with `npm stage list` or on npmjs.com, and approve them there. Only then are they public.

@@ -168,7 +168,7 @@ They are environment variables. The server and the commands also read them from 
 | `BUGTRAIL_TRUSTED_PROXIES`    | How many proxies of yours are in front. Without it, the address of the sender is that of the proxy. Too high a number lets senders make up their address |
 | `PORT`, `HOST`                | Where it listens. Default: 8080, on every network                                                                                                        |
 | `BUGTRAIL_ROLE`               | `all`, or `ingest` and `worker` on separate servers                                                                                                      |
-| `BUGTRAIL_QUEUE`              | `postgres` or `none`. Default: `postgres` where that is the main database                                                                                |
+| `BUGTRAIL_QUEUE`              | `postgres`, `redis://…`, the address of an SQS queue, or `none`. Default: `postgres` where that is the main database                                     |
 | `BUGTRAIL_EVENTS_PER_MINUTE`  | For each ingest key, counted by each server on its own. Default: 100                                                                                     |
 | `BUGTRAIL_MAX_EVENTS_PER_DAY` | For each project. Default: 5000                                                                                                                          |
 | `BUGTRAIL_EVENT_DAYS`         | How long errors are kept. Default: 30                                                                                                                    |
@@ -200,7 +200,12 @@ After that day an error is set aside for 14 days. To try those again, run this i
 UPDATE bugtrail.queue_jobs SET gave_up = false, attempts = 0, due_at = 0 WHERE gave_up;
 ```
 
-With the other databases, errors are stored right away, and one that fails is lost.
+With the other databases, errors are stored right away, and one that fails is lost. Unless you give it another queue:
+
+- **Redis 6 or newer, or Valkey:** `BUGTRAIL_QUEUE=redis://user:password@host:6379`, or `rediss://` with encryption. Turn on
+  `appendonly` and set `maxmemory-policy noeviction` there, or it may lose what waits. It is also the choice for very many errors.
+- **Amazon SQS:** `BUGTRAIL_QUEUE=https://sqs.eu-west-1.amazonaws.com/…`. Install `bugtrail-queue-sqs` and `@aws-sdk/client-sqs` next
+  to Bugtrail; the Docker image does not have them.
 
 ## Is it well?
 
