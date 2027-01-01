@@ -187,6 +187,14 @@ describe('a server of its own', () => {
     await expect(
       started({ BUGTRAIL_DATABASE_URL: sqlite(), BUGTRAIL_QUEUE: 'postgres' }),
     ).rejects.toThrow('needs Postgres');
+    const queued = started({ BUGTRAIL_DATABASE_URL: sqlite(), BUGTRAIL_QUEUE: 'redis//me:secret' });
+    await expect(queued).rejects.toThrow('has to be postgres, none, or the address of Redis');
+    await expect(
+      started({
+        BUGTRAIL_DATABASE_URL: sqlite(),
+        BUGTRAIL_QUEUE: 'https://sqs.eu-west-1.amazonaws.com/1/events',
+      }),
+    ).rejects.toThrow('npm install bugtrail-queue-sqs @aws-sdk/client-sqs');
     await expect(started({ BUGTRAIL_DATABASE_URL: sqlite() })).rejects.toThrow(
       'missing migrations',
     );

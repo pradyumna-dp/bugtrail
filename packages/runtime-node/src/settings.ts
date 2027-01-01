@@ -121,7 +121,9 @@ export async function settingsFrom(env: Env, cwd = process.cwd()): Promise<Setti
   const wantedQueue = read(env, 'BUGTRAIL_QUEUE');
 
   const databases: Settings['databases'] = [];
+  const closers: (() => void)[] = [];
   const close = async () => {
+    for (const end of closers) end();
     await Promise.allSettled(databases.map((database) => database.close()));
   };
   try {
@@ -129,7 +131,8 @@ export async function settingsFrom(env: Env, cwd = process.cwd()): Promise<Setti
       databases.push({ name, ...(await openDatabase(address, { token })) });
     }
     const [main, ...others] = databases as [OpenDatabase, ...Settings['databases']];
-    const queue = await openQueue(wantedQueue, main);
+    const { queue, close: closeQueue } = await openQueue(wantedQueue, main);
+    if (closeQueue) closers.push(closeQueue);
     let config: BugtrailConfig = {
       storage: main.storage,
       databases: Object.fromEntries(
@@ -169,10 +172,35 @@ const optional = <K extends string>(key: K, value: number | undefined) =>
 async function openQueue(
   wanted: string | undefined,
   main: OpenDatabase,
-): Promise<ConsumableQueue | undefined> {
+): Promise<{ queue?: ConsumableQueue; close?: () => void }> {
   const kind = wanted ?? (main.postgres ? 'postgres' : 'none');
-  if (kind === 'none') return undefined;
-  if (kind !== 'postgres') throw new AddressError('BUGTRAIL_QUEUE has to be postgres or none.');
+  if (kind === 'none') return {};
+  if (/^(?:redis|valkey)s?:/.test(kind)) {
+    const name = 'bugtrail-queue-redis';
+    const { redisQueue } = await load<typeof import('bugtrail-queue-redis')>(name, name);
+    try {
+      const queue = redisQueue(kind);
+      return { queue, close: () => queue.close() };
+    } catch (error) {
+      // Its message does not have the address in it.
+      throw new AddressError(`BUGTRAIL_QUEUE: ${(error as Error).message}`);
+    }
+  }
+  const region = /^https:\/\/sqs\.([a-z\d-]+)\.amazonaws\.com(?:\.cn)?\//.exec(kind)?.[1];
+  if (region) {
+    const [name, client] = ['bugtrail-queue-sqs', '@aws-sdk/client-sqs'];
+    const packages = `${name} ${client}`;
+    const { sqsQueue } = await load<typeof import('bugtrail-queue-sqs')>(name, packages);
+    type Client = Parameters<typeof sqsQueue>[0];
+    // By name only, because few need it and it is large.
+    const { SQS } = await load<{ SQS: new (options: object) => Client }>(client, packages);
+    return { queue: sqsQueue(new SQS({ region }), kind) };
+  }
+  if (kind !== 'postgres') {
+    throw new AddressError(
+      'BUGTRAIL_QUEUE has to be postgres, none, or the address of Redis, Valkey or an SQS queue.',
+    );
+  }
   if (!main.postgres) {
     throw new AddressError('BUGTRAIL_QUEUE=postgres needs Postgres as the main database.');
   }
@@ -180,7 +208,7 @@ async function openQueue(
     'bugtrail-queue-postgres',
     'bugtrail-queue-postgres',
   );
-  return postgresQueue(main.postgres);
+  return { queue: postgresQueue(main.postgres) };
 }
 
 async function changed(config: BugtrailConfig, path: string): Promise<BugtrailConfig> {

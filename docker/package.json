@@ -7,6 +7,7 @@
     "bugtrail-cli": "workspace:*",
     "bugtrail-core": "workspace:*",
     "bugtrail-queue-postgres": "workspace:*",
+    "bugtrail-queue-redis": "workspace:*",
     "bugtrail-runtime-node": "workspace:*",
     "bugtrail-storage-mysql": "workspace:*",
     "bugtrail-storage-postgres": "workspace:*",

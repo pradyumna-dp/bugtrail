@@ -43,6 +43,8 @@
   },
   "peerDependencies": {
     "bugtrail-queue-postgres": "workspace:*",
+    "bugtrail-queue-redis": "workspace:*",
+    "bugtrail-queue-sqs": "workspace:*",
     "bugtrail-storage-mysql": "workspace:*",
     "bugtrail-storage-postgres": "workspace:*",
     "bugtrail-storage-sqlite": "workspace:*",
@@ -52,6 +54,12 @@
   },
   "peerDependenciesMeta": {
     "bugtrail-queue-postgres": {
+      "optional": true
+    },
+    "bugtrail-queue-redis": {
+      "optional": true
+    },
+    "bugtrail-queue-sqs": {
       "optional": true
     },
     "bugtrail-storage-mysql": {
@@ -77,6 +85,8 @@
     "@types/node": "catalog:",
     "@types/pg": "^8.23.1",
     "bugtrail-queue-postgres": "workspace:*",
+    "bugtrail-queue-redis": "workspace:*",
+    "bugtrail-queue-sqs": "workspace:*",
     "bugtrail-storage-mysql": "workspace:*",
     "bugtrail-storage-postgres": "workspace:*",
     "bugtrail-storage-sqlite": "workspace:*",
