@@ -1,7 +1,13 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, posix } from 'node:path';
 import { type AnyNode, type Program, parse } from 'acorn';
-import { encodePart, encodeR8Mapping, type Mapping } from 'bugtrail-core/source-maps';
+import {
+  encodeComponentNames,
+  encodePart,
+  encodeR8Mapping,
+  type Mapping,
+  NAMES_AT,
+} from 'bugtrail-core/source-maps';
 import { CliError } from './error.js';
 
 export interface PreparedMap {
@@ -108,7 +114,7 @@ async function prepare(file: string, code: string, map: SourceMap, project: stri
   const segments = mapMovedCalls(code, decodeMappings(map.mappings));
   if (segments.length === 0) throw new Error('its source map is empty');
   const sources = map.sources.map((source) => sourcePath(file, map.sourceRoot, source, project));
-  const functions = functionNames(code, segments, map);
+  const { functions, components } = functionNames(code, segments, map);
   const mappings = segments.map((segment, i): Mapping => {
     const { line, column, source, sourceLine, sourceColumn } = segment;
     const path = sources[source];
@@ -121,6 +127,9 @@ async function prepare(file: string, code: string, map: SourceMap, project: stri
     };
   });
   const parts: PreparedMap['parts'] = [];
+  if (components.size > 0) {
+    parts.push({ ...NAMES_AT, data: await encodeComponentNames(components) });
+  }
   for (let i = 0; i < mappings.length; i += MAPPINGS_PER_PART) {
     const some = mappings.slice(i, i + MAPPINGS_PER_PART);
     const { line, column } = some[0] as Mapping;
@@ -232,6 +241,8 @@ interface FunctionRange {
   start: number;
   end: number;
   name: string | null;
+  /** What the build calls it, which is the name that the browser knows. */
+  builtName: string | null;
   /** Where the function is in the source, to notice code that was moved into it from elsewhere. */
   source: number;
   firstLine: number;
@@ -239,12 +250,17 @@ interface FunctionRange {
 }
 
 /**
- * The name of the function around each segment. Source maps do not hold this, so it comes from the
- * built code, with each name looked up in the source.
+ * The name of the function around each segment, and the source's name for each React component by
+ * its name in the build. Source maps do not hold this, so it comes from the built code, with each name
+ * looked up in the source.
  */
-function functionNames(code: string, segments: Segment[], map: SourceMap): (string | null)[] {
+function functionNames(
+  code: string,
+  segments: Segment[],
+  map: SourceMap,
+): { functions: (string | null)[]; components: Map<string, string> } {
   const program = parseCode(code);
-  if (!program) return [];
+  if (!program) return { functions: [], components: new Map() };
   const lineStarts = [0];
   for (let i = code.indexOf('\n'); i >= 0; i = code.indexOf('\n', i + 1)) lineStarts.push(i + 1);
   const offsets = segments.map(({ line, column }) => (lineStarts[line - 1] ?? 0) + column);
@@ -295,24 +311,42 @@ function functionNames(code: string, segments: Segment[], map: SourceMap): (stri
       lastLine: known && last?.source === first.source ? last.sourceLine : Number.POSITIVE_INFINITY,
     };
   });
+  const components = componentNames(functions);
   functions.sort((a, b) => a.start - b.start || b.end - a.end);
 
   const open: FunctionRange[] = [];
   let next = 0;
-  return segments.map((segment, i) => {
+  const around = (segment: Segment, i: number): string | null => {
     const offset = offsets[i] as number;
     for (let f = functions[next]; f && f.start <= offset; f = functions[++next]) open.push(f);
     while (open.length > 0 && (open.at(-1) as FunctionRange).end <= offset) open.pop();
-    const around = open.at(-1);
-    if (!around || segment.source < 0) return null;
+    const inside = open.at(-1);
+    if (!inside || segment.source < 0) return null;
     // A minifier can move a small function into its caller, whose name would then be wrong.
     const moved =
-      around.source >= 0 &&
-      (around.source !== segment.source ||
-        segment.sourceLine < around.firstLine ||
-        segment.sourceLine > around.lastLine);
-    return moved ? null : around.name;
-  });
+      inside.source >= 0 &&
+      (inside.source !== segment.source ||
+        segment.sourceLine < inside.firstLine ||
+        segment.sourceLine > inside.lastLine);
+    return moved ? null : inside.name;
+  };
+  return { functions: segments.map(around), components };
+}
+
+/** Components by their name in the build, without the short names that stand for more than one. */
+function componentNames(functions: FunctionRange[]): Map<string, string> {
+  const names = new Map<string, string | null>();
+  for (const { name, builtName } of functions) {
+    if (!builtName || !name || !/^[A-Z][\w$]*$/.test(name)) continue;
+    const known = names.get(builtName);
+    names.set(builtName, known === undefined || known === name ? name : null);
+  }
+  return new Map(
+    [...names].filter((entry): entry is [string, string] => {
+      const [builtName, name] = entry;
+      return name !== null && name !== builtName;
+    }),
+  );
 }
 
 function parseCode(code: string): Program | null {
@@ -330,19 +364,21 @@ type Child = AnyNode & Record<string, unknown>;
 
 /** Every function, and the start of every class, named the way a stack trace in the browser names it. */
 function findFunctions(program: Program, originalName: (node: AnyNode) => string) {
-  const found: { start: number; end: number; nameStart: number; name: string | null }[] = [];
+  type Named = Pick<FunctionRange, 'start' | 'end' | 'name' | 'builtName'> & { nameStart: number };
+  const found: Named[] = [];
   const keyName = (key: AnyNode, computed: boolean) =>
     computed || (key.type !== 'Identifier' && key.type !== 'PrivateIdentifier')
       ? null
       : `${key.type === 'PrivateIdentifier' ? '#' : ''}${key.name}`;
 
   // A list instead of recursion: minified code can be nested thousands of levels deep.
-  const waiting: { node: Child; name: string | null; nameStart: number; owner: string | null }[] = [
-    { node: program as Child, name: null, nameStart: 0, owner: null },
-  ];
+  const waiting: (Pick<Named, 'name' | 'nameStart' | 'builtName'> & {
+    node: Child;
+    owner: string | null;
+  })[] = [{ node: program as Child, name: null, builtName: null, nameStart: 0, owner: null }];
   for (let item = waiting.pop(); item; item = waiting.pop()) {
     const { node, owner } = item;
-    let { name, nameStart } = item;
+    let { name, nameStart, builtName } = item;
     const isClass = node.type === 'ClassDeclaration' || node.type === 'ClassExpression';
     const isFunction =
       node.type === 'FunctionDeclaration' ||
@@ -350,27 +386,39 @@ function findFunctions(program: Program, originalName: (node: AnyNode) => string
       node.type === 'ArrowFunctionExpression';
     if (isClass || isFunction) {
       const id = (node as { id?: AnyNode | null }).id;
+      if (id?.type === 'Identifier') builtName = id.name;
       if (id && !name?.includes('.')) {
         name = originalName(id);
         nameStart = id.start;
       }
     }
-    if (isFunction) found.push({ start: node.start, end: node.end, nameStart, name });
+    if (isFunction) found.push({ start: node.start, end: node.end, nameStart, name, builtName });
     // React says where a class component is by the word "class" alone.
-    if (isClass) found.push({ start: node.start, end: node.start + 1, nameStart, name });
+    if (isClass) found.push({ start: node.start, end: node.start + 1, nameStart, name, builtName });
 
     for (const [field, value] of Object.entries(node)) {
       for (const child of Array.isArray(value) ? value : [value]) {
         if (!child || typeof (child as Child).type !== 'string') continue;
-        const next = { node: child as Child, name: null as string | null, nameStart: child.start };
+        const next = {
+          node: child as Child,
+          name: null as string | null,
+          builtName: null as string | null,
+          nameStart: child.start,
+        };
         let nextOwner = isFunction ? null : owner;
         if (isClass && field === 'body') nextOwner = name;
         if (node.type === 'VariableDeclarator' && field === 'init') {
-          if (node.id.type === 'Identifier') next.name = originalName(node.id);
+          if (node.id.type === 'Identifier') {
+            next.name = originalName(node.id);
+            next.builtName = node.id.name;
+          }
           next.nameStart = node.id.start;
         } else if (node.type === 'AssignmentExpression' && field === 'right') {
           const { left } = node;
-          if (left.type === 'Identifier') next.name = originalName(left);
+          if (left.type === 'Identifier') {
+            next.name = originalName(left);
+            next.builtName = left.name;
+          }
           if (left.type === 'MemberExpression') next.name = keyName(left.property, left.computed);
           next.nameStart = left.start;
         } else if (node.type === 'Property' && field === 'value') {

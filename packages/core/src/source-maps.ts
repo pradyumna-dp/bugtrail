@@ -24,6 +24,8 @@ interface Part {
    * but the file and the function are differences to the mapping before. -1 means none.
    */
   map: number[];
+  /** Only in the part at `NAMES_AT`: the source's name for each component, by its name in the build. */
+  components?: Record<string, string>;
 }
 
 const FIELDS = 6;
@@ -58,6 +60,15 @@ export function encodePart(mappings: readonly Mapping[]): Promise<string> {
   return compress(JSON.stringify(part));
 }
 
+/** Where a built file keeps the names of its components: before its first line, which is 1. */
+export const NAMES_AT = { line: 0, column: 0 };
+
+/** Packs the names of a file's components, for those that React names without saying where they are. */
+export function encodeComponentNames(names: ReadonlyMap<string, string>): Promise<string> {
+  const part: Part = { files: [], functions: [], map: [], components: Object.fromEntries(names) };
+  return compress(JSON.stringify(part));
+}
+
 /** Finds what the code at a position was built from. */
 function lookUp(part: Part, line: number, column: number): Mapping['source'] {
   const { files, functions, map } = part;
@@ -89,6 +100,8 @@ function lookUp(part: Part, line: number, column: number): Mapping['source'] {
 }
 
 const MAX_FRAMES = 30;
+/** Built files to look for a component in that React gave no place for. */
+const MAX_NAME_FILES = 5;
 const BUILT_FILE = /\.[cm]?js$/i;
 /** How the SDKs write where a cause was thrown: "TypeError: x (submit, https://a.co/app.js:1:42)". */
 const CAUSE_PLACE = / \((?:([^()]*), )?([^()\s]+):(\d+):(\d+)\)$/;
@@ -167,20 +180,29 @@ export async function translateEvent(
   });
   if (!release || wanted.length === 0) return withComponents(event, components);
 
+  // React cannot say where a component is that uses no props and no hooks. It is most likely in one
+  // of the files that the others are in.
+  const nameFiles = components.some(({ frame }) => !frame.file)
+    ? [...new Map(wanted.map(({ position: { files } }) => [files[0], files])).values()]
+    : [];
+  const namePositions = nameFiles.slice(0, MAX_NAME_FILES).map((files) => ({ files, ...NAMES_AT }));
   const found = await storage.findSourceMapParts({
     projectId,
     release,
-    positions: wanted.map(({ position }) => position),
+    positions: [...wanted.map(({ position }) => position), ...namePositions],
     at: Date.now(),
   });
   const parts = new Map<string, Promise<Part>>();
+  const read = (data: string) => {
+    const part = parts.get(data) ?? decompress(data).then((text) => JSON.parse(text) as Part);
+    parts.set(data, part);
+    return part;
+  };
   const translated = new Map<number, StackFrame>();
   for (const [i, { index, position }] of wanted.entries()) {
     const data = found[i];
     if (!data) continue;
-    const part = parts.get(data) ?? decompress(data).then((text) => JSON.parse(text) as Part);
-    parts.set(data, part);
-    const source = lookUp(await part, position.line, position.column);
+    const source = lookUp(await read(data), position.line, position.column);
     if (!source) continue;
     translated.set(index, {
       ...(source.function && { function: source.function }),
@@ -189,9 +211,22 @@ export async function translateEvent(
       column: source.column + 1,
     });
   }
+  const nameLists: Record<string, string>[] = [];
+  for (const data of found.slice(wanted.length)) {
+    const names = data && (await read(data)).components;
+    if (names) nameLists.push(names);
+  }
+  /** Two files can use one short name for different components. Then it stays as it is. */
+  const nameWithoutPlace = (name: string): string => {
+    const names = new Set(
+      nameLists.flatMap((list) => (Object.hasOwn(list, name) ? [list[name] as string] : [])),
+    );
+    return names.size === 1 ? ([...names][0] as string) : name;
+  };
   const named = withComponents(
     event,
     components.map((component, i) => {
+      if (!component.frame.file) return { ...component, name: nameWithoutPlace(component.name) };
       const source = translated.get(firstComponent + i);
       // Code outside any function, such as where the app starts, is no component.
       return source ? { ...component, name: source.function ?? '?' } : component;
