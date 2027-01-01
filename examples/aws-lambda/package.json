@@ -1,0 +1,18 @@
+{
+  "name": "my-errors",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@aws-sdk/client-sqs": "^3.900.0",
+    "bugtrail-core": "^0.7.0",
+    "bugtrail-queue-sqs": "^0.7.0",
+    "bugtrail-runtime-lambda": "^0.7.0",
+    "bugtrail-runtime-node": "^0.7.0",
+    "bugtrail-storage-postgres": "^0.7.0",
+    "bugtrail-ui": "^0.7.0",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "bugtrail-cli": "^0.7.0"
+  }
+}

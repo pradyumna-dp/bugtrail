@@ -1,0 +1,75 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Bugtrail, self-hosted error tracking
+
+Parameters:
+  DatabaseUrl:
+    Type: String
+    NoEcho: true
+    Description: Such as postgres://user:password@host:5432/database
+  Secret:
+    Type: String
+    NoEcho: true
+    MinLength: 32
+    Description: Encrypts your alerts. Keep it.
+
+Resources:
+  Bugtrail:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .
+      Handler: index.handler
+      Runtime: nodejs22.x
+      Architectures: [arm64]
+      MemorySize: 512
+      # Long enough for a batch from the queue.
+      Timeout: 60
+      Environment:
+        Variables:
+          BUGTRAIL_DATABASE_URL: !Ref DatabaseUrl
+          BUGTRAIL_SECRET: !Ref Secret
+          QUEUE_URL: !Ref Events
+      Policies:
+        - SQSSendMessagePolicy:
+            QueueName: !GetAtt Events.QueueName
+      # Bugtrail checks every key and login itself.
+      FunctionUrlConfig:
+        AuthType: NONE
+      Events:
+        Queue:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt Events.Arn
+            BatchSize: 10
+            FunctionResponseTypes: [ReportBatchItemFailures]
+            ScalingConfig:
+              # So that a flood of errors does not use up the connections of the database.
+              MaximumConcurrency: 5
+        # Deletes old errors. Without this, nothing is ever deleted.
+        Cleanup:
+          Type: Schedule
+          Properties:
+            Schedule: rate(1 hour)
+
+  Events:
+    Type: AWS::SQS::Queue
+    Properties:
+      # Six times the time of the function, as AWS advises.
+      VisibilityTimeout: 360
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt Dead.Arn
+        # About a day.
+        maxReceiveCount: 240
+      SqsManagedSseEnabled: true
+
+  # Errors that could not be stored for a day wait here for two weeks.
+  Dead:
+    Type: AWS::SQS::Queue
+    Properties:
+      MessageRetentionPeriod: 1209600
+      SqsManagedSseEnabled: true
+
+Outputs:
+  Url:
+    Description: The address of your Bugtrail
+    Value: !GetAtt BugtrailUrl.FunctionUrl

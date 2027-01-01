@@ -1,12 +1,13 @@
 # Bugtrail for the JVM
 
-| Module                               | What it does                                                   |
-| ------------------------------------ | -------------------------------------------------------------- |
-| [bugtrail-android](bugtrail-android) | Reports crashes and caught errors from Android apps            |
-| [bugtrail-core](bugtrail-core)       | The event format, storing and sending. Java 8, no dependencies |
+| Module                                                       | What it does                                                   |
+| ------------------------------------------------------------ | -------------------------------------------------------------- |
+| [bugtrail-android](bugtrail-android)                         | Reports crashes and caught errors from Android apps            |
+| [bugtrail-spring-boot-starter](bugtrail-spring-boot-starter) | Reports errors from Spring Boot apps                           |
+| [bugtrail-core](bugtrail-core)                               | The event format, storing and sending. Java 8, no dependencies |
 
-Both are on [Maven Central](https://central.sonatype.com/namespace/io.github.pradyumna-dp). An app needs only
-`bugtrail-android`, which brings `bugtrail-core` with it. A Spring Boot starter is planned.
+All are on [Maven Central](https://central.sonatype.com/namespace/io.github.pradyumna-dp). An app needs only
+`bugtrail-android` or `bugtrail-spring-boot-starter`, which bring `bugtrail-core` with them.
 
 ## Develop
 

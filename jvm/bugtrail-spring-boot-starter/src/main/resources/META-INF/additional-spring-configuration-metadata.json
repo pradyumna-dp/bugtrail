@@ -1,13 +1,52 @@
 {
   "properties": [
-    { "name": "bugtrail.url", "type": "java.lang.String", "description": "The address of your Bugtrail, such as https://errors.example.com. Without it, nothing is reported." },
-    { "name": "bugtrail.key", "type": "java.lang.String", "description": "An ingest key that has no web addresses set." },
-    { "name": "bugtrail.release", "type": "java.lang.String", "description": "The version of your app. By default, the one from the build info." },
-    { "name": "bugtrail.environment", "type": "java.lang.String", "description": "Such as production. By default, the first active profile." },
-    { "name": "bugtrail.enabled", "type": "java.lang.Boolean", "description": "False turns everything off.", "defaultValue": true },
-    { "name": "bugtrail.logs", "type": "java.lang.Boolean", "description": "Reports what is logged as an error with an exception, such as from scheduled tasks.", "defaultValue": true },
-    { "name": "bugtrail.uncaught", "type": "java.lang.Boolean", "description": "Reports what ends a thread.", "defaultValue": true },
-    { "name": "bugtrail.folder", "type": "java.io.File", "description": "Where errors wait until they are sent. By default, a folder in the system's temporary one." },
-    { "name": "bugtrail.tags", "type": "java.util.Map<java.lang.String,java.lang.String>", "description": "Added to every error." }
+    {
+      "name": "bugtrail.url",
+      "type": "java.lang.String",
+      "description": "The address of your Bugtrail, such as https://errors.example.com. Without it, nothing is reported."
+    },
+    {
+      "name": "bugtrail.key",
+      "type": "java.lang.String",
+      "description": "An ingest key that has no web addresses set."
+    },
+    {
+      "name": "bugtrail.release",
+      "type": "java.lang.String",
+      "description": "The version of your app. By default, the one from the build info."
+    },
+    {
+      "name": "bugtrail.environment",
+      "type": "java.lang.String",
+      "description": "Such as production. By default, the first active profile."
+    },
+    {
+      "name": "bugtrail.enabled",
+      "type": "java.lang.Boolean",
+      "description": "False turns everything off.",
+      "defaultValue": true
+    },
+    {
+      "name": "bugtrail.logs",
+      "type": "java.lang.Boolean",
+      "description": "Reports what is logged as an error with an exception, such as from scheduled tasks.",
+      "defaultValue": true
+    },
+    {
+      "name": "bugtrail.uncaught",
+      "type": "java.lang.Boolean",
+      "description": "Reports what ends a thread.",
+      "defaultValue": true
+    },
+    {
+      "name": "bugtrail.folder",
+      "type": "java.io.File",
+      "description": "Where errors wait until they are sent. By default, a folder in the system's temporary one."
+    },
+    {
+      "name": "bugtrail.tags",
+      "type": "java.util.Map<java.lang.String,java.lang.String>",
+      "description": "Added to every error."
+    }
   ]
 }
