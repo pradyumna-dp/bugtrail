@@ -24,7 +24,7 @@ const storage = sqliteStorage(db);
 const LANGUAGES = {
   go() {
     const cwd = join(repository, 'examples/go');
-    const run = (...args) => execFileSync('go', args, { cwd, stdio: 'inherit', env: process.env });
+    const run = (...args) => execFileSync('go', args, { cwd, stdio: 'pipe', env: process.env });
     if (!readdirSync(cwd).includes('go.sum')) run('mod', 'tidy');
     return { command: 'go', args: ['run', '.'], cwd };
   },
@@ -56,7 +56,7 @@ try {
     const { command, args, cwd } = LANGUAGES[language]();
     execFileSync(command, args, {
       cwd,
-      stdio: 'inherit',
+      stdio: 'pipe',
       env: {
         ...process.env,
         OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: `${server.url}/otlp/v1/traces`,
@@ -95,7 +95,7 @@ try {
   }
 } catch (error) {
   console.error(error);
-  const text = String(error?.stack ?? error).slice(0, 3000);
+  const text = `${error?.stack ?? error}\n${error?.stdout ?? ''}`.slice(0, 3500);
   console.log(`::error::${text.replaceAll('\n', '%0A')}`);
   process.exitCode = 1;
 } finally {

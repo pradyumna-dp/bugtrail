@@ -122,7 +122,7 @@ function usePacked(manifest) {
   for (const group of [manifest.dependencies, manifest.devDependencies]) {
     for (const dependency of Object.keys(group ?? {}).filter((n) => n.startsWith('bugtrail-'))) {
       group[dependency] = `file:${tarball(dependency)}`;
-      manifest.overrides[dependency] = `$${dependency}`;
+      manifest.overrides[dependency] = group[dependency];
       own.add(dependency);
     }
   }
