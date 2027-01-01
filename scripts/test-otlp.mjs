@@ -1,11 +1,12 @@
 // Runs the Go and Rust examples against a real server and looks at what arrives.
 // Needs Go or Rust. Run "pnpm build" first. Usage: node scripts/test-otlp.mjs go rust
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { mkdtempSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { createKey, createProject } from '../packages/core/dist/index.js';
 import { start } from '../packages/runtime-node/dist/index.js';
 import { openSqliteFile } from '../packages/storage-sqlite/dist/file.js';
@@ -54,9 +55,9 @@ try {
       projectIds: [project.id],
     });
     const { command, args, cwd } = LANGUAGES[language]();
-    execFileSync(command, args, {
+    // Without blocking this process, which is also the server.
+    await promisify(execFile)(command, args, {
       cwd,
-      stdio: 'pipe',
       env: {
         ...process.env,
         OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: `${server.url}/otlp/v1/traces`,
