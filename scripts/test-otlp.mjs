@@ -37,12 +37,12 @@ const LANGUAGES = {
 };
 const EXPECTED = {
   go: [
-    ['*fmt.wrapError', 'could not pay order 17: card refused', 'main.checkout', 'main.go'],
-    [/runtime/, 'assignment to entry in nil map', 'main.crash', 'main.go'],
+    ['*fmt.wrapError', 'could not pay order 17: card refused', /^main\.checkout$/, 'main.go'],
+    [/runtime/, 'assignment to entry in nil map', /^main\.crash$/, 'main.go'],
   ],
   rust: [
-    ['PaymentError', 'card refused for order 17', 'shop::main', 'main.rs'],
-    ['panic', /index out of bounds/, 'shop::crash', 'main.rs'],
+    ['PaymentError', 'card refused for order 17', /(?:^|::)main$/, 'main.rs'],
+    ['panic', /index out of bounds/, /(?:^|::)crash$/, 'main.rs'],
   ],
 };
 
@@ -81,7 +81,7 @@ try {
         one,
         `${language}: no ${type}: ${message} in ${JSON.stringify(found.map((e) => e.error))}`,
       );
-      const own = one.error.frames?.find((frame) => frame.function?.startsWith(name));
+      const own = one.error.frames?.find((frame) => name.test(frame.function ?? ''));
       assert(
         own?.file?.endsWith(file) && own.line > 0,
         `${language}: ${JSON.stringify(one.error)}`,
