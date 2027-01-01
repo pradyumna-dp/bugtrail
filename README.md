@@ -154,7 +154,7 @@ you already have, or run it on its own, and point every app you own at it.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.svg">
-  <img src="docs/images/overview-light.svg" alt="Web, React, Node.js, Workers and Android apps send errors to Bugtrail, with iOS, Spring Boot, Go and Rust coming. Bugtrail checks keys and limits, removes private data, groups errors into issues and notices when a bug returns. You see the result in a dashboard, on the command line, through an API with a coding agent, or as an alert. It runs on Cloudflare Workers today, with Cloudflare D1, Postgres, MySQL or SQLite as its database; AWS Lambda, Docker, Kubernetes, your own servers and ClickHouse are coming.">
+  <img src="docs/images/overview-light.svg" alt="Web, React, Node.js, Workers, Android, Spring Boot, Go and Rust apps send errors to Bugtrail, with iOS coming. Bugtrail checks keys and limits, removes private data, groups errors into issues and notices when a bug returns. You see the result in a dashboard, on the command line, through an API with a coding agent, or as an alert. It runs on Cloudflare Workers, on the functions of AWS, Google and Azure, with Docker, on Kubernetes and on your own servers. Cloudflare D1, Postgres, MySQL or SQLite is its database; ClickHouse is coming.">
 </picture>
 
 - **Run it anywhere.** The core uses only web standards, so it is not tied to one cloud. Serverless, a container or a

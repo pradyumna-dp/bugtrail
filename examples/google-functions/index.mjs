@@ -1,7 +1,8 @@
 // Bugtrail on Google Cloud Functions. See docs/serverless.md.
 import { http } from '@google-cloud/functions-framework';
 import { createBugtrail } from 'bugtrail-core';
-import { connectMail, loadInterface, postgresPool, toNodeHandler } from 'bugtrail-runtime-node';
+import { connectMail, loadInterface, toNodeHandler } from 'bugtrail-runtime-node';
+import { postgresPool } from 'bugtrail-runtime-node/postgres';
 import { postgresDatabase, postgresStorage } from 'bugtrail-storage-postgres';
 
 const { BUGTRAIL_DATABASE_URL, BUGTRAIL_SECRET } = process.env;

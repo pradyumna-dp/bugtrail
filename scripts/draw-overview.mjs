@@ -8,8 +8,8 @@ const APPS = [
   ['Node.js'],
   ['Cloudflare Workers'],
   ['Android'],
+  ['Spring Boot, Go, Rust'],
   ['iOS', SOON],
-  ['Spring Boot, Go, Rust', SOON],
 ];
 const STEPS = [
   'Checks keys and limits',
@@ -19,12 +19,8 @@ const STEPS = [
 ];
 const VIEWS = [['Dashboard'], ['Command line'], ['API'], ['Coding agents'], ['Alerts']];
 const PLACES = [
-  [['Cloudflare Workers'], ['AWS Lambda', SOON]],
-  [
-    ['Docker', SOON],
-    ['Kubernetes', SOON],
-    ['Your own servers', SOON],
-  ],
+  [['Cloudflare Workers'], ['AWS, Google, Azure']],
+  [['Docker'], ['Kubernetes'], ['Your own servers']],
 ];
 const DATABASES = [
   [['Cloudflare D1'], ['Postgres']],

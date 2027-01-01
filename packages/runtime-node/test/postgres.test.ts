@@ -2,6 +2,7 @@ import { createKey, createProject } from 'bugtrail-core';
 import { describe, expect, it, vi } from 'vitest';
 import { newDatabase, SERVER } from '../../storage-postgres/test/server.js';
 import { settingsFrom, start } from '../src/index.js';
+import { postgresPool } from '../src/postgres.js';
 
 describe.runIf(SERVER)('with Postgres', () => {
   it('splits into servers that answer and servers that store', async () => {
@@ -55,4 +56,9 @@ describe.runIf(SERVER)('with Postgres', () => {
     await Promise.all(servers.map((server) => server.close()));
     await settings.close();
   });
+});
+
+it('says what is wrong with an address, without the password', () => {
+  expect(() => postgresPool(undefined)).toThrow('BUGTRAIL_DATABASE_URL is not the address');
+  expect(() => postgresPool('me:secret@host')).toThrow(/^(?!.*secret).*is not the address/s);
 });

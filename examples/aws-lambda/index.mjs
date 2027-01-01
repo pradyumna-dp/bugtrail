@@ -3,7 +3,8 @@ import { SQS } from '@aws-sdk/client-sqs';
 import { createBugtrail } from 'bugtrail-core';
 import { sqsQueue } from 'bugtrail-queue-sqs';
 import { toLambdaHandler } from 'bugtrail-runtime-lambda';
-import { connectMail, loadInterface, postgresPool } from 'bugtrail-runtime-node';
+import { connectMail, loadInterface } from 'bugtrail-runtime-node';
+import { postgresPool } from 'bugtrail-runtime-node/postgres';
 import { postgresDatabase, postgresStorage } from 'bugtrail-storage-postgres';
 
 const { BUGTRAIL_DATABASE_URL, BUGTRAIL_SECRET, QUEUE_URL } = process.env;

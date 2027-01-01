@@ -2,7 +2,8 @@
 import { app } from '@azure/functions';
 import { createBugtrail } from 'bugtrail-core';
 import { toAzureHandler } from 'bugtrail-runtime-azure';
-import { connectMail, loadInterface, postgresPool } from 'bugtrail-runtime-node';
+import { connectMail, loadInterface } from 'bugtrail-runtime-node';
+import { postgresPool } from 'bugtrail-runtime-node/postgres';
 import { postgresDatabase, postgresStorage } from 'bugtrail-storage-postgres';
 
 const { BUGTRAIL_DATABASE_URL, BUGTRAIL_SECRET } = process.env;
