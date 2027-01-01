@@ -163,7 +163,6 @@ The goal: any platform, any cloud, any database. The order may change, and there
 
 **More places to run it**
 
-- A separate database for each project
 - Node.js, Docker and Kubernetes, which also covers Google Cloud Run and Azure Container Apps
 - AWS Lambda, Google Cloud Functions and Azure Functions
 - Queues on Amazon SQS, Redis and Postgres
