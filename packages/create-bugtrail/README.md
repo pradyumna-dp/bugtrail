@@ -46,17 +46,20 @@ app. You need Node 22.19 or newer; Cloudflare's free plan is enough.
 - **Readable stack traces.** Source maps for JavaScript, R8 mappings for Android.
 - **Help from your coding agent.** Set up from one prompt; read errors over MCP.
 - **Privacy by default.** Emails, passwords, tokens and card-like numbers are removed before storing.
-- **No server to look after.** A Worker and a D1 database in your own account.
+- **No server to look after.** A Worker and a database in your own account. Choose Cloudflare D1, Postgres, MySQL or Turso.
 
 ## Options
 
 The default works on Cloudflare's free plan. `--queue` adds a queue, so a short database failure does not lose events;
 it is meant for the paid plan.
 
-It asks two questions, which you can also answer with flags:
+It asks a few questions, which you can also answer with flags:
 
-- `--plan free` or `--plan paid`: your Cloudflare plan, which sets how much the database holds.
+- `--database d1`, `postgres`, `mysql` or `turso`: where errors are stored. D1 needs nothing else; for the others, see
+  [how to set each one up](https://github.com/pradyumna-dp/bugtrail/blob/main/docs/databases.md).
+- `--plan free` or `--plan paid`: with D1, your Cloudflare plan, which sets how much the database holds.
+- `--size 1`: with another database, how many GB errors may take in it.
 - `--when-full delete-oldest` or `--when-full refuse`: what happens when the database is nearly full.
 
-A script gets `free` and `delete-oldest`. Both can be changed later in `bugtrail.config.ts`. See
+A script gets `d1`, `free` and `delete-oldest`. The sizes and the last one can be changed later in `bugtrail.config.ts`. See
 [how big a database you need](https://github.com/pradyumna-dp/bugtrail/blob/main/docs/capacity.md).

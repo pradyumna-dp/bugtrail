@@ -33,7 +33,7 @@ export default createWorker((env: Env) => ({
 }));
 ```
 
-`wrangler.toml` needs the D1 binding, the rate limit, and a cron trigger. **Without the cron trigger
+`wrangler.toml` needs the binding of the database, the rate limit, and a cron trigger. **Without the cron trigger
 nothing is ever deleted.**
 
 ```toml
