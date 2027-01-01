@@ -1,0 +1,88 @@
+{
+  "name": "bugtrail-runtime-node",
+  "version": "0.4.0",
+  "description": "Runs Bugtrail on your own server, or inside a Node.js app",
+  "keywords": [
+    "bugtrail",
+    "error-tracking",
+    "error-monitoring",
+    "node",
+    "express",
+    "docker",
+    "self-hosted"
+  ],
+  "homepage": "https://github.com/pradyumna-dp/bugtrail/tree/main/packages/runtime-node#readme",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pradyumna-dp/bugtrail.git",
+    "directory": "packages/runtime-node"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "bin": {
+    "bugtrail-server": "./dist/bin.js"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "bugtrail-core": "workspace:*"
+  },
+  "peerDependencies": {
+    "bugtrail-queue-postgres": "workspace:*",
+    "bugtrail-storage-mysql": "workspace:*",
+    "bugtrail-storage-postgres": "workspace:*",
+    "bugtrail-storage-sqlite": "workspace:*",
+    "bugtrail-ui": "workspace:*",
+    "mysql2": "^3.27.0",
+    "pg": "^8.23.1"
+  },
+  "peerDependenciesMeta": {
+    "bugtrail-queue-postgres": {
+      "optional": true
+    },
+    "bugtrail-storage-mysql": {
+      "optional": true
+    },
+    "bugtrail-storage-postgres": {
+      "optional": true
+    },
+    "bugtrail-storage-sqlite": {
+      "optional": true
+    },
+    "bugtrail-ui": {
+      "optional": true
+    },
+    "mysql2": {
+      "optional": true
+    },
+    "pg": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/pg": "^8.23.1",
+    "bugtrail-queue-postgres": "workspace:*",
+    "bugtrail-storage-mysql": "workspace:*",
+    "bugtrail-storage-postgres": "workspace:*",
+    "bugtrail-storage-sqlite": "workspace:*",
+    "bugtrail-ui": "workspace:*",
+    "mysql2": "^3.27.0",
+    "pg": "^8.23.1",
+    "vitest": "catalog:"
+  }
+}

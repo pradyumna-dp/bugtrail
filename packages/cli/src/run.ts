@@ -15,7 +15,8 @@ import {
   type StorageAdapter,
 } from 'bugtrail-core';
 import { R8_FILE } from 'bugtrail-core/source-maps';
-import { readProject, readServiceUrl } from './config.js';
+import { newSecret } from 'bugtrail-runtime-node';
+import { readProject, readServiceUrl, serverEnv } from './config.js';
 import { openAll, type openDatabase } from './database.js';
 import { addDatabase, listDatabases } from './database-add.js';
 import { deploy, migrated } from './deploy.js';
@@ -65,7 +66,8 @@ const HELP = `Usage: bugtrail <command>
   sourcemaps delete <release>
 
 Options
-  --remote           Use the real database; without it, the one on this computer
+  --remote           Use the real database; without it, the one on this computer. On a server of
+                     your own there is only one, and this changes nothing
   --origin <origin>  Web origin that may use the ingest key; repeat it for several
   --android-app <name>  Android package the ingest key is for; repeat it for several
   --type <type>      ingest (default), read or agent, for key create
@@ -129,6 +131,20 @@ export async function run(args: string[], context: Context): Promise<void> {
   }
 
   const project = readProject(context.cwd);
+  if (project.isServer) {
+    if (command === 'deploy') {
+      throw new CliError(
+        'Bugtrail runs on your own server here, and "deploy" is for Cloudflare. To upgrade, start the new version; see https://pradyumna-dp.github.io/bugtrail/guide/server/',
+      );
+    }
+    if (command === 'secret') {
+      return terminal.print(
+        `Add this to the settings of your server, such as the file .env, and start it again:\n\n  BUGTRAIL_SECRET=${newSecret()}\n\nKeep it. With another one, the alerts that exist have to be set up again.`,
+      );
+    }
+    // There is only one database, whether somebody adds this or not.
+    options.remote = true;
+  }
   if (command === 'deploy') return deploy(project, context, options.yes);
   if (command === 'secret') {
     const done = options.remote ? await ensureSecret(context) : ensureLocalSecret(context.cwd);
@@ -161,7 +177,13 @@ export async function run(args: string[], context: Context): Promise<void> {
         [...project.others.keys()].join(', ') || 'none yet; see "bugtrail database add"';
       throw new CliError(`There is no database "${options.in}" here. The names are: ${names}.`);
     }
-    await manage(command, operands[0], storage, options, context);
+    const { PORT, BUGTRAIL_URL } = project.isServer ? serverEnv(context.cwd) : {};
+    const url = project.isServer
+      ? BUGTRAIL_URL?.trim().replace(/\/$/, '') || `http://localhost:${PORT?.trim() || 8080}`
+      : options.remote
+        ? readServiceUrl(context.cwd)
+        : LOCAL_URL;
+    await manage(command, operands[0], storage, { ...options, address: url }, context);
   } catch (error) {
     if (error instanceof DatabaseUnavailableError) {
       const { cause } = error as { cause?: unknown };
@@ -170,11 +192,12 @@ export async function run(args: string[], context: Context): Promise<void> {
       throw new CliError(cause instanceof Error ? `${message}: ${cause.message}` : message);
     }
     if (!(error instanceof SchemaOutdatedError)) throw error;
-    const fix = !options.remote
-      ? 'bugtrail migrate'
-      : project.isMounted
-        ? 'bugtrail migrate --remote'
-        : 'bugtrail deploy';
+    const fix =
+      !options.remote || project.isServer
+        ? 'bugtrail migrate'
+        : project.isMounted
+          ? 'bugtrail migrate --remote'
+          : 'bugtrail deploy';
     throw new CliError(`The database is not up to date. Run "${fix}" first.`);
   } finally {
     await close();
@@ -239,13 +262,13 @@ async function manage(
   command: string,
   operand: string | undefined,
   storage: StorageAdapter,
-  options: Options,
+  options: Options & { address: string | undefined },
   context: Context,
 ): Promise<void> {
   const { terminal } = context;
   const output = (value: unknown, lines: string[]) =>
     terminal.print(options.json ? JSON.stringify(value, null, 2) : lines.join('\n'));
-  const url = options.remote ? readServiceUrl(context.cwd) : LOCAL_URL;
+  const url = options.address;
 
   switch (command) {
     case 'project create': {

@@ -105,6 +105,11 @@ The dashboard asks for the database too, when you create a project there. `npx b
 - **Do not remove one** from the settings while a project uses it. Bugtrail then says that it is missing, and deletes nothing.
   Delete the project first, or put the database back.
 
+## On your own server
+
+There, the setting `BUGTRAIL_DATABASE_URL` is the address, also for Turso and for a file:
+`sqlite:/data/bugtrail.db`. [All settings](server.md#settings)
+
 ## Where the password is
 
 - `.env` stays on your computer. The project's `.gitignore` leaves it out of Git; do not send it to anyone.

@@ -1,0 +1,17 @@
+{
+  "name": "{{name}}",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "bugtrail-server"
+  },
+  "dependencies": {
+    "bugtrail-cli": "^{{version}}",
+    "bugtrail-core": "^{{version}}",
+    "bugtrail-runtime-node": "^{{version}}",
+    "bugtrail-ui": "^{{version}}"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  }
+}

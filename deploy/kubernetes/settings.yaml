@@ -1,0 +1,13 @@
+# Nothing here is secret. The address of the database is in the secret "bugtrail".
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: bugtrail
+  labels: { app.kubernetes.io/name: bugtrail }
+data:
+  # The address that people and apps use.
+  BUGTRAIL_URL: https://errors.example.com
+  # Your ingress or load balancer. Two, if another proxy is in front of that.
+  BUGTRAIL_TRUSTED_PROXIES: "1"
+  BUGTRAIL_MAX_DATABASE_GB: "10"
+  BUGTRAIL_WHEN_FULL: delete-oldest

@@ -1,0 +1,209 @@
+# Run it on your own server
+
+Bugtrail also runs without Cloudflare: with Docker, on Kubernetes, with Node.js alone, or inside a Node.js app you already
+have. The dashboard, the SDKs and the commands are the same everywhere.
+
+| Way                          | Choose it when                                                    |
+| ---------------------------- | ----------------------------------------------------------------- |
+| [Docker](#with-docker)       | You have a server with Docker. It brings its own Postgres         |
+| [Node.js](#with-nodejs)      | You want one process and a file, with nothing else to install     |
+| [Kubernetes](#on-kubernetes) | You have a cluster, and a Postgres database it can reach          |
+| [Your app](#inside-your-app) | You want it on a path of an Express, Fastify or other Node.js app |
+
+Google Cloud Run and Azure Container Apps run [the same image](#the-image).
+
+## With Docker
+
+```sh
+npx create-bugtrail my-errors --on docker
+cd my-errors
+docker compose up -d
+docker compose exec bugtrail bugtrail user invite you@example.com --owner
+```
+
+Open the link that the last command prints, and choose a password.
+
+At first only the server itself can reach it, on port 8080. To put it on a domain with HTTPS, point the domain to your server
+and write this in the file `.env`:
+
+```text
+BUGTRAIL_DOMAIN=errors.example.com
+BUGTRAIL_URL=https://errors.example.com
+BUGTRAIL_TRUSTED_PROXIES=1
+COMPOSE_PROFILES=https
+```
+
+Then run `docker compose up -d` again. Caddy gets the certificate by itself; ports 80 and 443 have to be open.
+
+To use a database of your own, put its address in `compose.yaml` as `BUGTRAIL_DATABASE_URL`, and take the service `database`
+out.
+
+## With Node.js
+
+You need Node 22.19 or newer.
+
+```sh
+npx create-bugtrail my-errors --on node
+cd my-errors
+npm install
+npx bugtrail migrate
+npx bugtrail user invite you@example.com --owner
+npm start
+```
+
+It listens on port 8080. Errors go into the file `bugtrail.db`, or with `--database` into Postgres, MySQL or Turso.
+
+To keep it running on Linux, save this as `/etc/systemd/system/bugtrail.service`, with your own folder and user. Then run
+`sudo systemctl enable --now bugtrail`.
+
+```ini
+[Unit]
+Description=Bugtrail
+After=network-online.target
+
+[Service]
+User=bugtrail
+WorkingDirectory=/srv/my-errors
+ExecStart=/usr/bin/node node_modules/bugtrail-runtime-node/dist/bin.js
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Put a proxy in front of it for HTTPS. With [Caddy](https://caddyserver.com), this is the whole `Caddyfile`:
+
+```text
+errors.example.com {
+  reverse_proxy localhost:8080
+}
+```
+
+Then set `BUGTRAIL_URL=https://errors.example.com` and `BUGTRAIL_TRUSTED_PROXIES=1` in `.env`, and `HOST=127.0.0.1` so that
+nobody gets around the proxy.
+
+## On Kubernetes
+
+The files are in [deploy/kubernetes](https://github.com/pradyumna-dp/bugtrail/tree/main/deploy/kubernetes). They run two
+parts from one image: `ingest` takes errors in and serves the dashboard, and `worker` stores what waits in the queue. Each can
+have as many copies as you like. They need a Postgres database.
+
+1. Copy the folder, and put your address in `settings.yaml`.
+
+2. Create the secret. The first value is the address of your database; the second encrypts your alerts, so keep it:
+
+   ```sh
+   kubectl create secret generic bugtrail \
+     --from-literal=BUGTRAIL_DATABASE_URL='postgres://user:password@host:5432/database' \
+     --from-literal=BUGTRAIL_SECRET="$(openssl rand -hex 32)"
+   ```
+
+3. Start it, and create your login:
+
+   ```sh
+   kubectl apply -k deploy/kubernetes
+   kubectl exec deploy/bugtrail-ingest -c bugtrail -- bugtrail user invite you@example.com --owner
+   ```
+
+4. Point your ingress or gateway to the service `bugtrail`, with HTTPS.
+
+To upgrade, raise `newTag` in `kustomization.yaml` and apply it again. New copies add what the database needs before they
+start.
+
+## Inside your app
+
+```sh
+npm install bugtrail-core bugtrail-runtime-node bugtrail-storage-postgres bugtrail-ui pg
+```
+
+```ts
+import { createBugtrail } from 'bugtrail-core';
+import { loadInterface, toNodeHandler } from 'bugtrail-runtime-node';
+import { migrate, postgresDatabase, postgresStorage } from 'bugtrail-storage-postgres';
+import express from 'express';
+import { Pool } from 'pg';
+
+const basePath = '/bugtrail';
+const db = postgresDatabase(new Pool({ connectionString: process.env.DATABASE_URL }));
+await migrate(db);
+const bugtrail = createBugtrail({ storage: postgresStorage(db), basePath });
+
+const app = express();
+// Before express.json() and the like, which would read the body first.
+app.use(basePath, toNodeHandler(bugtrail, { ui: loadInterface({ basePath }) }));
+
+// Deletes old errors. Without this, nothing is ever deleted.
+setInterval(() => bugtrail.runMaintenance().catch(console.error), 3_600_000);
+```
+
+Koa, Fastify and Node's own `http` take the same handler: `toNodeHandler(bugtrail)(request, response)`.
+For the `bugtrail` commands, put the same address in `.env` as `BUGTRAIL_DATABASE_URL`.
+
+## The image
+
+`ghcr.io/pradyumna-dp/bugtrail` is for Intel and ARM, and has every database package. It runs as a user without rights, and
+writes only to `/data`. To try it with a file:
+
+```sh
+docker run -d -p 127.0.0.1:8080:8080 -v errors:/data \
+  -e BUGTRAIL_DATABASE_URL=sqlite:/data/bugtrail.db -e BUGTRAIL_MIGRATE=true ghcr.io/pradyumna-dp/bugtrail
+```
+
+On Cloud Run and Container Apps, use a Postgres database, and keep at least one copy running with the processor always on, or
+errors wait in the queue until the next request.
+
+## Settings
+
+They are environment variables. The server and the commands also read them from a file `.env` in the folder they start in.
+
+| Variable                      | What it is                                                                                                                                               |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BUGTRAIL_DATABASE_URL`       | Needed. `postgres://…`, `mysql://…`, `libsql://…`, or `sqlite:` and a path, such as `sqlite:./bugtrail.db`                                               |
+| `BUGTRAIL_DATABASE_TOKEN`     | For Turso                                                                                                                                                |
+| `BUGTRAIL_MAX_DATABASE_GB`    | How many GB errors may take. Default: 0.5                                                                                                                |
+| `BUGTRAIL_WHEN_FULL`          | At 90% of that: `delete-oldest` or `refuse`. Without it, neither happens                                                                                 |
+| `BUGTRAIL_MIGRATE`            | `true` adds what a new version needs to the database at the start. Otherwise run `bugtrail migrate`                                                      |
+| `BUGTRAIL_SECRET`             | At least 32 characters. Encrypts the addresses and passwords of alerts, which do not work without it. `bugtrail secret` makes one                        |
+| `BUGTRAIL_URL`                | The address people open, such as `https://errors.example.com`. Logins can fail without it when a proxy is in front                                       |
+| `BUGTRAIL_TRUSTED_PROXIES`    | How many proxies of yours are in front. Without it, the address of the sender is that of the proxy. Too high a number lets senders make up their address |
+| `PORT`, `HOST`                | Where it listens. Default: 8080, on every network                                                                                                        |
+| `BUGTRAIL_ROLE`               | `all`, or `ingest` and `worker` on separate servers                                                                                                      |
+| `BUGTRAIL_QUEUE`              | `postgres` or `none`. Default: `postgres` where that is the main database                                                                                |
+| `BUGTRAIL_EVENTS_PER_MINUTE`  | For each ingest key, counted by each server on its own. Default: 100                                                                                     |
+| `BUGTRAIL_MAX_EVENTS_PER_DAY` | For each project. Default: 5000                                                                                                                          |
+| `BUGTRAIL_EVENT_DAYS`         | How long errors are kept. Default: 30                                                                                                                    |
+| `BUGTRAIL_ISSUE_DAYS`         | How long issues are kept after they were last seen. Default: 90                                                                                          |
+| `BUGTRAIL_CONFIG`             | A file for everything else, such as rules of your own                                                                                                    |
+
+For [a database of its own for a project](databases.md#a-database-for-a-single-project), add its name to the first four:
+`BUGTRAIL_DATABASE_URL_SHOP` is the database `shop`.
+
+The file of `BUGTRAIL_CONFIG` changes what the variables said:
+
+```ts
+import type { BugtrailConfig } from 'bugtrail-core';
+
+export default (config: BugtrailConfig): BugtrailConfig => ({
+  ...config,
+  scrubRules: [(text) => text.replaceAll(/\bEMP-\d+\b/g, '[employee]')],
+});
+```
+
+## The queue
+
+With Postgres, an error first goes into a queue, in a table of the same database, and the server stores it a moment later. That
+keeps answers fast, and a failed try is repeated for about a day. Nothing needs to be set up.
+
+After that day an error is set aside for 14 days. To try those again, run this in the database:
+
+```sql
+UPDATE bugtrail.queue_jobs SET gave_up = false, attempts = 0, due_at = 0 WHERE gave_up;
+```
+
+With the other databases, errors are stored right away, and one that fails is lost.
+
+## Is it well?
+
+- `/healthz` answers 200 when the database works, and 503 when it does not.
+- `/livez` only says that the process runs. Use this one to decide about a restart.
+- On a stop (`SIGTERM`), the server finishes what it began, for up to 8 seconds.

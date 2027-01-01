@@ -2,13 +2,18 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { D1Database } from '@cloudflare/workers-types';
 import { routeStorage, type StorageAdapter } from 'bugtrail-core';
+import {
+  AddressError,
+  type DatabaseSetting,
+  openDatabase as openAddress,
+} from 'bugtrail-runtime-node';
 import { d1Storage, migrate } from 'bugtrail-storage-d1';
 import { migrate as migrateSqlite, sqliteStorage } from 'bugtrail-storage-sqlite';
 import { tursoDatabase } from 'bugtrail-storage-sqlite/turso';
-import { getPlatformProxy } from 'wrangler';
 import { type Database, PLACEHOLDER_ID, type ProjectConfig, readSetting } from './config.js';
 import { CliError } from './error.js';
-import { openServer } from './server-database.js';
+import { loadWrangler } from './load-wrangler.js';
+import { openServer, reach } from './server-database.js';
 
 export interface OpenDatabase {
   storage: StorageAdapter;
@@ -20,10 +25,27 @@ export interface OpenDatabase {
 /** Opens the database `wrangler dev` uses, or with `remote` the real one. */
 export function openDatabase(project: ProjectConfig, remote: boolean): Promise<OpenDatabase> {
   const { database } = project;
+  if (database.kind === 'address') return openSetting(database.setting);
   if (database.kind === 'turso') return openTurso(project, remote);
   return database.kind === 'server'
     ? openServer(project, remote)
     : openD1(project, database, remote);
+}
+
+/** The same database as the server here uses. */
+async function openSetting({ address, token }: DatabaseSetting): Promise<OpenDatabase> {
+  try {
+    const opened = await openAddress(address, { token, maxConnections: 5 });
+    await reach(
+      address,
+      // Fails only for a database that does not answer, and not for one without tables.
+      () => opened.ping(),
+      () => opened.close(),
+    );
+    return opened;
+  } catch (error) {
+    throw error instanceof AddressError ? new CliError(error.message) : error;
+  }
 }
 
 const TURSO_URL = 'BUGTRAIL_TURSO_URL';
@@ -141,7 +163,7 @@ async function connect(
 ): Promise<OpenDatabase> {
   const restore = quietWrangler();
   try {
-    const { env, dispose } = await getPlatformProxy<Record<string, D1Database>>({
+    const { env, dispose } = await loadWrangler().getPlatformProxy<Record<string, D1Database>>({
       configPath,
       // Where `wrangler dev` keeps it. By default this would depend on the current folder.
       persist: { path: statePath },

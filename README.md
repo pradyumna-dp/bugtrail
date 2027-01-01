@@ -20,7 +20,7 @@
 </picture>
 
 Bugtrail collects errors from your websites, servers and apps, groups them into issues, and shows you what broke,
-where and how often. You run it on your own Cloudflare account, so your errors stay with you.
+where and how often. You run it on your own Cloudflare account or your own server, so your errors stay with you.
 
 > [!NOTE]
 > **Bugtrail is an early test version.** It works, but expect changes between versions. Please
@@ -67,6 +67,9 @@ npx bugtrail user invite you@example.com --owner --remote
 
 `deploy` lists what it will create and asks first. The last command prints a link: open it, choose a password and create
 your first project. Bugtrail then shows you the code for your app, and a prompt that has your coding agent do it.
+
+Would you rather use your own server? `npx create-bugtrail my-errors --on docker` makes a project for Docker, with its own database.
+[The guide](docs/server.md) also covers Kubernetes and Node.js alone.
 
 The [documentation](https://pradyumna-dp.github.io/bugtrail/) goes through each step, and shows how to add Bugtrail to a
 Cloudflare Worker you already have.
@@ -154,8 +157,8 @@ you already have, or run it on its own, and point every app you own at it.
 - **Keep what is yours.** Every error stays in your own infrastructure. Nothing is sent to the makers of Bugtrail.
 
 > [!IMPORTANT]
-> **Today it runs on Cloudflare Workers, with a D1, Postgres, MySQL or Turso database.** Next, you choose. Go serverless on any cloud, start
-> one image in your own containers, or run it directly on your own servers, with the database you already use.
+> **Today it runs on Cloudflare Workers, and [on your own servers](docs/server.md) with Docker, Kubernetes or Node.js.** It stores errors
+> in D1, Postgres, MySQL, SQLite or Turso. Next come the serverless functions of the other clouds.
 
 ## Coming soon
 
@@ -163,9 +166,8 @@ The goal: any platform, any cloud, any database. The order may change, and there
 
 **More places to run it**
 
-- Node.js, Docker and Kubernetes, which also covers Google Cloud Run and Azure Container Apps
 - AWS Lambda, Google Cloud Functions and Azure Functions
-- Queues on Amazon SQS, Redis and Postgres
+- Queues on Amazon SQS and Redis
 
 **More platforms to report from**
 
@@ -215,7 +217,9 @@ and its keys, keep Bugtrail running, and start `pnpm --dir examples/web dev` in 
 | [bugtrail-storage-postgres](packages/storage-postgres) | Stores data in Postgres                        |
 | [bugtrail-storage-mysql](packages/storage-mysql)       | Stores data in MySQL                           |
 | [bugtrail-runtime-workers](packages/runtime-workers)   | Runs the core on Cloudflare Workers            |
+| [bugtrail-runtime-node](packages/runtime-node)         | Runs the core on a server, or in a Node.js app |
 | [bugtrail-queue-cloudflare](packages/queue-cloudflare) | Queues events with Cloudflare Queues           |
+| [bugtrail-queue-postgres](packages/queue-postgres)     | Queues events in Postgres                      |
 | [bugtrail-sdk-web](packages/sdk-web)                   | Reports errors from web pages                  |
 | [bugtrail-sdk-react](packages/sdk-react)               | Reports errors from React apps                 |
 | [bugtrail-sdk-node](packages/sdk-node)                 | Reports errors from Node.js                    |

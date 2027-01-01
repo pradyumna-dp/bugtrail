@@ -11,6 +11,7 @@
 
 - [Get started](https://pradyumna-dp.github.io/bugtrail/start.md): From nothing to your first error, on your own Cloudflare account.
 - [Coding agents](https://pradyumna-dp.github.io/bugtrail/coding-agents.md): Set up from one prompt, and let an agent read and fix your errors.
+- [Your own server](https://pradyumna-dp.github.io/bugtrail/server.md): With Docker, Kubernetes or Node.js, without Cloudflare.
 
 ## Connect your app
 

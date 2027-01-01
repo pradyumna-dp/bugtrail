@@ -53,8 +53,10 @@ describe('the questions', () => {
   };
 
   it('asks for a size in place of a plan, and again after a wrong answer', async () => {
-    const { ask, asked } = answering('9', '2', 'lots', '0', '2,5', '2');
+    const { ask, asked } = answering('1', '9', '2', 'lots', '0', '2,5', '2');
     expect(await askForChoices(['my-errors'], ask)).toEqual([
+      '--on',
+      'cloudflare',
       '--database',
       'postgres',
       '--size',
@@ -62,8 +64,8 @@ describe('the questions', () => {
       '--when-full',
       'refuse',
     ]);
-    expect(asked[0]).toContain('4) Turso');
-    expect(asked[2]).toContain('100,000 queries a day');
+    expect(asked[1]).toContain('4) Turso');
+    expect(asked[3]).toContain('100,000 queries a day');
   });
 
   it('asks nothing when the flags say it all', async () => {

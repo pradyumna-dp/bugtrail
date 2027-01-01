@@ -289,3 +289,54 @@ describe('a Turso database', () => {
     expect(readFileSync(join(cwd, 'wrangler.toml'), 'utf8')).toBe(TURSO);
   });
 });
+
+describe('on a server of your own', () => {
+  beforeEach(() => {
+    write(
+      '.env',
+      'BUGTRAIL_DATABASE_URL=sqlite:main.db\nBUGTRAIL_DATABASE_URL_FAR=sqlite:far.db\n',
+    );
+    vi.stubEnv('BUGTRAIL_URL', undefined);
+    vi.stubEnv('PORT', undefined);
+  });
+  const here = () => {
+    const { cli } = start();
+    // SQLite files are relative to the folder that the server runs in.
+    const before = process.cwd();
+    return async (...args: string[]) => {
+      process.chdir(cwd);
+      try {
+        await cli(...args);
+      } finally {
+        process.chdir(before);
+      }
+      return printed.at(-1) ?? '';
+    };
+  };
+
+  it('needs no wrangler.toml, and no --remote', async () => {
+    const bugtrail = here();
+    await expect(bugtrail('project', 'list')).rejects.toThrow('Run "bugtrail migrate" first');
+    await bugtrail('migrate');
+    expect(printed.join('\n')).toContain('0001_init.sql');
+    expect(await bugtrail('database', 'list')).toContain('far  SQLite');
+    const made = JSON.parse(await bugtrail('project', 'create', 'Shop', '--in', 'far', '--json'));
+    expect(made.url).toBe('http://localhost:8080');
+    expect(await bugtrail('issues', made.project.id, '--remote')).toContain('No issues in "Shop"');
+    vi.stubEnv('BUGTRAIL_URL', 'https://errors.example.com/');
+    expect(await bugtrail('user', 'invite', 'me@example.com', '--owner')).toContain(
+      '  https://errors.example.com/#/invite/',
+    );
+  });
+
+  it('says what belongs to Cloudflare, and how to do it here', async () => {
+    const bugtrail = here();
+    await expect(bugtrail('deploy')).rejects.toThrow('"deploy" is for Cloudflare');
+    expect(await bugtrail('secret')).toMatch(/BUGTRAIL_SECRET=[0-9a-f]{64}\n/);
+    expect(await bugtrail('database', 'add', 'shop')).toContain('BUGTRAIL_DATABASE_URL_SHOP=');
+    write('.env', 'BUGTRAIL_DATABASE_URL=postgres://me:secret@127.0.0.1:1/x');
+    await expect(bugtrail('project', 'list')).rejects.toThrow(
+      /^Could not connect to the Postgres database at 127.0.0.1\/x/,
+    );
+  });
+});

@@ -1,6 +1,7 @@
 # Get started
 
-You need Node 22.19 or newer and a Cloudflare account. The free plan is enough to begin with.
+You need Node 22.19 or newer and a Cloudflare account. The free plan is enough to begin with. To use a server of your own instead, go to
+[Run it on your own server](server.md).
 
 > [!NOTE]
 > Bugtrail is an early test version. It works, but expect changes between versions. Please
@@ -16,7 +17,7 @@ cd my-errors
 npm install
 ```
 
-It asks where to store your errors. Cloudflare D1 is the usual choice and needs nothing else; with Postgres, MySQL or Turso,
+It asks where Bugtrail should run; this page goes on with Cloudflare. Then it asks where to store your errors. Cloudflare D1 is the usual choice and needs nothing else; with Postgres, MySQL or Turso,
 follow [their steps](databases.md) first. Then it asks how much the database holds, and what to do when it is nearly full:
 delete the oldest errors, or refuse new ones. You can change both later in `bugtrail.config.ts`.
 [How big a database do you need?](capacity.md)

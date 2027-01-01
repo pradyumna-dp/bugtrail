@@ -17,6 +17,13 @@ export const SECTIONS = [
         about: 'Set up from one prompt, and let an agent read and fix your errors.',
         icon: 'bot',
       },
+      {
+        slug: 'server',
+        title: 'Your own server',
+        source: 'docs/server.md',
+        about: 'With Docker, Kubernetes or Node.js, without Cloudflare.',
+        icon: 'server',
+      },
     ],
   },
   {

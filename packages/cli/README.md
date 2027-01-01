@@ -52,6 +52,12 @@ errors from minified code readable.
 
 ![One issue in Bugtrail: counts, a chart, releases, environments and the stack trace](https://raw.githubusercontent.com/pradyumna-dp/bugtrail/main/docs/images/issue-light.png)
 
+## On your own server
+
+Without a `wrangler.toml`, the commands use the database in `BUGTRAIL_DATABASE_URL`, from the environment or the file `.env`. There
+is only one, so `--remote` is not needed: `npx bugtrail migrate`, `npx bugtrail user invite you@example.com --owner`.
+[Run it on your own server](https://github.com/pradyumna-dp/bugtrail/blob/main/docs/server.md)
+
 ## Good to know
 
 - **Your login, no tokens.** It runs the project's own wrangler, with your Cloudflare login.

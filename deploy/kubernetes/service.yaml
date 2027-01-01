@@ -1,0 +1,10 @@
+# Point your ingress or gateway to this, with HTTPS.
+apiVersion: v1
+kind: Service
+metadata:
+  name: bugtrail
+  labels: { app.kubernetes.io/name: bugtrail }
+spec:
+  selector: { app.kubernetes.io/name: bugtrail, app.kubernetes.io/component: ingest }
+  ports:
+    - { name: http, port: 80, targetPort: http }

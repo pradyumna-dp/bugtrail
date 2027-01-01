@@ -1,0 +1,18 @@
+{
+  "name": "bugtrail-docker",
+  "private": true,
+  "type": "module",
+  "description": "What the Docker image contains",
+  "dependencies": {
+    "bugtrail-cli": "workspace:*",
+    "bugtrail-core": "workspace:*",
+    "bugtrail-queue-postgres": "workspace:*",
+    "bugtrail-runtime-node": "workspace:*",
+    "bugtrail-storage-mysql": "workspace:*",
+    "bugtrail-storage-postgres": "workspace:*",
+    "bugtrail-storage-sqlite": "workspace:*",
+    "bugtrail-ui": "workspace:*",
+    "mysql2": "^3.27.0",
+    "pg": "^8.23.1"
+  }
+}

@@ -129,6 +129,7 @@ async function prepareDatabase(project: ProjectConfig, context: Context): Promis
     };
   }
   if (database.kind === 'server') return prepareHyperdrive(project, database, context);
+  if (database.kind !== 'd1') return { steps: [] };
 
   if (database.id !== PLACEHOLDER_ID) return { steps: [] };
   const existingId = await findDatabase(database.name, context);

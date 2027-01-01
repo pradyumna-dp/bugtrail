@@ -55,7 +55,9 @@ It prints the lines to add to the Worker and the commands to run next; do both. 
 itself, so to report its own errors with `bugtrail-sdk-workers`, pass
 `service: { fetch: (url, options) => bugtrail.fetch(new Request(url, options), env, ctx) }`.
 
-Other servers cannot host Bugtrail yet; they can only send to it.
+**On their own server**, with Docker, Kubernetes or Node.js: follow
+[this guide](https://github.com/pradyumna-dp/bugtrail/blob/main/docs/server.md). The commands below then need no `--remote`, and with
+Docker they start with `docker compose exec bugtrail bugtrail` in place of `npx bugtrail`.
 
 Then create a project for the app, one for all its platforms, in the Bugtrail folder:
 

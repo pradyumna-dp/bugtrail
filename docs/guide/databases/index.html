@@ -37,6 +37,7 @@
 <ul>
 <li><a href="../../guide/start/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 15c-1.5 1.3-2 5-2 5s3.7-.5 5-2M9 14l-3-3c1-4 4.5-8 14-8 0 9.5-4 13-8 14zM15 9h.01"/></svg>Get started</a></li>
 <li><a href="../../guide/coding-agents/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v4M5 8h14v11H5zM2 13v2M22 13v2M9.5 12.5v2M14.5 12.5v2"/></svg>Coding agents</a></li>
+<li><a href="../../guide/server/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01"/></svg>Your own server</a></li>
 </ul>
 <h2>Connect your app</h2>
 <ul>
@@ -69,7 +70,7 @@
 <div class="meta">
 <a href="../../databases.md">View as Markdown</a>
 </div>
-<details class="contents"><summary>On this page</summary><ul><li class="d2"><a href="#cloudflare-d1">Cloudflare D1</a></li><li class="d2"><a href="#postgres-and-mysql">Postgres and MySQL</a></li><li class="d2"><a href="#turso">Turso</a></li><li class="d2"><a href="#a-database-for-a-single-project">A database for a single project</a></li><li class="d2"><a href="#where-the-password-is">Where the password is</a></li><li class="d2"><a href="#on-your-own-computer">On your own computer</a></li><li class="d2"><a href="#if-it-does-not-connect">If it does not connect</a></li><li class="d2"><a href="#in-a-worker-you-already-have">In a Worker you already have</a></li></ul></details>
+<details class="contents"><summary>On this page</summary><ul><li class="d2"><a href="#cloudflare-d1">Cloudflare D1</a></li><li class="d2"><a href="#postgres-and-mysql">Postgres and MySQL</a></li><li class="d2"><a href="#turso">Turso</a></li><li class="d2"><a href="#a-database-for-a-single-project">A database for a single project</a></li><li class="d2"><a href="#on-your-own-server">On your own server</a></li><li class="d2"><a href="#where-the-password-is">Where the password is</a></li><li class="d2"><a href="#on-your-own-computer">On your own computer</a></li><li class="d2"><a href="#if-it-does-not-connect">If it does not connect</a></li><li class="d2"><a href="#in-a-worker-you-already-have">In a Worker you already have</a></li></ul></details>
 <div class="text">
 <p><code>create-bugtrail</code> asks where your errors should be stored. Bugtrail works the same with each of them.</p>
 <div class="table"><table>
@@ -164,6 +165,9 @@ page says which database it is.</li>
 <li><strong>Do not remove one</strong> from the settings while a project uses it. Bugtrail then says that it is missing, and deletes nothing.
 Delete the project first, or put the database back.</li>
 </ul>
+<h2 id="on-your-own-server">On your own server<a class="anchor" href="#on-your-own-server" aria-label="Link to this section">#</a></h2>
+<p>There, the setting <code>BUGTRAIL_DATABASE_URL</code> is the address, also for Turso and for a file:
+<code>sqlite:/data/bugtrail.db</code>. <a href="../server/#settings">All settings</a></p>
 <h2 id="where-the-password-is">Where the password is<a class="anchor" href="#where-the-password-is" aria-label="Link to this section">#</a></h2>
 <ul>
 <li><code>.env</code> stays on your computer. The project&#39;s <code>.gitignore</code> leaves it out of Git; do not send it to anyone.</li>
@@ -212,7 +216,7 @@ MySQL, other programs of your user on this computer could see it while that comm
 </div>
 <nav class="steps" aria-label="More guides"><a href="../privacy/"><span>Previous</span><b>Privacy</b></a><a href="../capacity/"><span>Next</span><b>Database size</b></a></nav>
 </article>
-<aside class="toc" aria-label="On this page"><b>On this page</b><ul><li class="d2"><a href="#cloudflare-d1">Cloudflare D1</a></li><li class="d2"><a href="#postgres-and-mysql">Postgres and MySQL</a></li><li class="d2"><a href="#turso">Turso</a></li><li class="d2"><a href="#a-database-for-a-single-project">A database for a single project</a></li><li class="d2"><a href="#where-the-password-is">Where the password is</a></li><li class="d2"><a href="#on-your-own-computer">On your own computer</a></li><li class="d2"><a href="#if-it-does-not-connect">If it does not connect</a></li><li class="d2"><a href="#in-a-worker-you-already-have">In a Worker you already have</a></li></ul></aside>
+<aside class="toc" aria-label="On this page"><b>On this page</b><ul><li class="d2"><a href="#cloudflare-d1">Cloudflare D1</a></li><li class="d2"><a href="#postgres-and-mysql">Postgres and MySQL</a></li><li class="d2"><a href="#turso">Turso</a></li><li class="d2"><a href="#a-database-for-a-single-project">A database for a single project</a></li><li class="d2"><a href="#on-your-own-server">On your own server</a></li><li class="d2"><a href="#where-the-password-is">Where the password is</a></li><li class="d2"><a href="#on-your-own-computer">On your own computer</a></li><li class="d2"><a href="#if-it-does-not-connect">If it does not connect</a></li><li class="d2"><a href="#in-a-worker-you-already-have">In a Worker you already have</a></li></ul></aside>
 </main>
 <footer>
 <p>Bugtrail is open source under the <a href="https://github.com/pradyumna-dp/bugtrail/blob/main/LICENSE">Apache 2.0 licence</a>. It is an independent project, and not part of Cloudflare or any other company named here.</p>
