@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startLibsqlServer } from '../../storage-sqlite/test/libsql-server.js';
 import { HYPERDRIVE_PLACEHOLDER, readProject } from '../src/config.js';
 import { openDatabase } from '../src/database.js';
+import { reasonOf } from '../src/deploy.js';
 import { type Context, run } from '../src/run.js';
 
 const ID = 'abcdef0123456789abcdef0123456789';
@@ -157,6 +158,12 @@ describe('a Postgres or MySQL database', () => {
       'Could not connect Cloudflare to the database at db.example.com/errors',
     );
     expect(readProject(cwd).database).toMatchObject({ id: HYPERDRIVE_PLACEHOLDER });
+  });
+
+  it('shows only the reason of what Wrangler says', () => {
+    const output = `\n \u26c5 wrangler 4.177.0\nCreating 'x'\n\u001b[31mX \u001b[41;31m[\u001b[41;97mERROR\u001b[41;31m]\u001b[0m \u001b[1mA request to the Cloudflare API (/accounts/1/hyperdrive/configs) failed.\u001b[0m\n\n  Server connection attempt failed: Timed Out [code: 2015]\n\n  If you think this is a bug, please open an issue\n\u{1fab5}  Logs were written to "C:\\x.log"\n`;
+    expect(reasonOf(output)).toBe('Server connection attempt failed: Timed Out [code: 2015]');
+    expect(reasonOf('something else')).toBe('something else');
   });
 
   it('cannot be on this computer when Cloudflare has to reach it', async () => {

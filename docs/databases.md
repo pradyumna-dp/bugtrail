@@ -11,6 +11,9 @@
 
 Not sure? Take D1. [How big a database do you need?](capacity.md)
 
+Choose a region near the people who use the dashboard. Each page asks the database a few questions in a row, so one on
+another continent makes a page take half a second longer.
+
 > [!IMPORTANT]
 > There is no tool yet that moves errors from one database to another. With another one you start empty.
 
@@ -122,12 +125,12 @@ The dashboard asks for the database too, when you create a project there. `npx b
 
 ## If it does not connect
 
-| It says                                 | Look at                                                                                                 |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `is not an address of a database`       | Special characters in the password. See the list above                                                  |
-| `ECONNREFUSED`, or a timeout            | Whether the database runs, and whether its firewall lets your computer in                               |
-| `self-signed certificate`               | Save your provider's certificate, and set `NODE_EXTRA_CA_CERTS` to that file before you run the command |
-| `Could not connect Cloudflare to the …` | Whether the firewall also lets Cloudflare in, and whether the server takes encrypted connections        |
+| It says                                 | Look at                                                                                                                                                                   |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `is not an address of a database`       | Special characters in the password. See the list above                                                                                                                    |
+| `ECONNREFUSED`, or a timeout            | Whether the database runs, and whether its firewall lets your computer in                                                                                                 |
+| `self-signed certificate`               | Save your provider's certificate, and set `NODE_EXTRA_CA_CERTS` to that file before you run the command                                                                   |
+| `Could not connect Cloudflare to the …` | With `Timed Out`, the firewall lets your computer in, but not [Cloudflare](https://www.cloudflare.com/ips/). On Amazon RDS, that is an inbound rule of its security group |
 
 ## In a Worker you already have
 

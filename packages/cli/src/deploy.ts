@@ -179,13 +179,29 @@ async function prepareHyperdrive(
       const id = known ?? /\b[0-9a-f]{32}\b/.exec(stdout)?.[0];
       if (code !== 0 || !id) {
         throw new CliError(
-          `Could not connect Cloudflare to the database at ${shown}:\n${hide(stdout).trim()}\nIt has to be reachable from the internet, with encryption.`,
+          `Could not connect Cloudflare to the database at ${shown}:\n  ${hide(reasonOf(stdout))}\nIts firewall has to let Cloudflare in, not only this computer, and it has to take encrypted connections. Nothing was deployed; run this again after you changed that.`,
         );
       }
       if (isNew) writeDatabaseId(project, database.binding, id, HYPERDRIVE_PLACEHOLDER);
       database.id = id;
     },
   };
+}
+
+/** What Wrangler calls the error, without its banner, colours and where it keeps its log. */
+export function reasonOf(output: string): string {
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: the colours of a terminal
+  const plain = output.replace(/\x1b\[[\d;]*m/g, '');
+  const error = plain.slice(Math.max(0, plain.lastIndexOf('[ERROR]')));
+  const lines = error
+    .replace('[ERROR]', '')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(
+      (line) =>
+        line && !/^(If you think this is a bug|🪵|A request to the Cloudflare API)/u.test(line),
+    );
+  return lines.join('\n  ');
 }
 
 function decoded(text: string): string {

@@ -102,6 +102,8 @@
 </tr>
 </tbody></table></div>
 <p>Not sure? Take D1. <a href="../capacity/">How big a database do you need?</a></p>
+<p>Choose a region near the people who use the dashboard. Each page asks the database a few questions in a row, so one on
+another continent makes a page take half a second longer.</p>
 <aside class="note important"><b>Important</b><p>There is no tool yet that moves errors from one database to another. With another one you start empty.</p>
 </aside>
 <h2 id="cloudflare-d1">Cloudflare D1<a class="anchor" href="#cloudflare-d1" aria-label="Link to this section">#</a></h2>
@@ -201,7 +203,7 @@ MySQL, other programs of your user on this computer could see it while that comm
 </tr>
 <tr>
 <td><code>Could not connect Cloudflare to the …</code></td>
-<td>Whether the firewall also lets Cloudflare in, and whether the server takes encrypted connections</td>
+<td>With <code>Timed Out</code>, the firewall lets your computer in, but not <a href="https://www.cloudflare.com/ips/" class="outside">Cloudflare</a>. On Amazon RDS, that is an inbound rule of its security group</td>
 </tr>
 </tbody></table></div>
 <h2 id="in-a-worker-you-already-have">In a Worker you already have<a class="anchor" href="#in-a-worker-you-already-have" aria-label="Link to this section">#</a></h2>

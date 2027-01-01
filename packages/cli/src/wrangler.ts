@@ -56,7 +56,11 @@ export function projectWrangler(cwd: string): Wrangler {
         stderr += chunk;
       });
       child.on('error', reject);
-      child.on('close', (code) => resolve({ code: code ?? 1, stdout: stdout || stderr }));
+      child.on('close', (code) => {
+        // What went wrong is in the one, and what it was doing in the other.
+        const failed = code !== 0 && stdout && stderr;
+        resolve({ code: code ?? 1, stdout: failed ? `${stdout}\n${stderr}` : stdout || stderr });
+      });
     });
   }
 
