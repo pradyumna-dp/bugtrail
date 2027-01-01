@@ -54,12 +54,22 @@ When the server answers `429`, the SDK waits as long as `Retry-After` asks, up t
 
 A failed send is retried three times with growing waits. Then that event is dropped and sending
 pauses for a minute. Without a connection, events wait until the browser is online again, as long as the page
-stays open. At most 30 events wait in memory; more are dropped.
+stays open. At most 30 events wait in memory; more are dropped. The next event that arrives says how many were dropped
+before it, and the health page shows that.
 
 `flush()` waits up to five seconds for pending events; pass another limit in milliseconds.
 
 Private data is removed on the server, after the event has left the browser. `beforeSend` sees every event first and
 can change it, or drop it by returning null.
+
+**Failed requests, optional:** pass `failedRequests: true` to also report requests of your app that the server failed,
+with a status of 500 or more, or that got no answer. It covers `fetch` and `XMLHttpRequest`, and leaves out query
+strings, bodies, cancelled requests and moments without a connection. An API that is down can cause many errors, which
+count towards the daily limit. To choose by address, pass a function:
+
+```ts
+failedRequests: (url) => url.startsWith('https://api.example.com/'),
+```
 
 **Install ID:** each browser gets a random ID, kept in `localStorage` and sent with its errors. When someone asks
 you to delete their data and you sent no user ID, `bugtrail.getInstallId()` gives the ID to delete by, under

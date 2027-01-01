@@ -3,6 +3,7 @@ import type { FingerprintRule } from './fingerprint.js';
 import type { QueueAdapter } from './queue.js';
 import { memoryRateLimiter, type RateLimiter } from './rate-limit.js';
 import type { ScrubRule } from './scrub.js';
+import type { Connect } from './smtp.js';
 import type { StorageAdapter } from './storage.js';
 
 const positive = z.int().positive();
@@ -35,6 +36,8 @@ const limitsSchema = z.strictObject({
    * deleted or refused.
    */
   whenFull: z.enum(['delete-oldest', 'refuse']).optional(),
+  /** Alerts each project may send an hour. The rest are summed up in one. */
+  maxAlertsPerHour: positive.max(1000).default(10),
 });
 
 const retentionSchema = z
@@ -49,6 +52,21 @@ const retentionSchema = z
   });
 
 const isFunction = (value: unknown) => typeof value === 'function';
+
+const alertsSchema = z.strictObject({
+  /**
+   * Encrypts the addresses and passwords of alert channels. Long and random, and never in the
+   * database. On Workers, the secret BUGTRAIL_SECRET is used by itself.
+   */
+  encryptionSecret: z.string().min(32).optional(),
+  /** Opens a connection to a mail server, for email alerts. Workers have one by themselves. */
+  connect: z.custom<Connect>(isFunction, 'must be a function').optional(),
+  /**
+   * Lets alerts go to addresses without https and inside your own network. Every project admin can
+   * then make this server send requests there.
+   */
+  allowPrivateAddresses: z.boolean().default(false),
+});
 
 const configSchema = z.strictObject({
   storage: z.custom<StorageAdapter>(
@@ -69,6 +87,7 @@ const configSchema = z.strictObject({
     .default(''),
   limits: limitsSchema.prefault({}),
   retention: retentionSchema.prefault({}),
+  alerts: alertsSchema.prefault({}),
   /** Defaults to 100 events a minute per ingest key, counted in memory. */
   rateLimiter: z
     .custom<RateLimiter>(

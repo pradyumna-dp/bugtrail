@@ -1,4 +1,5 @@
 import { type Principal, requireSameOrigin, sessionPrincipal } from './accounts.js';
+import { alertRoutes } from './alert-api.js';
 import { authenticate } from './auth.js';
 import { createAuthApi } from './auth-api.js';
 import { type BugtrailConfig, type ResolvedConfig, resolveConfig } from './config.js';
@@ -19,6 +20,8 @@ export interface HandlerContext {
    * events are processed before the response.
    */
   waitUntil?(promise: Promise<unknown>): void;
+  /** The address the request came from, for projects that keep it. It must be one nobody can fake. */
+  clientIp?: string | undefined;
 }
 
 export interface Bugtrail {
@@ -35,7 +38,13 @@ export interface Bugtrail {
 const API = '/api/v1/';
 const INGEST = `${API}events`;
 const AUTH = `${API}auth/`;
-const ROUTES: Route[] = [...readRoutes, ...insightRoutes, ...statusRoutes, ...settingsRoutes];
+const ROUTES: Route[] = [
+  ...readRoutes,
+  ...insightRoutes,
+  ...statusRoutes,
+  ...settingsRoutes,
+  ...alertRoutes,
+];
 
 export function createBugtrail(input: BugtrailConfig): Bugtrail {
   const config = resolveConfig(input);

@@ -1,18 +1,26 @@
+import type { AlertRequest } from './alerts.js';
 import type { ResolvedConfig } from './config.js';
 import { sha256Hex } from './crypto.js';
 import type { BugtrailEvent } from './event.js';
 import { culprit, fingerprint } from './fingerprint.js';
+import { personOf } from './people.js';
 import type { EventJob } from './queue.js';
 import { translateEvent } from './source-maps.js';
 import { isRegression } from './status.js';
 import type { RecordEventResult } from './storage.js';
+
+/** `alert` is what the project's channels should hear about, if anything. */
+export interface Processed {
+  result: RecordEventResult;
+  alert: AlertRequest | null;
+}
 
 /** Groups and stores one scrubbed event. Safe to repeat: storage ignores a known event ID. */
 export async function processEvent(
   job: EventJob,
   config: ResolvedConfig,
   maxEventsPerDay: number,
-): Promise<RecordEventResult> {
+): Promise<Processed> {
   const { projectId, receivedAt } = job;
   const { maxStackFrames, repeatWindowSeconds } = config.limits;
   // An error in the wrong words is still worth more than none.
@@ -29,14 +37,14 @@ export async function processEvent(
 
   // A device clock can run ahead; an event never happened after it arrived.
   const occurredAt = Math.max(0, Math.min(Date.parse(event.timestamp), receivedAt));
-  const { result, issue } = await config.storage.recordEvent({
-    issue: {
-      id: issueId,
-      fingerprint: hash,
-      type: event.error.type,
-      message: event.error.message,
-      culprit: culprit(event),
-    },
+  const about = {
+    id: issueId,
+    type: event.error.type,
+    message: event.error.message,
+    culprit: culprit(event),
+  };
+  const { result, issue, isNew } = await config.storage.recordEvent({
+    issue: { ...about, fingerprint: hash },
     event: {
       id: event.eventId,
       projectId,
@@ -44,11 +52,23 @@ export async function processEvent(
       receivedAt,
       payload: event,
     },
+    person: await personOf(projectId, event),
     contentHash: repeatWindowSeconds > 0 ? await contentHash(event) : null,
     repeatWindowMs: repeatWindowSeconds * 1000,
     maxEventsPerDay,
   });
 
+  const alertOf = (type: AlertRequest['type']): AlertRequest => ({
+    type,
+    projectId,
+    issue: {
+      ...about,
+      platform: event.platform,
+      release: event.release ?? null,
+      environment: event.environment ?? null,
+      seenAt: occurredAt,
+    },
+  });
   // Also for a duplicate, in case an earlier try stopped between storing the event and this.
   const wasRecorded = result === 'stored' || result === 'repeated' || result === 'duplicate';
   if (wasRecorded && issue && isRegression(issue, { occurredAt, release: event.release ?? null })) {
@@ -61,9 +81,11 @@ export async function processEvent(
       note: event.release ? `Seen again in ${event.release}` : null,
       onlyFrom: 'resolved',
     };
-    await config.storage.changeStatuses(projectId, [change]);
+    const changed = await config.storage.changeStatuses(projectId, [change]);
+    // Of several events at once, only one makes the change.
+    if (changed.length > 0) return { result, alert: alertOf('issue.regressed') };
   }
-  return result;
+  return { result, alert: isNew ? alertOf('issue.created') : null };
 }
 
 /** Equal for events that differ only in their ID and time. */

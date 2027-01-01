@@ -139,6 +139,7 @@ describe('processJob', () => {
     vi.spyOn(memory.storage, 'recordEvent').mockResolvedValueOnce({
       result: 'over_repeat_quota',
       issue: null,
+      isNew: false,
     });
     await send(newEvent());
     await drain();

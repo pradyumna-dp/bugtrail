@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>API and settings · Bugtrail</title>
+<meta name="description" content="Every endpoint, limit and setting, and how grouping works.">
+<link rel="canonical" href="https://pradyumna-dp.github.io/bugtrail/guide/reference/">
+<meta property="og:title" content="API and settings · Bugtrail">
+<meta property="og:description" content="Every endpoint, limit and setting, and how grouping works.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://pradyumna-dp.github.io/bugtrail/guide/reference/">
+<meta property="og:image" content="https://pradyumna-dp.github.io/bugtrail/images/issues-light.png">
+<link rel="icon" href="../../guide/assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../guide/assets/style.css">
+<script>document.documentElement.dataset.theme=(()=>{try{return localStorage.getItem('theme')}catch{}})()||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.classList.add('js')</script>
+<script src="../../guide/assets/script.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to the text</a>
+<header class="top">
+<button type="button" class="tool open-menu" data-menu aria-label="Menu" aria-controls="menu" aria-expanded="false"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+<a class="brand" href="../../"><img src="../../guide/assets/logo.svg" width="28" height="28" alt="">Bugtrail<span>Docs</span></a>
+<nav class="links" aria-label="Main">
+<a href="../../guide/start/">Get started</a>
+<a href="../../guide/reference/">Reference</a>
+<a href="https://github.com/pradyumna-dp/bugtrail/releases">Releases</a>
+</nav>
+<button type="button" class="find" data-search><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4"/></svg><span>Search</span><kbd>Ctrl</kbd><kbd>K</kbd></button>
+<button type="button" class="tool" data-theme-switch aria-label="Switch between light and dark"><svg class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18zM12 3a9 9 0 0 1 0 18"/></svg></button>
+<a class="button small" href="https://github.com/pradyumna-dp/bugtrail">GitHub</a>
+</header>
+<div class="frame">
+<nav class="menu" id="menu" aria-label="Guides">
+<ul><li><a href="../../"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5zM3 13l9 5 9-5"/></svg>Overview</a></li></ul>
+<h2>Get started</h2>
+<ul>
+<li><a href="../../guide/start/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 15c-1.5 1.3-2 5-2 5s3.7-.5 5-2M9 14l-3-3c1-4 4.5-8 14-8 0 9.5-4 13-8 14zM15 9h.01"/></svg>Get started</a></li>
+<li><a href="../../guide/coding-agents/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v4M5 8h14v11H5zM2 13v2M22 13v2M9.5 12.5v2M14.5 12.5v2"/></svg>Coding agents</a></li>
+</ul>
+<h2>Connect your app</h2>
+<ul>
+<li><a href="../../guide/web/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"/></svg>Web</a></li>
+<li><a href="../../guide/react/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12h.01M12 8c5.5 0 10 1.8 10 4s-4.5 4-10 4S2 14.2 2 12s4.5-4 10-4zM8.5 14C5.8 9.2 5.1 4.4 7 3.300S12.8 5.2 15.5 10s3.4 9.6 1.5 10.700S11.2 18.8 8.5 14z"/></svg>React</a></li>
+<li><a href="../../guide/node/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01"/></svg>Node.js</a></li>
+<li><a href="../../guide/workers/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3 4 14h7l-1 7 9-11h-7z"/></svg>Cloudflare Workers</a></li>
+<li><a href="../../guide/android/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 2h10v20H7zM11 18h2"/></svg>Android</a></li>
+</ul>
+<h2>Use Bugtrail</h2>
+<ul>
+<li><a href="../../guide/alerts/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20h4"/></svg>Alerts</a></li>
+<li><a href="../../guide/source-maps/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></svg>Readable stack traces</a></li>
+<li><a href="../../guide/privacy/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5c0 5 3 8 7 10 4-2 7-5 7-10V6zM9 12l2 2 4-4"/></svg>Privacy</a></li>
+<li><a href="../../guide/capacity/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>Database size</a></li>
+</ul>
+<h2>Reference</h2>
+<ul>
+<li><a href="../../guide/command-line/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 4 4-4 4M12 16h7"/></svg>Command line</a></li>
+<li><a href="../../guide/reference/" aria-current="page"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2zM5 18a2 2 0 0 1 2-2h12M9 8h6"/></svg>API and settings</a></li>
+</ul>
+</nav>
+<div class="page">
+<main id="content" class="guide">
+<article>
+<nav class="crumbs" aria-label="Where you are"><a href="../../">Bugtrail</a><span>/</span><span>Reference</span></nav>
+<h1>API and settings</h1>
+<p class="lead">Every endpoint, limit and setting, and how grouping works.</p>
+<div class="meta">
+<a href="https://www.npmjs.com/package/bugtrail-core">bugtrail-core on npm</a>
+<a href="https://raw.githubusercontent.com/pradyumna-dp/bugtrail/main/packages/core/README.md">View as Markdown</a>
+<a href="https://github.com/pradyumna-dp/bugtrail/edit/main/packages/core/README.md">Edit on GitHub</a>
+</div>
+<details class="contents"><summary>On this page</summary><ul><li class="d2"><a href="#in-three-lines">In three lines</a></li><li class="d2"><a href="#what-it-does">What it does</a></li><li class="d2"><a href="#reference">Reference</a></li><li class="d3"><a href="#endpoints">Endpoints</a></li></ul></details>
+<div class="text">
+<aside class="note"><p><strong>Just want Bugtrail running?</strong> Use <a href="https://www.npmjs.com/package/create-bugtrail" class="outside">create-bugtrail</a>. This package is for mounting it in an
+app of your own, and is installed for you otherwise.</p>
+</aside>
+<h2 id="in-three-lines">In three lines<a class="anchor" href="#in-three-lines" aria-label="Link to this section">#</a></h2>
+<div class="code"><pre class="shiki shiki-themes github-light-high-contrast github-dark-default" style="--shiki-light:#010409;--shiki-dark:#f0f6fc;--shiki-light-bg:#ffffff;--shiki-dark-bg:#0d1117" tabindex="0"><code><span class="line"><span style="--shiki-light:#A0111F;--shiki-dark:#FF7B72">import</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC"> { createBugtrail } </span><span style="--shiki-light:#A0111F;--shiki-dark:#FF7B72">from</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> 'bugtrail-core'</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">;</span></span>
+<span class="line"></span>
+<span class="line"><span style="--shiki-light:#A0111F;--shiki-dark:#FF7B72">const</span><span style="--shiki-light:#023B95;--shiki-dark:#79C0FF"> bugtrail</span><span style="--shiki-light:#A0111F;--shiki-dark:#FF7B72"> =</span><span style="--shiki-light:#512598;--shiki-dark:#D2A8FF"> createBugtrail</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">({ storage, basePath: </span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF">'/bugtrail'</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC"> });</span></span>
+<span class="line"><span style="--shiki-light:#A0111F;--shiki-dark:#FF7B72">const</span><span style="--shiki-light:#023B95;--shiki-dark:#79C0FF"> response</span><span style="--shiki-light:#A0111F;--shiki-dark:#FF7B72"> =</span><span style="--shiki-light:#A0111F;--shiki-dark:#FF7B72"> await</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC"> bugtrail.</span><span style="--shiki-light:#512598;--shiki-dark:#D2A8FF">fetch</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">(request, { waitUntil });</span></span></code></pre><button type="button" class="copy" data-copy aria-label="Copy the code"></button></div>
+<p>It uses no Node-only APIs. For storage, take <a href="https://www.npmjs.com/package/bugtrail-storage-d1" class="outside">bugtrail-storage-d1</a>.</p>
+<h2 id="what-it-does">What it does<a class="anchor" href="#what-it-does" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Takes errors in</strong> with per-project keys, rate limits, daily quotas and size limits.</li>
+<li><strong>Cleans them</strong> of emails, passwords, tokens and card-like numbers before storing.</li>
+<li><strong>Groups them</strong> into issues, and notices when a resolved one comes back.</li>
+<li><strong>Explains them</strong> with source maps and R8 mappings.</li>
+<li><strong>Serves them</strong> to the dashboard, to scripts, and to coding agents over MCP.</li>
+<li><strong>Forgets on request,</strong> by deleting one person&#39;s errors, and by expiring old data on its own.</li>
+</ul>
+<h2 id="reference">Reference<a class="anchor" href="#reference" aria-label="Link to this section">#</a></h2>
+<h3 id="endpoints">Endpoints<a class="anchor" href="#endpoints" aria-label="Link to this section">#</a></h3>
+<p>Every address below starts with <code>/api/v1/</code>, except <code>/healthz</code>.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Endpoint</th>
+<th>Who may use it</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>POST events</code></td>
+<td>Ingest key, in <code>x-bugtrail-key</code></td>
+</tr>
+<tr>
+<td><code>GET projects</code>, <code>projects/{id}/issues</code>, <code>stats</code>, <code>facets</code>, <code>statuses</code>, <code>usage</code></td>
+<td>Viewer</td>
+</tr>
+<tr>
+<td><code>GET issues/{id}</code>, <code>issues/{id}/events</code>, <code>stats</code>, <code>history</code>, <code>GET events/{id}</code>, <code>GET health</code></td>
+<td>Viewer</td>
+</tr>
+<tr>
+<td><code>POST projects/{id}/issues/status</code>, <code>DELETE issues/{id}/history/{change}</code> (undo)</td>
+<td>Member</td>
+</tr>
+<tr>
+<td><code>PATCH projects/{id}</code>, and <code>projects/{id}/keys</code>, <code>statuses</code>, <code>members</code>, <code>audit</code></td>
+<td>Admin</td>
+</tr>
+<tr>
+<td><code>GET</code> and <code>PUT projects/{id}/limits</code> and <code>privacy</code>, <code>DELETE projects/{id}</code></td>
+<td>Admin</td>
+</tr>
+<tr>
+<td><code>GET</code> and <code>POST projects/{id}/alerts</code>, <code>POST .../alerts/{channel}/test</code>, <code>DELETE</code></td>
+<td>Admin</td>
+</tr>
+<tr>
+<td><code>POST projects/{id}/data/search</code> and <code>data/delete</code></td>
+<td>Admin</td>
+</tr>
+<tr>
+<td><code>POST projects</code>, <code>users</code></td>
+<td>Owner</td>
+</tr>
+<tr>
+<td><code>auth/login</code>, <code>logout</code>, <code>me</code>, <code>invite</code>, <code>accept</code>, <code>salt</code></td>
+<td>Anyone</td>
+</tr>
+<tr>
+<td><code>GET /healthz</code></td>
+<td>Anyone</td>
+</tr>
+</tbody></table></div>
+<p>A person logs in and gets a session cookie. A script sends a read key as <code>Authorization: Bearer</code>, which
+gives it the rights of a viewer. A project someone may not see answers <code>404</code>.</p>
+<p>The issues list takes <code>status</code> (repeatable), <code>platform</code>, <code>release</code>, <code>environment</code>, <code>text</code> and
+<code>sort</code> (<code>lastSeen</code>, <code>firstSeen</code> or <code>eventCount</code>). Charts take <code>days</code> (1, 7, 14, 30 or 90).</p>
+<p>Lists take <code>limit</code> (1 to 100) and <code>cursor</code>, and return <code>nextCursor</code>.</p>
+<p><strong>Processing</strong> is inline by default: events are stored after the response is sent, and an event is lost
+if the database fails at that moment. Set <code>queue</code> to close that gap. Events are then queued before the
+response, and whatever consumes the queue passes each one to <code>bugtrail.processJob()</code>. If the queue
+refuses an event, it is processed inline. Events are scrubbed before they are queued.</p>
+<p>A key seen in the last hour keeps working while the database is down. A server process that has not
+seen the key answers <code>500</code>, and the SDK tries again.</p>
+<p><strong>Repeats</strong>: an event that matches one stored in the last minute, in everything but its ID and time, is
+counted without storing it again. Set <code>limits.repeatWindowSeconds</code> to change that, or to 0 to store
+every event. Repeats have a daily limit of their own, equal to <code>maxEventsPerDay</code>.</p>
+<p><strong>Statuses</strong>: an issue is open, in progress, resolved, ignored or regressed, or has one of the project&#39;s own
+statuses. A resolved issue becomes Regressed when it is seen in a newer release. Events from the release it
+was resolved in, or from older ones, do not count, because people keep running those for a while. Without
+release names, any later event counts.</p>
+<p><strong>Passwords</strong> never reach the server. The browser stretches them with PBKDF2 (600,000 rounds) and sends
+the result, of which only a hash is stored. An account locks for five minutes after ten wrong passwords.</p>
+<p><strong>Limits</strong> protect a public ingest key from abuse:</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Default</th>
+<th>What happens over it</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>rateLimiter</code></td>
+<td>100 events a minute per key</td>
+<td><code>429</code>, with <code>Retry-After</code></td>
+</tr>
+<tr>
+<td><code>limits.maxEventsPerDay</code></td>
+<td>5,000 stored events per project</td>
+<td>Dropped, then <code>429</code> until midnight UTC</td>
+</tr>
+<tr>
+<td><code>limits.maxEventBytes</code></td>
+<td>100 KB per event after scrubbing</td>
+<td>That event is rejected</td>
+</tr>
+<tr>
+<td><code>limits.maxBodyBytes</code>, <code>limits.maxEventsPerBatch</code></td>
+<td>256 KB, 20 events</td>
+<td><code>413</code></td>
+</tr>
+</tbody></table></div>
+<p>The default rate limiter counts in memory, per process. The daily quota is exact. Dropped events are
+counted approximately and shown by the usage endpoint. Someone who copies a key can still use up that
+project&#39;s quota for the day, and a revoked ingest key can keep working for up to a minute, or an
+hour while the database is down.</p>
+<p><strong>One project</strong>: an admin can give a project its own daily limit, days to keep events and sampling rate, on its
+Settings page; what is left empty follows these settings. Sampling keeps that share of events and counts the rest,
+so a rare error may not be stored at all. A project can also be deleted there, with everything in it except the log
+of changes.</p>
+<p><strong>Deleting someone&#39;s data</strong>: under Settings &gt; Delete data, or with <code>POST projects/{id}/data/search</code> and then
+<code>.../data/delete</code>, an admin finds events by <code>userId</code>, <code>installId</code> or a <code>text</code> of at least three characters,
+optionally with <code>from</code> and <code>to</code> times, and deletes them. An issue left without events goes too, and an issue
+that keeps some takes its title from one of them and counts that much less; the hourly charts stay as they were. The log of changes notes how many, never what was searched for.
+Events still in a queue are stored after the deletion, and an issue whose events had already expired keeps its
+title until it expires.</p>
+<p><strong>Android apps</strong>: an ingest key can name the package names it is for, when you create it. Events that name
+another app, or none, are refused, so give the Android app a key of its own. A package name can be faked: this stops
+casual misuse, and the rate limit and quota stop floods.</p>
+<p><strong>Coding agents</strong>: <code>/mcp</code> answers the <a href="https://modelcontextprotocol.io" class="outside">Model Context Protocol</a> over HTTP. An agent
+key, sent as <code>Authorization: Bearer</code>, reads errors and changes issue statuses, and with the setup permission creates
+projects and ingest keys. It deletes nothing. See <a href="https://www.npmjs.com/package/bugtrail-mcp" class="outside">bugtrail-mcp</a>.</p>
+<p><strong>Database size</strong>: the health page shows how much space the database takes, and warns at 80% of
+<code>limits.maxDatabaseBytes</code>. The default is 500 MB, which is what D1 holds on Cloudflare&#39;s free plan; on the paid plan,
+set it to <code>10_000_000_000</code>.</p>
+<p><strong>When the database is nearly full</strong>: <code>limits.whenFull</code> says what happens at 90% of that maximum.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th><code>whenFull</code></th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>&#39;delete-oldest&#39;</code></td>
+<td>The cleanup deletes the oldest events of all projects. Issues, counts and history stay.</td>
+</tr>
+<tr>
+<td><code>&#39;refuse&#39;</code></td>
+<td>New events get status 429 with the code <code>storage_full</code>, and are counted as dropped.</td>
+</tr>
+<tr>
+<td>not set</td>
+<td>Nothing is deleted or refused. The health page asks you to choose.</td>
+</tr>
+</tbody></table></div>
+<p>Deleting happens when the cleanup runs, so the database can pass 90% between runs. Source maps take room too, but
+are never deleted for space: if they alone fill the database, <code>delete-oldest</code> deletes every event. The
+<a href="../capacity/">capacity guide</a> helps you work out the size you need.</p>
+<p><strong>Retention</strong>: call <code>bugtrail.runMaintenance()</code> on a schedule. It deletes events 30 days after they
+arrived (<code>retention.eventDays</code>, or the project&#39;s own) and issues 90 days after they were last seen
+(<code>retention.issueDays</code>). An issue&#39;s <code>eventCount</code> still includes its deleted events.</p>
+<p><strong>Scrubbing</strong> removes emails, passwords, tokens and card-like numbers from messages, URLs, stack
+frames, context and tags. Add <code>scrubRules</code> for more. A project keeps the <code>userId</code> as sent, unless an admin turns that off,
+and the IP address of browsers and devices only if an admin turns that on. See the
+<a href="../privacy/">privacy guide</a>.</p>
+<p><strong>Affected users</strong>: an issue&#39;s <code>userCount</code> counts each <code>userId</code> once, or each <code>installId</code> where there is no user ID. It is
+kept as a hash until the issue is deleted.</p>
+<p><strong>Keys</strong> can stop working at a set time: pass <code>expiresAt</code> when you create one.</p>
+<p><strong>Alerts</strong> go out for a new issue and for one that regressed, at most <code>limits.maxAlertsPerHour</code> for each project (10). They need
+<code>alerts.encryptionSecret</code>, which the Workers runtime reads from <code>BUGTRAIL_SECRET</code>, and for email also <code>alerts.connect</code>. See the
+<a href="../alerts/">alerts guide</a>.</p>
+<p><strong>Lost events</strong>: an SDK that had to give up on events says how many with the next batch, in <code>dropped</code>. The health page shows
+them for the last 7 days.</p>
+<p><strong>Source maps</strong> uploaded with <code>bugtrail sourcemaps upload</code> put the source&#39;s files, lines and function names in place of
+the built ones before grouping. They are deleted once no error has needed them for <code>retention.issueDays</code>.</p>
+<p><strong>Grouping</strong> uses the error type, the message with IDs and numbers removed, and the top five stack
+frames without line numbers or build hashes. Frames from libraries (<code>node_modules</code>, Node, Android, Java),
+browser extensions and injected scripts are skipped unless the stack has nothing else. Override it with <code>fingerprintRules</code>.</p>
+</div>
+<nav class="steps" aria-label="More guides"><a href="../command-line/"><span>Previous</span><b>Command line</b></a><i></i></nav>
+</article>
+<aside class="toc" aria-label="On this page"><b>On this page</b><ul><li class="d2"><a href="#in-three-lines">In three lines</a></li><li class="d2"><a href="#what-it-does">What it does</a></li><li class="d2"><a href="#reference">Reference</a></li><li class="d3"><a href="#endpoints">Endpoints</a></li></ul></aside>
+</main>
+<footer>
+<p>Bugtrail is open source under the <a href="https://github.com/pradyumna-dp/bugtrail/blob/main/LICENSE">Apache 2.0 licence</a>. It is an independent project, and not part of Cloudflare or any other company named here.</p>
+<p><a href="https://github.com/pradyumna-dp/bugtrail">Source code</a><a href="https://github.com/pradyumna-dp/bugtrail/issues">Report a problem</a><a href="https://github.com/pradyumna-dp/bugtrail/blob/main/SECURITY.md">Security</a><a href="../../guide/privacy/">Privacy</a></p>
+</footer>
+</div>
+</div>
+<dialog class="search" aria-label="Search the guides">
+<form method="dialog"><label><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4"/></svg><input type="search" placeholder="Search the guides" autocomplete="off" spellcheck="false" aria-label="Search the guides"></label><button aria-label="Close">Esc</button></form>
+<div class="results" aria-live="polite"></div>
+</dialog>
+</body>
+</html>

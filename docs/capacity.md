@@ -14,6 +14,7 @@ counted but not stored, so it takes almost no room.
 | 100,000      | 3 million            | 6 GB   |
 | 1 million    | 30 million           | 60 GB  |
 
+Counting the users that an issue affected takes about 100 bytes for each user of each issue, until the issue is deleted.
 Source maps need space on top, and so do backups your database provider keeps in the same space. Bugtrail acts at
 90% of the maximum, so leave some room.
 

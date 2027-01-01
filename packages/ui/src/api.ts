@@ -54,6 +54,8 @@ export interface Issue {
   firstSeen: string;
   lastSeen: string;
   eventCount: number;
+  /** People it happened to, or 0 when no event says who it was. */
+  userCount: number;
   /** Events on each of the last 14 days. */
   trend: number[];
 }
@@ -76,6 +78,8 @@ export interface ErrorEvent {
   environment?: string;
   userId?: string;
   installId?: string;
+  /** Only in projects that keep it. */
+  ip?: string;
   traceId?: string;
   error: { type: string; message: string; frames?: Frame[] };
   context?: Record<string, string | number | boolean>;
@@ -120,11 +124,16 @@ export interface Key {
   /** Android package names. */
   allowedApps: string[] | null;
   createdAt: number;
+  /** Null for a key that works until it is revoked. */
+  expiresAt: number | null;
   revokedAt: number | null;
 }
 
+export const isExpired = ({ expiresAt }: Key) => expiresAt !== null && expiresAt <= Date.now();
+
 /** Whether apps can send errors with this key. */
-export const canIngest = (key: Key) => key.type === 'ingest' && key.revokedAt === null;
+export const canIngest = (key: Key) =>
+  key.type === 'ingest' && key.revokedAt === null && !isExpired(key);
 
 export interface Person {
   id: string;
@@ -168,6 +177,10 @@ export interface Health {
     repeated: number;
     dropped: number;
     sampled: number;
+    /** Alert channels whose last message did not get through. */
+    failingAlerts: number;
+    /** Events that apps gave up on in the last 7 days, most first. */
+    lost: { platform: string; count: number }[];
   }[];
 }
 
@@ -175,6 +188,33 @@ export interface ProjectLimits {
   /** Null follows the install. */
   limits: Record<'maxEventsPerDay' | 'eventDays' | 'samplePercent', number | null>;
   defaults: Record<'maxEventsPerDay' | 'eventDays' | 'samplePercent', number>;
+}
+
+export interface Privacy {
+  storeUserId: boolean;
+  storeIp: boolean;
+}
+
+export type AlertKind = 'slack' | 'discord' | 'teams' | 'ntfy' | 'webhook' | 'email';
+
+export interface AlertChannel {
+  id: string;
+  kind: AlertKind;
+  name: string;
+  /** What may be shown of the destination. The rest never leaves the server. */
+  hint: string;
+  includeMessage: boolean;
+  createdAt: string;
+  lastAt: string | null;
+  lastError: string | null;
+}
+
+export interface Alerts {
+  items: AlertChannel[];
+  /** False while the install has no key to encrypt with. */
+  canStore: boolean;
+  canEmail: boolean;
+  maxPerHour: number;
 }
 
 export class ApiError extends Error {

@@ -31,6 +31,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
+      - name: Build the documentation site, and check its links
+        run: pnpm site
       - name: Check that generated files are committed
         run: git diff --exit-code
       - run: pnpm lint

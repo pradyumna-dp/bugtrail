@@ -1,6 +1,6 @@
 {
   "name": "bugtrail-sdk-web",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Bugtrail error reporting for web apps",
   "keywords": [
     "bugtrail",

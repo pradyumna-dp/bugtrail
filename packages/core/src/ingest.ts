@@ -1,7 +1,8 @@
+import { type AlertRequest, createAlerts } from './alerts.js';
 import { authenticate, cachedKeyLookup } from './auth.js';
 import type { Limits, ResolvedConfig } from './config.js';
 import { createDropCounter, DAY_MS } from './drops.js';
-import { type BugtrailEvent, type ParsedBatch, parseBatch } from './event.js';
+import { type BugtrailEvent, type ParsedBatch, type Platform, parseBatch } from './event.js';
 import { createFullGate } from './full.js';
 import type { HandlerContext } from './handler.js';
 import { HttpError, json, readTextWithLimit } from './http.js';
@@ -41,9 +42,16 @@ export interface Pipeline {
   processJob(job: unknown): Promise<void>;
 }
 
+/** The most that one report may add, because anyone with the public key can send one. */
+const MAX_LOST = 10_000;
+
+/** Where an IP address belongs to a person. From a server, it is only the server's own. */
+const PERSONAL = new Set<Platform>(['web', 'android', 'ios', 'desktop']);
+
 /** Creates the way from ingest to storage, with the state it keeps between requests. */
 export function createPipeline(config: ResolvedConfig): Pipeline {
   const { limits, onError, queue, rateLimiter, storage } = config;
+  const alerts = createAlerts(config);
   const findKey = cachedKeyLookup(storage, onError);
   const countDropped = createDropCounter((...args) => storage.addDropped(...args));
   const countSampled = createDropCounter((...args) => storage.addSampled(...args));
@@ -56,10 +64,12 @@ export function createPipeline(config: ResolvedConfig): Pipeline {
   /** Failures not saved yet. They can only be saved once the database works again. */
   let failures = 0;
 
-  async function process(job: EventJob): Promise<void> {
+  /** Returns the alert to send, because sending can take longer than storing. */
+  async function process(job: EventJob): Promise<AlertRequest | null> {
     let result: RecordEventResult;
+    let alert: AlertRequest | null;
     try {
-      result = await processEvent(job, config, await dailyLimit(job.projectId));
+      ({ result, alert } = await processEvent(job, config, await dailyLimit(job.projectId)));
     } catch (error) {
       failures += 1;
       throw error;
@@ -74,11 +84,24 @@ export function createPipeline(config: ResolvedConfig): Pipeline {
       // Only a statistic: failing to save it must not send the job round again.
       await countDropped(job.projectId, 1).catch(onError);
     }
+    return alert;
   }
+
+  /** An alert that fails must not make the queue store the event again. */
+  const notify = (alert: AlertRequest) => alerts.notify(alert).catch(onError);
 
   /** One failure does not stop the rest. */
   async function processInline(jobs: EventJob[]): Promise<void> {
-    for (const job of jobs) await process(job).catch(onError);
+    const waiting: AlertRequest[] = [];
+    for (const job of jobs) {
+      try {
+        const alert = await process(job);
+        if (alert) waiting.push(alert);
+      } catch (error) {
+        onError(error);
+      }
+    }
+    await Promise.all(waiting.map(notify));
   }
 
   async function ingest(request: Request, context: HandlerContext): Promise<Response> {
@@ -123,11 +146,12 @@ export function createPipeline(config: ResolvedConfig): Pipeline {
       throw await drop(1, 'storage_full', 'The database is full', 3600);
     }
 
-    const { events, rejected } = await readBatch(request, limits);
+    const { events, rejected, dropped } = await readBatch(request, limits);
     const total = events.length + rejected.length;
     if (total > 1) await checkRate(total - 1);
 
-    const { samplePercent } = await projectLimits(projectId);
+    const { samplePercent, storeUserId, storeIp } = await projectLimits(projectId);
+    const ip = storeIp ? context.clientIp : undefined;
     const jobs: EventJob[] = [];
     let sampled = 0;
     for (const { index, event } of events) {
@@ -137,13 +161,24 @@ export function createPipeline(config: ResolvedConfig): Pipeline {
       const result =
         key.allowedApps && !(typeof app === 'string' && key.allowedApps.includes(app))
           ? 'comes from an app this key is not for'
-          : prepare(event);
+          : prepare(event, storeUserId !== false);
       if (typeof result === 'string') rejected.push({ index, problems: [result] });
       else if (!isSampled(result.eventId, samplePercent)) sampled += 1;
-      else jobs.push({ version: 1, projectId, receivedAt, event: result });
+      else {
+        const kept = ip && PERSONAL.has(result.platform) ? { ...result, ip } : result;
+        jobs.push({ version: 1, projectId, receivedAt, event: kept });
+      }
     }
     if (sampled > 0) await inBackground(countSampled(projectId, sampled));
     if (jobs.length > 0 && !(await enqueue(jobs))) await inBackground(processInline(jobs));
+
+    const platform = events[0]?.event.platform;
+    if (dropped && platform) {
+      const count = Math.min(dropped.count, MAX_LOST);
+      // The clock of a device can be wrong.
+      const since = Math.min(receivedAt, Math.max(dropped.since, receivedAt - 30 * DAY_MS));
+      await inBackground(storage.addLost(projectId, Math.floor(since / DAY_MS), platform, count));
+    }
 
     // A sampled event counts as accepted, so that no SDK sends it again.
     const accepted = jobs.length + sampled;
@@ -154,10 +189,15 @@ export function createPipeline(config: ResolvedConfig): Pipeline {
    * Scrubs an event before it is queued, so private data never waits in a queue. Returns a problem
    * instead when the event cannot be accepted.
    */
-  function prepare(event: BugtrailEvent): BugtrailEvent | string {
+  function prepare(event: BugtrailEvent, keepsUserId: boolean): BugtrailEvent | string {
     let scrubbed: BugtrailEvent;
     try {
-      scrubbed = scrubEvent(event, limits, config.scrubRules);
+      const { userId, ...rest } = event;
+      scrubbed = scrubEvent(
+        keepsUserId && userId !== undefined ? { ...rest, userId } : rest,
+        limits,
+        config.scrubRules,
+      );
     } catch (error) {
       // A broken team rule must not let an unscrubbed event through.
       onError(error);
@@ -186,7 +226,8 @@ export function createPipeline(config: ResolvedConfig): Pipeline {
     async processJob(job) {
       if (!isEventJob(job))
         throw new Error('This is not a Bugtrail job, or it is from a newer version');
-      await process(job);
+      const alert = await process(job);
+      if (alert) await notify(alert);
     },
   };
 }

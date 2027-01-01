@@ -12,7 +12,8 @@ export function cachedProjectLimits(storage: StorageAdapter, onError: (error: un
   return async function limitsOf(projectId: string): Promise<ProjectLimits> {
     const cached = cache.get(projectId);
     if (cached && cached.until > Date.now()) return cached.limits;
-    let limits = cached?.limits ?? {};
+    // Without an answer, keeping less about people is the safe side.
+    let limits = cached?.limits ?? { storeUserId: false };
     try {
       limits = (await storage.getProjectLimits(projectId)) ?? {};
     } catch (error) {

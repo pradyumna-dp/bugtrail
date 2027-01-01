@@ -1,6 +1,15 @@
 import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
 import { type ApiError, acceptInvitation, logIn, type Me, post } from '../api';
-import { Banner, Button, EmptyState, Field, Input, LoadingCard, Logo } from '../components';
+import {
+  Banner,
+  Button,
+  EmptyState,
+  Field,
+  Input,
+  LoadingCard,
+  Logo,
+  PasswordInput,
+} from '../components';
 import { useAction } from '../hooks';
 
 const MIN_PASSWORD = 10;
@@ -78,8 +87,7 @@ export function LoginPage({ onLogin }: { onLogin: (me: Me) => void }) {
           />
         </Field>
         <Field label="Password">
-          <Input
-            type="password"
+          <PasswordInput
             autoComplete="current-password"
             required
             value={password}
@@ -168,8 +176,7 @@ export function InvitePage({ token, onLogin }: { token: string; onLogin: (me: Me
           help={`At least ${MIN_PASSWORD} characters. A few unrelated words work well.`}
           error={tooShort ? `Use at least ${MIN_PASSWORD} characters.` : undefined}
         >
-          <Input
-            type="password"
+          <PasswordInput
             autoComplete="new-password"
             required
             value={password}

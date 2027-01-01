@@ -153,6 +153,8 @@ for (const example of EXAMPLES) {
             tags: { feature: 'checkout', region: 'eu-west' },
           },
         },
+        // Squares repeat unevenly, so that some people meet an error more often than others.
+        person: `person-${sequence ** 2 % 97}`,
         contentHash: null,
         repeatWindowMs: 0,
         maxEventsPerDay: 100_000,

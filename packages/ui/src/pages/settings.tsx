@@ -2,9 +2,11 @@ import { type FormEvent, useState } from 'react';
 import {
   type AuditEntry,
   call,
+  isExpired,
   type Key,
   type Member,
   type Person,
+  type Privacy,
   type Project,
   type ProjectLimits,
   post,
@@ -36,13 +38,17 @@ import {
 import { useAction, useGet } from '../hooks';
 import { href, navigate } from '../router';
 import { useNotify, useSession } from '../session';
-import { exactTime, timeAgo } from '../time';
+import { PRIVACY_GUIDE } from '../setup-guides';
+import { exactTime, timeAgo, timeUntil } from '../time';
+import { AlertSettings } from './alerts';
 
 const TABS = [
   { id: 'keys', label: 'Keys' },
   { id: 'statuses', label: 'Statuses' },
   { id: 'people', label: 'People' },
+  { id: 'alerts', label: 'Alerts' },
   { id: 'general', label: 'General' },
+  { id: 'privacy', label: 'Privacy' },
   { id: 'data', label: 'Delete data' },
   { id: 'activity', label: 'Activity' },
 ] as const;
@@ -74,11 +80,31 @@ export function SettingsPage({ project, tab }: { project: Project; tab: string |
       {current === 'keys' && <Keys project={project} />}
       {current === 'statuses' && <Statuses project={project} />}
       {current === 'people' && <People project={project} />}
+      {current === 'alerts' && <AlertSettings project={project} />}
       {current === 'general' && <General project={project} />}
+      {current === 'privacy' && <PrivacySettings project={project} />}
       {current === 'data' && <DeleteData project={project} />}
       {current === 'activity' && <Activity project={project} />}
     </div>
   );
+}
+
+const DAY_MS = 86_400_000;
+/** From here on, a key that ends is pointed out. */
+const EXPIRES_SOON_MS = 14 * DAY_MS;
+const LIFETIMES = [
+  { value: '', label: 'Never' },
+  { value: '7', label: 'After 7 days' },
+  { value: '30', label: 'After 30 days' },
+  { value: '90', label: 'After 90 days' },
+  { value: '365', label: 'After a year' },
+];
+
+function KeyExpiry({ item }: { item: Key }) {
+  if (item.expiresAt === null || item.revokedAt !== null) return null;
+  if (isExpired(item)) return <b> · expired {timeAgo(item.expiresAt)}</b>;
+  const text = ` · stops working ${timeUntil(item.expiresAt)}`;
+  return item.expiresAt - Date.now() < EXPIRES_SOON_MS ? <b>{text}</b> : text;
 }
 
 function Keys({ project }: { project: Project }) {
@@ -93,6 +119,7 @@ function Keys({ project }: { project: Project }) {
   const [apps, setApps] = useState('');
   const [triage, setTriage] = useState(true);
   const [setup, setSetup] = useState(false);
+  const [lifetime, setLifetime] = useState('');
   const { me } = useSession();
   const [created, setCreated] = useState<(Key & { key: string }) | null>(null);
   const [leaving, setLeaving] = useState<Key | null>(null);
@@ -111,6 +138,9 @@ function Keys({ project }: { project: Project }) {
           name,
           ...(type === 'ingest' && limits),
           ...(type === 'agent' && { permissions }),
+          ...(lifetime && {
+            expiresAt: new Date(Date.now() + Number(lifetime) * DAY_MS).toISOString(),
+          }),
         }),
       );
       setName('');
@@ -180,6 +210,20 @@ function Keys({ project }: { project: Project }) {
               />
             </Field>
           </div>
+          <Field
+            label="Stops working"
+            help={
+              type === 'ingest'
+                ? 'Apps that use the key stop reporting then, so choose Never unless you will replace it.'
+                : undefined
+            }
+          >
+            <Select
+              value={lifetime}
+              onChange={(event) => setLifetime(event.target.value)}
+              options={LIFETIMES}
+            />
+          </Field>
           {type === 'agent' && (
             <div className="app-stack">
               <span className="bt-muted">It can always read the errors of this project.</span>
@@ -235,7 +279,10 @@ function Keys({ project }: { project: Project }) {
             {keys.data.items
               .filter((key) => showRevoked || !key.revokedAt)
               .map((key) => (
-                <li key={key.id} className={key.revokedAt ? 'app-faded' : undefined}>
+                <li
+                  key={key.id}
+                  className={key.revokedAt || isExpired(key) ? 'app-faded' : undefined}
+                >
                   <div className="app-item">
                     <Icon name={key.type === 'ingest' ? 'zap' : 'key'} />
                     <div>
@@ -251,6 +298,7 @@ function Keys({ project }: { project: Project }) {
                               ', ',
                             ) || 'usable from anywhere'
                           }`}
+                        <KeyExpiry item={key} />
                       </span>
                     </div>
                   </div>
@@ -732,13 +780,16 @@ function DeleteProject({ project }: { project: Project }) {
           confirmLabel="Delete for good"
           tone="danger"
           busy={busy}
+          disabled={typed !== project.name}
           onConfirm={remove}
           onClose={() => {
             setAsking(false);
             setTyped('');
           }}
         >
-          <p>This cannot be undone. Type the name of the project to confirm.</p>
+          <p>
+            This cannot be undone. To confirm, type the project’s name: <b>{project.name}</b>
+          </p>
           <div className="app-gap">
             <Input
               aria-label="Name of the project to delete"
@@ -747,6 +798,106 @@ function DeleteProject({ project }: { project: Project }) {
               onChange={(event) => setTyped(event.target.value)}
             />
           </div>
+          {error && <Banner tone="danger" title={error} />}
+        </Dialog>
+      )}
+    </Card>
+  );
+}
+
+function PrivacySettings({ project }: { project: Project }) {
+  const path = `projects/${project.id}/privacy`;
+  const { data, reload } = useGet<Privacy>(path);
+  const notify = useNotify();
+  const { busy, error, run } = useAction();
+  const [changed, setChanged] = useState<Partial<Privacy>>({});
+  const [asking, setAsking] = useState(false);
+  if (!data) return <LoadingCard />;
+  const chosen = { ...data, ...changed };
+  const isSame = chosen.storeUserId === data.storeUserId && chosen.storeIp === data.storeIp;
+
+  const save = () =>
+    run(async () => {
+      await call('PUT', path, chosen);
+      setChanged({});
+      setAsking(false);
+      reload();
+      notify('Saved. It applies to new events within a minute.');
+    });
+
+  return (
+    <Card title="What is kept about people">
+      <form
+        className="app-stack"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (chosen.storeIp && !data.storeIp) setAsking(true);
+          else void save();
+        }}
+      >
+        <div className="app-choice">
+          <Checkbox
+            label="Keep user IDs"
+            checked={chosen.storeUserId}
+            onChange={(event) => setChanged({ ...changed, storeUserId: event.target.checked })}
+          />
+          <div>
+            <b>Keep user IDs</b>
+            <span className="bt-muted">
+              The ID your app passes with setUser. It lets you count affected users, help one of
+              them, and delete their data. Use an ID that says nothing by itself, not a name or an
+              email.
+            </span>
+          </div>
+        </div>
+        <div className="app-choice">
+          <Checkbox
+            label="Keep IP addresses"
+            checked={chosen.storeIp}
+            onChange={(event) => setChanged({ ...changed, storeIp: event.target.checked })}
+          />
+          <div>
+            <b>Keep IP addresses</b>
+            <span className="bt-muted">
+              The address of the browser or device that sent the error. It can help to trace abuse
+              or a network problem. Most teams do not need it.
+            </span>
+          </div>
+        </div>
+        <Banner title="You decide what to collect, and you answer for it">
+          User IDs and IP addresses are personal data under many privacy laws, such as the GDPR.
+          Before you keep them, check which laws apply to you, tell your users, and ask for consent
+          where that is needed. Bugtrail is a tool that you run yourself. Its authors do not see
+          your data, and are not responsible for how you use it. This is not legal advice.{' '}
+          <a href={PRIVACY_GUIDE} target="_blank" rel="noreferrer">
+            What Bugtrail stores
+          </a>
+        </Banner>
+        <span className="bt-muted">
+          Turning one off does not change stored events. They expire as usual, or you can delete
+          them under Delete data. The SDKs also send a random install ID, which a web app can turn
+          off.
+        </span>
+        {error && !asking && <Banner tone="danger" title={error} />}
+        <div>
+          <Button type="submit" variant="primary" busy={busy} disabled={isSame}>
+            Save
+          </Button>
+        </div>
+      </form>
+      {asking && (
+        <Dialog
+          title="Keep IP addresses?"
+          confirmLabel="Keep them"
+          busy={busy}
+          onConfirm={save}
+          onClose={() => setAsking(false)}
+        >
+          <p>
+            From now on, each error from a browser or device is stored with the IP address it came
+            from, and everyone with access to {project.name} can see it. Following the privacy laws
+            that apply is up to you.
+          </p>
           {error && <Banner tone="danger" title={error} />}
         </Dialog>
       )}
@@ -797,8 +948,10 @@ function DeleteData({ project }: { project: Project }) {
       setAsking(false);
       setFound(null);
       setForm({ ...form, value: '' });
-      notify(`${count(events, 'event')} deleted`);
+      notify(events > 0 ? `${count(events, 'event')} deleted` : 'Forgotten');
     });
+  // The count of affected users outlives events, and holds a hash of the ID.
+  const canForget = form.by !== 'text' && !form.from && !form.to;
 
   return (
     <Card title="Delete someone’s data">
@@ -811,7 +964,7 @@ function DeleteData({ project }: { project: Project }) {
       >
         <span className="bt-muted">
           For requests to erase data. Emails are removed before events are stored, so searching for
-          one finds nothing.
+          one finds nothing. To find an IP address, search for it as text.
         </span>
         <div className="app-row">
           <Field label="Find by">
@@ -858,13 +1011,22 @@ function DeleteData({ project }: { project: Project }) {
         <div className="app-stack app-gap">
           <b>
             {found.events === 0
-              ? 'No events match'
+              ? canForget
+                ? 'No events match, but issues may still count this person'
+                : 'No events match'
               : `${count(found.events, 'event')} in ${count(found.issues, 'issue')} match`}
           </b>
           {found.events > 0 && (
             <div>
               <Button variant="danger" onClick={() => setAsking(true)}>
                 Delete them
+              </Button>
+            </div>
+          )}
+          {found.events === 0 && canForget && (
+            <div>
+              <Button busy={busy} onClick={remove}>
+                Forget this ID
               </Button>
             </div>
           )}
@@ -895,6 +1057,9 @@ const ACTIONS: Record<string, string> = {
   'project.create': 'Created the project',
   'project.rename': 'Renamed the project',
   'project.limits': 'Changed the limits',
+  'project.privacy': 'Changed what is kept about people',
+  'alert.create': 'Added an alert channel',
+  'alert.delete': 'Deleted an alert channel',
   'key.create': 'Created a key',
   'key.revoke': 'Revoked a key',
   'member.add': 'Added someone',

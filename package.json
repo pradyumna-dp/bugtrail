@@ -14,11 +14,14 @@
     "format": "biome check --write .",
     "test": "pnpm build && vitest run",
     "check": "pnpm build && pnpm lint && pnpm typecheck && vitest run",
+    "site": "node scripts/build-site.mjs",
     "test:template": "node scripts/test-template.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",
     "@changesets/cli": "^3.2.0",
+    "marked": "^18.4.5",
+    "shiki": "^4.8.3",
     "typescript": "^7.1.2",
     "vitest": "catalog:"
   }

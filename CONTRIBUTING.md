@@ -22,12 +22,13 @@ needs Java and the Android SDK; see [jvm](jvm).
 
 ## Before you open a pull request
 
-| Command              | What it does                                                             |
-| -------------------- | ------------------------------------------------------------------------ |
-| `pnpm format`        | Fixes the formatting                                                     |
-| `pnpm check`         | Builds, lints, type-checks and runs every test                           |
-| `pnpm test:template` | Creates a project from the packed packages and sends an error through it |
-| `pnpm changeset`     | Describes a change that users will notice; commit the file it creates    |
+| Command              | What it does                                                                              |
+| -------------------- | ----------------------------------------------------------------------------------------- |
+| `pnpm format`        | Fixes the formatting                                                                      |
+| `pnpm check`         | Builds, lints, type-checks and runs every test                                            |
+| `pnpm site`          | Rebuilds the documentation site in `docs/` from the guides and READMEs; commit the result |
+| `pnpm test:template` | Creates a project from the packed packages and sends an error through it                  |
+| `pnpm changeset`     | Describes a change that users will notice; commit the file it creates                     |
 
 - Keep a pull request to one subject, and add a test for what you change.
 - A new storage or queue adapter has to pass the shared tests in [bugtrail-testkit](packages/testkit).

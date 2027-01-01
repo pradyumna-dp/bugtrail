@@ -38,6 +38,7 @@ npx bugtrail issues --remote                         # what is broken right now
 
 ```sh
 npx bugtrail key create --name android --android-app com.example.shop --remote
+npx bugtrail key create --type read --name report --expires 30 --remote  # for 30 days
 npx bugtrail sourcemaps upload ../my-app/dist --release 1.0.0 --remote
 npx bugtrail mappings upload mapping.txt --release 1.0.0 --remote
 npx bugtrail init                                    # add Bugtrail to an existing Worker, on /bugtrail

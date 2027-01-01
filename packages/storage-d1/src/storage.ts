@@ -19,6 +19,7 @@ import {
   type Usage,
 } from 'bugtrail-core';
 import { accountStorage } from './accounts.js';
+import { alertStorage } from './alerts.js';
 import { insightStorage } from './insights.js';
 import { missingMigrations } from './migrate.js';
 import { sourceMapStorage } from './source-maps.js';
@@ -26,7 +27,7 @@ import { statusStorage } from './statuses.js';
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
-const LIMIT_COLUMNS = 'max_events_per_day, event_days, sample_percent';
+const LIMIT_COLUMNS = 'max_events_per_day, event_days, sample_percent, store_user_id, store_ip';
 
 /** The events of project ?1 that an EventFilter, given as ?2 to ?6, picks. */
 const MATCHING = `project_id = ?1
@@ -49,11 +50,15 @@ interface LimitsRow {
   max_events_per_day: number | null;
   event_days: number | null;
   sample_percent: number | null;
+  store_user_id: number | null;
+  store_ip: number | null;
 }
 const toLimits = (row: LimitsRow): ProjectLimits => ({
   ...(row.max_events_per_day !== null && { maxEventsPerDay: row.max_events_per_day }),
   ...(row.event_days !== null && { eventDays: row.event_days }),
   ...(row.sample_percent !== null && { samplePercent: row.sample_percent }),
+  ...(row.store_user_id !== null && { storeUserId: row.store_user_id === 1 }),
+  ...(row.store_ip !== null && { storeIp: row.store_ip === 1 }),
 });
 
 interface ProjectRow {
@@ -91,6 +96,7 @@ interface IssueRow {
   first_seen: number;
   last_seen: number;
   event_count: number;
+  user_count: number;
 }
 
 interface EventRow {
@@ -144,6 +150,7 @@ const toIssue = (row: IssueRow): Issue => ({
   firstSeen: row.first_seen,
   lastSeen: row.last_seen,
   eventCount: row.event_count,
+  userCount: row.user_count,
 });
 
 const toEvent = (row: EventRow): StoredEvent => ({
@@ -190,6 +197,7 @@ export function d1Storage(db: D1Database): StorageAdapter {
     ...statusStorage(db),
     ...insightStorage(db),
     ...sourceMapStorage(db),
+    ...alertStorage(db),
 
     async checkSchema() {
       const missing = await missingMigrations(db);
@@ -287,7 +295,7 @@ export function d1Storage(db: D1Database): StorageAdapter {
       return meta.changes > 0;
     },
 
-    async recordEvent({ issue, event, contentHash, repeatWindowMs, maxEventsPerDay }) {
+    async recordEvent({ issue, event, person, contentHash, repeatWindowMs, maxEventsPerDay }) {
       const { projectId, id, occurredAt, receivedAt, payload } = event;
       const day = Math.floor(receivedAt / DAY_MS);
       // Every statement below starts with these parameters, as ?1 to ?6.
@@ -354,6 +362,8 @@ export function d1Storage(db: D1Database): StorageAdapter {
           .prepare(
             `UPDATE bugtrail_issues SET
                event_count = event_count + 1,
+               user_count = user_count + (?10 IS NOT NULL AND NOT EXISTS (
+                 SELECT 1 FROM bugtrail_issue_users WHERE issue_id = ?7 AND person = ?10)),
                first_release = CASE WHEN ?9 < first_seen THEN coalesce(?8, first_release)
                  ELSE coalesce(first_release, ?8) END,
                last_release = CASE WHEN ?9 >= last_seen THEN coalesce(?8, last_release)
@@ -362,7 +372,14 @@ export function d1Storage(db: D1Database): StorageAdapter {
                last_seen = max(last_seen, ?9)
              WHERE id = ?7 AND ${admitted}`,
           )
-          .bind(...common, issue.id, payload.release ?? null, occurredAt),
+          .bind(...common, issue.id, payload.release ?? null, occurredAt, person),
+        // After counting, which looks whether the person is new.
+        db
+          .prepare(
+            `INSERT INTO bugtrail_issue_users (issue_id, person)
+             SELECT ?7, ?8 WHERE ?8 IS NOT NULL AND ${admitted} ON CONFLICT DO NOTHING`,
+          )
+          .bind(...common, issue.id, person),
         db
           .prepare(
             `INSERT INTO bugtrail_issue_facets (issue_id, kind, value, project_id, first_seen)
@@ -414,7 +431,7 @@ export function d1Storage(db: D1Database): StorageAdapter {
           .bind(issue.id, payload.release ?? null),
       ]);
 
-      const [before, stored, repeated] = results;
+      const [before, stored, repeated, created] = results;
       const known = before?.results[0];
       const result = !known?.project
         ? 'no_project'
@@ -427,7 +444,8 @@ export function d1Storage(db: D1Database): StorageAdapter {
               : known?.repeat
                 ? 'over_repeat_quota'
                 : 'over_quota';
-      return { result, issue: results.at(-1)?.results[0] ?? null };
+      const isNew = (created?.meta.changes ?? 0) > 0;
+      return { result, issue: results.at(-1)?.results[0] ?? null, isNew };
     },
 
     async addDropped(projectId, day, count) {
@@ -469,13 +487,22 @@ export function d1Storage(db: D1Database): StorageAdapter {
       return row && toLimits(row);
     },
 
-    async setProjectLimits(projectId, { maxEventsPerDay, eventDays, samplePercent }) {
+    async setProjectLimits(projectId, own) {
+      const flag = (value: boolean | undefined) => (value === undefined ? null : Number(value));
       await db
         .prepare(
-          `UPDATE bugtrail_projects SET max_events_per_day = ?, event_days = ?, sample_percent = ?
+          `UPDATE bugtrail_projects SET max_events_per_day = ?, event_days = ?, sample_percent = ?,
+             store_user_id = ?, store_ip = ?
            WHERE id = ?`,
         )
-        .bind(maxEventsPerDay ?? null, eventDays ?? null, samplePercent ?? null, projectId)
+        .bind(
+          own.maxEventsPerDay ?? null,
+          own.eventDays ?? null,
+          own.samplePercent ?? null,
+          flag(own.storeUserId),
+          flag(own.storeIp),
+          projectId,
+        )
         .run();
     },
 
@@ -483,7 +510,8 @@ export function d1Storage(db: D1Database): StorageAdapter {
       const { results } = await db
         .prepare(
           `SELECT id, ${LIMIT_COLUMNS} FROM bugtrail_projects
-           WHERE coalesce(max_events_per_day, event_days, sample_percent) IS NOT NULL`,
+           WHERE coalesce(max_events_per_day, event_days, sample_percent, store_user_id, store_ip)
+             IS NOT NULL`,
         )
         .all<LimitsRow & { id: string }>();
       return results.map((row) => ({ projectId: row.id, ...toLimits(row) }));
@@ -521,9 +549,13 @@ export function d1Storage(db: D1Database): StorageAdapter {
         run(`DELETE FROM bugtrail_counts
              WHERE scope >= 'project:' || ?1 || ':' AND scope < 'project:' || ?1 || ';'`),
         run('DELETE FROM bugtrail_issue_facets WHERE project_id = ?1'),
+        run(`DELETE FROM bugtrail_issue_users WHERE issue_id IN (${issues})`),
         run('DELETE FROM bugtrail_issues WHERE project_id = ?1'),
         run('DELETE FROM bugtrail_repeats WHERE project_id = ?1'),
         run('DELETE FROM bugtrail_usage WHERE project_id = ?1'),
+        run('DELETE FROM bugtrail_lost WHERE project_id = ?1'),
+        run('DELETE FROM bugtrail_alert_channels WHERE project_id = ?1'),
+        run('DELETE FROM bugtrail_alert_counts WHERE project_id = ?1'),
         run('DELETE FROM bugtrail_statuses WHERE project_id = ?1'),
         run(`DELETE FROM bugtrail_source_map_parts WHERE map_id IN
                (SELECT id FROM bugtrail_source_maps WHERE project_id = ?1)`),
@@ -562,7 +594,7 @@ export function d1Storage(db: D1Database): StorageAdapter {
         (SELECT 1 FROM bugtrail_events e WHERE e.issue_id = value)`;
       const run = (sql: string) => db.prepare(sql).bind(issues);
       const rows = JSON.stringify(results.map((match) => match.row));
-      const [, events, , , , , removed] = await db.batch([
+      const [, events, , , , , , removed] = await db.batch([
         // While the events are still there to count.
         db
           .prepare(
@@ -580,11 +612,30 @@ export function d1Storage(db: D1Database): StorageAdapter {
              WHERE id IN (${listed})`),
         run(`DELETE FROM bugtrail_status_changes WHERE issue_id IN (${emptied})`),
         run(`DELETE FROM bugtrail_issue_facets WHERE issue_id IN (${emptied})`),
+        run(`DELETE FROM bugtrail_issue_users WHERE issue_id IN (${emptied})`),
         run(`DELETE FROM bugtrail_counts
              WHERE scope IN (SELECT 'issue:' || value FROM (${emptied}))`),
         run(`DELETE FROM bugtrail_issues WHERE id IN (${emptied})`),
       ]);
       return { events: events?.meta.changes ?? 0, issues: removed?.meta.changes ?? 0, done };
+    },
+
+    async forgetPerson(projectId, person) {
+      const affected = `SELECT i.id FROM bugtrail_issues i
+        JOIN bugtrail_issue_users u ON u.issue_id = i.id AND u.person = ?2
+        WHERE i.project_id = ?1`;
+      await db.batch([
+        db
+          .prepare(
+            `UPDATE bugtrail_issues SET user_count = user_count - 1 WHERE id IN (${affected})`,
+          )
+          .bind(projectId, person),
+        db
+          .prepare(
+            `DELETE FROM bugtrail_issue_users WHERE person = ?2 AND issue_id IN (${affected})`,
+          )
+          .bind(projectId, person),
+      ]);
     },
 
     async deleteExpired({ now, eventsBefore, issuesBefore, limit }) {
@@ -598,7 +649,7 @@ export function d1Storage(db: D1Database): StorageAdapter {
           .prepare(`DELETE FROM ${table} WHERE ${column} IN (${expired})`)
           .bind(issuesBefore, limit);
 
-      const [events, , , , issues] = await db.batch([
+      const [events, , , , , issues] = await db.batch([
         // Each project has its own age limit, or the one of the install.
         db
           .prepare(
@@ -611,6 +662,7 @@ export function d1Storage(db: D1Database): StorageAdapter {
           .bind(now, eventsBefore, limit),
         deleteExpiredFrom('bugtrail_status_changes', 'issue_id'),
         deleteExpiredFrom('bugtrail_issue_facets', 'issue_id'),
+        deleteExpiredFrom('bugtrail_issue_users', 'issue_id'),
         db
           .prepare(
             `DELETE FROM bugtrail_counts

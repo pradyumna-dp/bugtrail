@@ -116,6 +116,34 @@ describe('R8 mappings', () => {
     });
   });
 
+  it('splits a large mapping into small parts that each hold whole classes', async () => {
+    const classes = Array.from(
+      { length: 500 },
+      (_, i) => `com.example.Class${i} -> a.c${i}:\n    1:2:void run():8:9 -> a\n`,
+    );
+    const parts = await encodeR8Mapping(classes.join(''));
+    expect(parts.length).toBeGreaterThan(3);
+    // Sorted by hash, which is how storage finds the part of a class.
+    const lines = parts.map((part) => part.line);
+    expect(lines).toEqual([...lines].sort((a, b) => a - b));
+    const storage = {
+      findSourceMapParts: async ({ positions }: { positions: { line: number }[] }) =>
+        positions.map(({ line }) => parts.filter((part) => part.line <= line).at(-1)?.data ?? null),
+    } as unknown as StorageAdapter;
+    const error = {
+      type: 'E',
+      message: '',
+      frames: Array.from({ length: 50 }, (_, i) => frame(`a.c${i * 9}.a`, 2)),
+    };
+    const event = { platform: 'android', release: '1', error } as BugtrailEvent;
+    for (let time = 0; time < 2; time++) {
+      const translated = await translateEvent(event, 'p', storage);
+      expect(translated.error.frames?.map((f) => f.function)).toEqual(
+        Array.from({ length: 50 }, (_, i) => `com.example.Class${i * 9}.run`),
+      );
+    }
+  });
+
   it('refuses a file that is no mapping', async () => {
     await expect(encodeR8Mapping('hello')).rejects.toThrow('not an R8 mapping');
   });

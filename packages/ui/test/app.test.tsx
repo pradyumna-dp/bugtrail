@@ -29,6 +29,7 @@ const issue = {
   firstSeen: '2026-01-01T00:00:00Z',
   lastSeen: '2026-01-01T00:00:00Z',
   eventCount: 1284903,
+  userCount: 2041,
   trend: Array(14).fill(1),
 };
 const status = (id: string, label: string) => ({
@@ -83,7 +84,9 @@ async function open(hash: string, answers: Answers = {}) {
 /** Lets answers arrive and React show them. */
 const settle = (ms = 20) => act(() => new Promise((resolve) => setTimeout(resolve, ms)));
 const button = (text: string) => {
-  const found = [...container.querySelectorAll('button')].find((b) => b.textContent === text);
+  const found = [...container.querySelectorAll('button')].find(
+    (b) => b.textContent?.trim() === text,
+  );
   if (!found) throw new Error(`No button "${text}" in: ${container.textContent}`);
   return found;
 };
@@ -109,6 +112,19 @@ it('shows the login page to someone who is not logged in', async () => {
     Response.json({ error: { code: 'not_logged_in', message: '' } }, { status: 401 });
   await open('', { 'GET auth/me': denied });
   expect(container.querySelector('h1')?.textContent).toBe('Log in');
+});
+
+it('shows the password only when asked to', async () => {
+  const denied = () =>
+    Response.json({ error: { code: 'not_logged_in', message: '' } }, { status: 401 });
+  await open('', { 'GET auth/me': denied });
+  const box = container.querySelector('[autocomplete="current-password"]') as HTMLInputElement;
+  const toggle = () => container.querySelector('.bt-password button') as HTMLButtonElement;
+  expect(box.type).toBe('password');
+  await click(toggle());
+  expect([box.type, toggle().getAttribute('aria-label')]).toEqual(['text', 'Hide password']);
+  await click(toggle());
+  expect(box.type).toBe('password');
 });
 
 it('returns to the login page when the session ends', async () => {
@@ -242,6 +258,7 @@ const key = {
   permissions: null,
   projectIds: ['p1'],
   createdAt: 0,
+  expiresAt: null,
   revokedAt: null,
 };
 const nothingYet: Answers = {
@@ -266,6 +283,102 @@ it('shows the setup code again for a key made earlier', async () => {
   expect(container.textContent).not.toContain('bt_ingest_old');
 });
 
+it('asks before a project keeps IP addresses', async () => {
+  const saved: unknown[] = [];
+  await open('#/p/p1/settings/privacy', {
+    'GET projects/p1/privacy': { storeUserId: true, storeIp: false },
+    'PUT projects/p1/privacy': (body: unknown) => {
+      saved.push(body);
+      return body;
+    },
+  });
+  expect(container.textContent).toContain('This is not legal advice');
+  await act(async () =>
+    container.querySelector<HTMLInputElement>('input[aria-label="Keep IP addresses"]')?.click(),
+  );
+  await click(button('Save'));
+  expect(saved).toEqual([]);
+  expect(container.textContent).toContain('Following the privacy laws');
+  await click(button('Keep them'));
+  expect(saved).toEqual([{ storeUserId: true, storeIp: true }]);
+});
+
+it('points out keys that stop working soon or already did', async () => {
+  const day = 86_400_000;
+  const ending = (id: string, days: number) => ({
+    ...key,
+    id,
+    name: id,
+    // Half a day more, so that the text does not depend on the time the test takes.
+    expiresAt: Date.now() + (days + 0.5) * day,
+  });
+  const items = [ending('far', 40), ending('soon', 5), ending('gone', -4)];
+  await open('#/p/p1/settings/keys', { 'GET projects/p1/keys': { items } });
+  const bold = [...container.querySelectorAll('li b')].map((b) => b.textContent);
+  expect(container.textContent).toContain('stops working in 40 days');
+  expect(bold).toContain(' · stops working in 5 days');
+  expect(bold).toContain(' · expired 3 d ago');
+
+  await open('#/p/p1/setup', { ...nothingYet, 'GET projects/p1/keys': { items: [items[2]] } });
+  expect(container.textContent).toContain('Create a key');
+});
+
+it('adds an email alert, and says what is stored and what is sent', async () => {
+  const alerts = { items: [], canStore: true, canEmail: true, maxPerHour: 10 };
+  const channel = { id: 'c1', kind: 'email', name: 'me', hint: 'a@b.co through smtp.b.co' };
+  await open('#/p/p1/settings/alerts', {
+    'GET projects/p1/alerts': alerts,
+    'POST projects/p1/alerts': { ...channel, signingSecret: null },
+  });
+  expect(container.textContent).toContain('stored encrypted in your database');
+  expect(container.textContent).toContain('It never holds user IDs, IP addresses');
+  const set = async (element: Element | null, value: string) => {
+    const type = element instanceof HTMLSelectElement ? HTMLSelectElement : HTMLInputElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(type.prototype, 'value')?.set?.call(element, value);
+      element?.dispatchEvent(new Event('input', { bubbles: true }));
+      element?.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  };
+  await set(container.querySelector('form select'), 'email');
+  expect(container.textContent).toContain('create an app password');
+  const boxes = [...container.querySelectorAll('form input:not([type=checkbox])')];
+  const values = ['me', 'smtp.b.co', '587', 'x@b.co', 'pw'];
+  for (const [i, value] of values.entries()) await set(boxes[i] ?? null, value);
+  expect((boxes[4] as HTMLInputElement).type).toBe('password');
+  // The sender follows the login.
+  expect((boxes[5] as HTMLInputElement).value).toBe('x@b.co');
+  const address = (n: number) => container.querySelector(`[aria-label="Email address ${n}"]`);
+  await set(address(1), 'a@b.co');
+  for (let i = 0; i < 4; i++) await click(button('Add another address'));
+  expect(container.textContent).toContain('That is the most for one channel');
+  await set(address(2), 'c@b.co');
+  for (const n of [5, 4, 3]) {
+    await click(container.querySelector(`[aria-label="Remove address ${n}"]`) as HTMLElement);
+  }
+  await click(button('Add channel'));
+  expect(requests.find(({ method }) => method === 'POST')?.body).toEqual({
+    kind: 'email',
+    name: 'me',
+    includeMessage: true,
+    target: {
+      host: 'smtp.b.co',
+      port: 587,
+      username: 'x@b.co',
+      password: 'pw',
+      from: 'x@b.co',
+      to: ['a@b.co', 'c@b.co'],
+    },
+  });
+});
+
+it('explains how to get an encryption key when there is none', async () => {
+  const alerts = { items: [], canStore: false, canEmail: true, maxPerHour: 10 };
+  await open('#/p/p1/settings/alerts', { 'GET projects/p1/alerts': alerts });
+  expect(container.textContent).toContain('npx bugtrail secret --remote');
+  expect(container.textContent).not.toContain('Send to');
+});
+
 it('says so when an older version did not keep the key', async () => {
   await open('#/p/p1/setup', {
     ...nothingYet,
@@ -282,6 +395,8 @@ it('has setup code for each platform, and warns when a key cannot work there', a
   });
   expect(container.textContent).toContain('npm install bugtrail-sdk-web');
   expect(container.textContent).toContain('only works on pages at https://a.co');
+  // The prompt for an agent says it too, so that it asks for a second key for a server.
+  expect(container.textContent).toContain('only works in a browser, on https://a.co');
   expect(container.textContent).toContain('(optional)');
   expect(container.textContent).toContain(
     'sourcemaps upload ../your-app/dist --release 1.0.0 --project p1',
@@ -333,6 +448,32 @@ it.each([
   else expect(container.textContent).not.toContain('% full');
 });
 
+it('says which apps gave up on errors', async () => {
+  const today = {
+    maxEventsPerDay: 5000,
+    stored: 0,
+    repeated: 0,
+    dropped: 0,
+    sampled: 0,
+    failingAlerts: 0,
+  };
+  await open('#/health', {
+    'GET health': {
+      usesQueue: false,
+      lastMaintenance: null,
+      failures: [],
+      database: { bytes: 1000, maxBytes: 500_000_000, whenFull: 'delete-oldest' },
+      projects: [
+        { id: 'p1', name: 'Shop', ...today, lost: [{ platform: 'web', count: 1200 }] },
+        { id: 'p2', name: 'Quiet', ...today, lost: [] },
+      ],
+    },
+  });
+  expect(container.textContent).toContain('Something needs a look');
+  expect(container.textContent).toContain('Shop: 1,200 from Web. The apps gave up');
+  expect(container.textContent).not.toContain('Quiet:');
+});
+
 it('saves the limits of a project and deletes it after its name', async () => {
   const limits = {
     limits: { maxEventsPerDay: null, eventDays: 7, samplePercent: null },
@@ -349,6 +490,17 @@ it('saves the limits of a project and deletes it after its name', async () => {
   expect(requests.find((r) => r.method === 'PUT')?.body).toEqual(limits.limits);
 
   await click(button('Delete project'));
+  // Nothing happens until the name of the project is typed.
+  expect(button('Delete for good').disabled).toBe(true);
+  const name = container.querySelector(
+    '[aria-label="Name of the project to delete"]',
+  ) as HTMLInputElement;
+  const heading = container.querySelector('dialog h2')?.textContent ?? '';
+  await act(async () => {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+    setter?.call(name, heading.replace(/^Delete “|”\?$/g, ''));
+    name.dispatchEvent(new Event('input', { bubbles: true }));
+  });
   await click(button('Delete for good'));
   expect(requests.filter((r) => r.method === 'DELETE')).toHaveLength(2);
   expect(window.location.hash).toBe('#/projects');

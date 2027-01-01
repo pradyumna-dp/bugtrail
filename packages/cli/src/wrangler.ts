@@ -12,14 +12,17 @@ export interface WranglerResult {
 
 /** Runs the project's own wrangler, which uses the Cloudflare login of whoever runs it. */
 export interface Wrangler {
-  /** Keeps the output for the caller to read. */
-  capture(args: string[]): Promise<WranglerResult>;
+  /** Keeps the output for the caller to read. `input` is typed in, so it shows in no process list. */
+  capture(args: string[], input?: string): Promise<WranglerResult>;
   /** Deploys, showing wrangler's output, and returns the Worker's address if it has one. */
   deploy(): Promise<string | undefined>;
 }
 
 export function projectWrangler(cwd: string): Wrangler {
-  function start(args: string[], options: { show: boolean; env?: Record<string, string> }) {
+  function start(
+    args: string[],
+    options: { show: boolean; env?: Record<string, string>; input?: string | undefined },
+  ) {
     let manifest: string;
     try {
       manifest = createRequire(join(cwd, 'package.json')).resolve('wrangler/package.json');
@@ -34,8 +37,13 @@ export function projectWrangler(cwd: string): Wrangler {
       const child = spawn(process.execPath, [bin, ...args], {
         cwd,
         env: { ...process.env, ...options.env },
-        stdio: ['inherit', options.show ? 'inherit' : 'pipe', options.show ? 'inherit' : 'pipe'],
+        stdio: [
+          options.input === undefined ? 'inherit' : 'pipe',
+          options.show ? 'inherit' : 'pipe',
+          options.show ? 'inherit' : 'pipe',
+        ],
       });
+      child.stdin?.end(options.input);
       let stdout = '';
       let stderr = '';
       child.stdout?.setEncoding('utf8').on('data', (chunk: string) => {
@@ -50,7 +58,7 @@ export function projectWrangler(cwd: string): Wrangler {
   }
 
   return {
-    capture: (args) => start(args, { show: false }),
+    capture: (args, input) => start(args, { show: false, input }),
     async deploy() {
       const folder = mkdtempSync(join(tmpdir(), 'bugtrail-'));
       const output = join(folder, 'output.ndjson');

@@ -20,7 +20,6 @@ what their stack traces name. A source map says which line of your code each pie
 | Cloudflare Workers               | [Upload source maps](#cloudflare-workers)                                             |
 | Android, built with R8           | [Upload the mapping](../jvm/bugtrail-android/README.md#readable-stack-traces-with-r8) |
 | Node                             | Nothing to upload. Start it with `node --enable-source-maps`                          |
-| Android, minified with R8        | Not supported yet                                                                     |
 
 You can start at any time, for one app or only some of its releases, and stop again.
 

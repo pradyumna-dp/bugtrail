@@ -34,6 +34,26 @@ function retryDelay(attempts: number): number {
   return Math.min(30 * 2 ** (attempts - 1), 3600);
 }
 
+/** Made by "bugtrail deploy". Encrypts the addresses and passwords of alert channels. */
+const SECRET = 'BUGTRAIL_SECRET';
+
+/** Fills in what alerts need, so that an existing config gets them without a change. */
+function withAlerts(config: BugtrailConfig, env: object): BugtrailConfig {
+  const secret = (env as Record<string, unknown>)[SECRET];
+  return {
+    ...config,
+    alerts: {
+      ...(typeof secret === 'string' && secret && { encryptionSecret: secret }),
+      connect: async (address, options) => {
+        // Loaded when needed, because only Workers have it.
+        const { connect } = await import('cloudflare:sockets');
+        return connect(address, options);
+      },
+      ...config.alerts,
+    },
+  };
+}
+
 /**
  * Runs Bugtrail as a Worker. Bindings such as D1 only exist on `env`, so the config is a function
  * of it; the function runs once per isolate, not once per request.
@@ -45,7 +65,7 @@ export function createWorker<Env extends object>(
   function instance(env: Env): Bugtrail {
     let bugtrail = instances.get(env);
     if (!bugtrail) {
-      bugtrail = createBugtrail(configure(env));
+      bugtrail = createBugtrail(withAlerts(configure(env), env));
       instances.set(env, bugtrail);
     }
     return bugtrail;
@@ -56,6 +76,8 @@ export function createWorker<Env extends object>(
       // Wrapped, because waitUntil fails when called without its own context as `this`.
       return instance(env).fetch(request, {
         waitUntil: (promise) => context.waitUntil(promise),
+        // Cloudflare sets this itself, whatever the sender put there.
+        clientIp: request.headers.get('cf-connecting-ip') ?? undefined,
       });
     },
     async queue(batch, env) {

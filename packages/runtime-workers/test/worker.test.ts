@@ -23,6 +23,7 @@ it('ingests in the background and reads the issue back from D1', async () => {
   const configure = vi.fn(({ DB }: typeof env) => ({ storage: d1Storage(DB) }));
   const worker = createWorker(configure);
   const context = createExecutionContext();
+  await storage.setProjectLimits(project.id, { storeIp: true });
   const event = {
     eventId: crypto.randomUUID(),
     timestamp: new Date().toISOString(),
@@ -32,7 +33,7 @@ it('ingests in the background and reads the issue back from D1', async () => {
   const response = await worker.fetch(
     new Request(`${URL_BASE}/api/v1/events`, {
       method: 'POST',
-      headers: { 'x-bugtrail-key': ingest.key },
+      headers: { 'x-bugtrail-key': ingest.key, 'cf-connecting-ip': '203.0.113.7' },
       body: JSON.stringify({ events: [event] }),
     }),
     env,
@@ -50,6 +51,7 @@ it('ingests in the background and reads the issue back from D1', async () => {
   );
   expect(await issues.json()).toMatchObject({ items: [{ type: 'TypeError', eventCount: 1 }] });
   expect(configure).toHaveBeenCalledOnce();
+  expect((await storage.getEvent(event.eventId, 'all'))?.payload.ip).toBe('203.0.113.7');
 });
 
 it('limits a key with the Workers rate limiter', async () => {
@@ -80,6 +82,7 @@ it('deletes expired data on its schedule', async () => {
   const error = { type: 'Error', message: 'old' };
   await storage.recordEvent({
     contentHash: null,
+    person: null,
     repeatWindowMs: 0,
     issue: { id: 'old-issue', fingerprint: 'old', culprit: null, ...error },
     event: {

@@ -23,6 +23,33 @@ it('lets the app change or drop an event', async () => {
   expect(sent()).toMatchObject([{ error: { message: 'real' }, tags: { checked: 'yes' } }]);
 });
 
+it('says with the next event that arrives how many were lost', async () => {
+  const bodies = () => server.mock.calls.map(([, init]) => JSON.parse(String(init.body)));
+  const refuse = async () => new Response('{}', { status: 401 });
+  server.mockImplementationOnce(refuse).mockImplementationOnce(refuse);
+  const reporter = start({ key: 'lost' });
+  for (const message of ['a', 'b']) reporter.capture(new Error(message));
+  await reporter.flush();
+  // Another client for the same place, as in the next request to a Worker.
+  const next = start({ key: 'lost' });
+  for (const message of ['c', 'd']) next.capture(new Error(message));
+  start({ key: 'other' }).capture(new Error('e'));
+  await next.flush();
+  expect(bodies()).toHaveLength(5);
+  const reports = bodies().filter((body) => body.dropped);
+  expect(reports.map((body) => body.events[0].error.message)).toEqual(['b', 'c']);
+  expect(reports[1].dropped).toEqual({ count: 2, since: expect.stringMatching(/Z$/) });
+});
+
+it('counts events that do not fit in the queue as lost', async () => {
+  const reporter = start({ key: 'full' });
+  for (let i = 0; i < 40; i++) reporter.capture(new Error(String(i)));
+  await reporter.flush();
+  const reports = server.mock.calls.map(([, init]) => JSON.parse(String(init.body)).dropped);
+  // One left the queue at once, and 30 waited.
+  expect(reports.filter(Boolean).reduce((sum, { count }) => sum + count, 0)).toBe(9);
+});
+
 it('survives a beforeSend that throws', () => {
   const reporter = start({
     beforeSend: () => {

@@ -3,6 +3,7 @@ import { ROLES, type User } from './account-storage.js';
 import { inviteUser, normalizeEmail, renewInvitation } from './accounts.js';
 import { createKey, createProject, isOrigin, isPackageName } from './admin.js';
 import { HttpError, json } from './http.js';
+import { personOf } from './people.js';
 import {
   audit,
   type Call,
@@ -23,6 +24,11 @@ const limitsBody = z.object({
   maxEventsPerDay: z.int().positive().max(1_000_000_000).nullable(),
   eventDays: z.int().positive().max(3650).nullable(),
   samplePercent: z.int().min(1).max(100).nullable(),
+});
+const privacyBody = z.object({ storeUserId: z.boolean(), storeIp: z.boolean() });
+const privacyView = ({ storeUserId = true, storeIp = false }: ProjectLimits) => ({
+  storeUserId,
+  storeIp,
 });
 const id = z.string().trim().min(1).max(200);
 /** Which events to find or delete. Dates alone would pick everyone's. */
@@ -81,7 +87,13 @@ const keyBody = z.object({
     .array(z.string().refine(isPackageName, 'must be a package name, such as com.example.shop'))
     .max(50)
     .optional(),
+  /** Without it, the key works until it is revoked. */
+  expiresAt: z.iso
+    .datetime()
+    .refine((time) => isLater(time), 'must be in the future')
+    .nullish(),
 });
+const isLater = (time: string) => Date.parse(time) > Date.now();
 const memberBody = z.object({ email: z.email().max(200), role });
 const roleBody = z.object({ role });
 
@@ -147,11 +159,44 @@ export const settingsRoutes: Route[] = [
         Object.entries(body).filter(([, value]) => value !== null),
       ) as ProjectLimits;
       const { storage } = call.config;
-      if (!(await storage.getProjectLimits(id))) throw notFound();
-      await storage.setProjectLimits(id, own);
+      const before = await storage.getProjectLimits(id);
+      if (!before) throw notFound();
+      const { storeUserId, storeIp } = before;
+      await storage.setProjectLimits(id, {
+        ...own,
+        ...(storeUserId !== undefined && { storeUserId }),
+        ...(storeIp !== undefined && { storeIp }),
+      });
       const detail = Object.entries(own).map(([setting, value]) => `${setting} ${value}`);
       await audit(call, 'project.limits', id, detail.join(', ') || 'back to the defaults');
       return json(limitsView(call, own));
+    },
+  ],
+  [
+    'GET',
+    'projects/:id/privacy',
+    async (call) => {
+      const [id = ''] = call.params;
+      requireRole(call, id, 'admin');
+      const own = await call.config.storage.getProjectLimits(id);
+      if (!own) throw notFound();
+      return json(privacyView(own));
+    },
+  ],
+  [
+    'PUT',
+    'projects/:id/privacy',
+    async (call) => {
+      const [id = ''] = call.params;
+      requireRole(call, id, 'admin');
+      const body = await readBody(call.request, privacyBody);
+      const { storage } = call.config;
+      const own = await storage.getProjectLimits(id);
+      if (!own) throw notFound();
+      await storage.setProjectLimits(id, { ...own, ...body });
+      const detail = `user IDs ${body.storeUserId ? 'on' : 'off'}, IP addresses ${body.storeIp ? 'on' : 'off'}`;
+      await audit(call, 'project.privacy', id, detail);
+      return json(body);
     },
   ],
   [
@@ -198,6 +243,11 @@ export const settingsRoutes: Route[] = [
         total.issues += deleted.issues;
         total.done = deleted.done;
       }
+      const person = await personOf(id, filter);
+      // With dates, the person may have events that stay.
+      if (person && total.done && filter.from === undefined && filter.to === undefined) {
+        await call.config.storage.forgetPerson(id, person);
+      }
       if (total.events > 0) {
         // Never the ID or the text itself: that is what was asked to be forgotten.
         const by = filter.userId ? 'user ID' : filter.installId ? 'install ID' : 'text';
@@ -228,7 +278,7 @@ export const settingsRoutes: Route[] = [
     async (call) => {
       const [id = ''] = call.params;
       requireRole(call, id, 'admin');
-      const { allowedOrigins, allowedApps, permissions, ...body } = await readBody(
+      const { allowedOrigins, allowedApps, permissions, expiresAt, ...body } = await readBody(
         call.request,
         keyBody,
       );
@@ -240,8 +290,10 @@ export const settingsRoutes: Route[] = [
         ...(body.type === 'ingest' && allowedOrigins?.length && { allowedOrigins }),
         ...(body.type === 'ingest' && allowedApps?.length && { allowedApps }),
         ...(body.type === 'agent' && permissions && { permissions }),
+        ...(expiresAt && { expiresAt: Date.parse(expiresAt) }),
       });
-      await audit(call, 'key.create', id, `${record.type} key "${record.name}"`);
+      const until = expiresAt ? `, until ${expiresAt.slice(0, 10)}` : '';
+      await audit(call, 'key.create', id, `${record.type} key "${record.name}"${until}`);
       const { hash: _hash, ...view } = record;
       return json({ ...view, key }, 201);
     },

@@ -9,8 +9,13 @@ import type { StorageAdapter } from './storage.js';
 
 /** The name the mapping of a release is stored under, next to its source maps. */
 export const R8_FILE = 'mapping.txt';
-/** About this much text goes into one part, before it is compressed. */
-const PART_SIZE = 200_000;
+/**
+ * About this much text goes into one part, before it is compressed. Small, because translating a
+ * class unpacks its whole part, and the free plan of Cloudflare Workers allows little CPU time.
+ */
+const PART_SIZE = 8_000;
+/** Unpacked parts kept for the next crash, which usually comes from the same classes. */
+const KEPT_PARTS = 200;
 /** Frames that are looked up. Any after these stay as they are. */
 const MAX_FRAMES = 50;
 
@@ -31,6 +36,19 @@ type ClassEntry = [name: string, methods: Record<string, Method[]>];
 interface Part {
   files: string[];
   classes: Record<string, ClassEntry>;
+}
+
+const unpacked = new Map<string, Part>();
+
+/** A part by its stored text, so that nothing has to be forgotten when a mapping changes. */
+async function unpack(data: string): Promise<Part> {
+  let part = unpacked.get(data);
+  if (part) unpacked.delete(data);
+  else part = JSON.parse(await decompress(data)) as Part;
+  // Put back at the end, so the one unused the longest is first to go.
+  unpacked.set(data, part);
+  if (unpacked.size > KEPT_PARTS) unpacked.delete(unpacked.keys().next().value as string);
+  return part;
 }
 
 const CLASS_LINE = /^([^\s#]\S*) -> (\S+):\s*$/;
@@ -201,7 +219,7 @@ export async function translateR8(
   for (const [i, name] of names.entries()) {
     const data = found[i];
     if (!data) continue;
-    const pending = parts.get(data) ?? decompress(data).then((text) => JSON.parse(text) as Part);
+    const pending = parts.get(data) ?? unpack(data);
     parts.set(data, pending);
     const part = await pending;
     const entry = Object.hasOwn(part.classes, name) ? part.classes[name] : undefined;

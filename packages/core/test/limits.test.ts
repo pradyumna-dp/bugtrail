@@ -48,6 +48,93 @@ function start(config: Partial<BugtrailConfig> = {}) {
     );
   return { app, send };
 }
+it('counts what an app says it lost, within reason', async () => {
+  const { app } = start();
+  const send = (dropped: unknown) =>
+    app.fetch(
+      new Request(`${BASE}/events`, {
+        method: 'POST',
+        headers: { 'x-bugtrail-key': key },
+        body: JSON.stringify({
+          events: [
+            {
+              eventId: crypto.randomUUID(),
+              timestamp: new Date().toISOString(),
+              platform: 'android',
+              error: { type: 'Error', message: 'boom' },
+            },
+          ],
+          dropped,
+        }),
+      }),
+    );
+  const today = Math.floor(NOON / 86_400_000);
+  const reports: [unknown, object | null][] = [
+    [
+      { count: 3, since: '2025-12-30T10:00:00Z' },
+      { day: today - 2, count: 3 },
+    ],
+    [
+      { count: 1e9, since: '1999-01-01T00:00:00Z' },
+      { day: today - 30, count: 10_000 },
+    ],
+    [
+      { count: 1, since: '2030-01-01T00:00:00Z' },
+      { day: today, count: 1 },
+    ],
+    [{ count: -1, since: 'yesterday' }, null],
+  ];
+  for (const [report, expected] of reports) {
+    memory.lost.length = 0;
+    expect((await send(report)).status).toBe(202);
+    expect(memory.lost).toEqual(expected ? [{ platform: 'android', ...expected }] : []);
+  }
+});
+
+describe('privacy', () => {
+  const sendAs = async (platform: string, settings = {}) => {
+    await memory.storage.setProjectLimits(projectId, settings);
+    const { app } = start();
+    const events = [
+      {
+        eventId: crypto.randomUUID(),
+        timestamp: new Date().toISOString(),
+        platform,
+        userId: 'user-7',
+        installId: 'aa11',
+        // Nobody can claim to come from somewhere else.
+        ip: '9.9.9.9',
+        error: { type: 'Error', message: 'boom' },
+      },
+    ];
+    const request = new Request(`${BASE}/events`, {
+      method: 'POST',
+      headers: { 'x-bugtrail-key': key },
+      body: JSON.stringify({ events }),
+    });
+    expect((await app.fetch(request, { clientIp: '203.0.113.7' })).status).toBe(202);
+    return memory.events.at(-1)?.payload;
+  };
+
+  it('keeps user IDs and no IP address unless the project says otherwise', async () => {
+    expect(await sendAs('web')).toMatchObject({ userId: 'user-7', installId: 'aa11' });
+    expect(memory.events[0]?.payload).not.toHaveProperty('ip');
+
+    const other = await sendAs('web', { storeUserId: false, storeIp: true });
+    expect(other).toMatchObject({ ip: '203.0.113.7', installId: 'aa11' });
+    expect(other).not.toHaveProperty('userId');
+    expect(await sendAs('node', { storeIp: true })).not.toHaveProperty('ip');
+  });
+
+  it('keeps no user ID while it cannot ask for the settings', async () => {
+    memory.storage.getProjectLimits = async () => {
+      throw new Error('database is down');
+    };
+    expect(await sendAs('web')).not.toHaveProperty('userId');
+    expect(onError).toHaveBeenCalled();
+  });
+});
+
 const errorCode = async (response: Response) =>
   ((await response.json()) as { error: { code: string } }).error.code;
 

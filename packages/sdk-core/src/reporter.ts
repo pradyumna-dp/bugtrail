@@ -37,9 +37,18 @@ export interface CaptureOptions {
   userId?: string;
 }
 
+/** What an SDK knows about an error that it caught by itself. */
+export interface CaptureDetails {
+  fallbackType?: string;
+  /** Frames at the top of the stack that belong to the SDK. */
+  skipFrames?: number;
+  /** The error that this one is reported in place of, so that it is not reported as well. */
+  insteadOf?: unknown;
+}
+
 export interface Reporter {
   /** Never throws. `fallbackType` names a thrown value that is not an Error. */
-  capture(thrown: unknown, options?: CaptureOptions & { fallbackType?: string }): void;
+  capture(thrown: unknown, options?: CaptureOptions & CaptureDetails): void;
   flush(timeoutMs?: number): Promise<void>;
 }
 
@@ -81,11 +90,17 @@ export function createReporter(options: ReporterOptions, setup: ReporterSetup): 
           if (seen.has(thrown)) return;
           seen.add(thrown);
         }
+        const { insteadOf } = extra;
+        if (typeof insteadOf === 'object' && insteadOf !== null) {
+          if (seen.has(insteadOf)) return;
+          seen.add(insteadOf);
+        }
         const tags = { ...options.tags, ...extra.tags };
         const userId = extra.userId ?? setup.userId?.();
         const installId = setup.installId?.();
         const cause = describeCause(thrown);
         const error = describeError(thrown, extra.fallbackType ?? 'Error');
+        if (extra.skipFrames) error.frames = error.frames.slice(extra.skipFrames);
         if (setup.fileName) {
           for (const frame of [...error.frames, cause?.frame]) {
             if (frame?.file) frame.file = setup.fileName(frame.file);

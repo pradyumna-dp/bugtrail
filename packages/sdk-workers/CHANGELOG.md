@@ -1,5 +1,17 @@
 # bugtrail-sdk-workers
 
+## 0.3.0
+
+### Minor Changes
+
+- 443a9ad: Every SDK, Android included, counts the errors it had to give up on and tells the server with the next one that arrives.
+  The health page shows them by project and platform. Storage adapters need the new `addLost` and `listLost`. Run
+  `bugtrail deploy` to apply the new migration.
+
+### Patch Changes
+
+- bugtrail-sdk-core@0.3.0
+
 ## 0.2.0
 
 From this version on, the licence is Apache 2.0. Version 0.1.0 stays under the MIT licence.

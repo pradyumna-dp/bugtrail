@@ -9,6 +9,8 @@ type InsightStorage = Pick<
   | 'listIssueFacets'
   | 'countByStatus'
   | 'listUsage'
+  | 'addLost'
+  | 'listLost'
   | 'addFailures'
   | 'listFailures'
   | 'deleteOldCounts'
@@ -102,6 +104,28 @@ export function insightStorage(db: D1Database): InsightStorage {
       return results;
     },
 
+    async addLost(projectId, day, platform, count) {
+      await db
+        .prepare(
+          `INSERT INTO bugtrail_lost (project_id, day, platform, count)
+           SELECT ?1, ?2, ?3, ?4 WHERE EXISTS (SELECT 1 FROM bugtrail_projects WHERE id = ?1)
+           ON CONFLICT (project_id, day, platform) DO UPDATE SET count = count + excluded.count`,
+        )
+        .bind(projectId, day, platform, count)
+        .run();
+    },
+
+    async listLost(fromDay) {
+      const { results } = await db
+        .prepare(
+          `SELECT project_id AS projectId, platform, sum(count) AS count FROM bugtrail_lost
+           WHERE day >= ? GROUP BY 1, 2 ORDER BY 3 DESC`,
+        )
+        .bind(fromDay)
+        .all<{ projectId: string; platform: Platform; count: number }>();
+      return results;
+    },
+
     async addFailures(hour, count) {
       await db
         .prepare(
@@ -121,11 +145,12 @@ export function insightStorage(db: D1Database): InsightStorage {
     },
 
     async deleteOldCounts(beforeHour) {
-      await db.batch(
-        ['bugtrail_counts', 'bugtrail_failures'].map((table) =>
+      await db.batch([
+        ...['bugtrail_counts', 'bugtrail_failures'].map((table) =>
           db.prepare(`DELETE FROM ${table} WHERE hour < ?`).bind(beforeHour),
         ),
-      );
+        db.prepare('DELETE FROM bugtrail_lost WHERE day < ?').bind(Math.floor(beforeHour / 24)),
+      ]);
     },
 
     async getMeta(key) {

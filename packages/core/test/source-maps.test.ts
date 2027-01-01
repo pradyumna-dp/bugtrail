@@ -78,6 +78,21 @@ it('translates where the cause was thrown', async () => {
   expect(plain.context).toEqual({ cause: 'no place' });
 });
 
+it('names React components from the source, and leaves out their places', async () => {
+  const components =
+    'sa (/assets/index-1a2b3c4d.js:1:45) < main < ? (/assets/index-1a2b3c4d.js:1:71) < x (/assets/index-1a2b3c4d.js:1:5)';
+  const { storage } = storageWith(await encodePart(MAPPINGS));
+  const named = await translateEvent(event({ context: { components, page: 1 } }), 'p1', storage);
+  expect(named.context).toEqual({ components: 'total < main < submit', page: 1 });
+
+  const without = await translateEvent(
+    event({ context: { components } }),
+    'p1',
+    storageWith(null).storage,
+  );
+  expect(without.context).toEqual({ components: 'sa < main < x' });
+});
+
 it('changes nothing without a map, and does not ask without a release', async () => {
   const none = storageWith(null);
   expect(await translateEvent(event(), 'p', none.storage)).toEqual(event());

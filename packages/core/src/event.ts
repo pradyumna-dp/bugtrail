@@ -54,10 +54,20 @@ const eventSchema = z.object({
   tags: attributes(z.string()).optional(),
 });
 
-const batchSchema = z.object({ events: z.array(z.unknown()).min(1) });
+const batchSchema = z.object({
+  events: z.array(z.unknown()).min(1),
+  /** Only a statistic, so a wrong one is left out instead of refusing the events. */
+  dropped: z
+    .object({ count: z.int().min(1), since: z.iso.datetime() })
+    .optional()
+    .catch(undefined),
+});
 
 export type Platform = (typeof PLATFORMS)[number];
-export type BugtrailEvent = z.infer<typeof eventSchema>;
+export type BugtrailEvent = z.infer<typeof eventSchema> & {
+  /** Where the event came from. Set by the server, and only in projects that keep it. */
+  ip?: string;
+};
 export type EventError = BugtrailEvent['error'];
 export type StackFrame = z.infer<typeof frameSchema>;
 
@@ -69,6 +79,8 @@ export interface RejectedEvent {
 export interface ParsedBatch {
   events: { index: number; event: BugtrailEvent }[];
   rejected: RejectedEvent[];
+  /** What the app gave up on before this batch, and since when. */
+  dropped: { count: number; since: number } | null;
 }
 
 /** Returns null when the body is not a batch at all. One bad event does not reject the others. */
@@ -87,5 +99,10 @@ export function parseBatch(body: unknown): ParsedBatch | null {
       rejected.push({ index, problems });
     }
   });
-  return { events, rejected };
+  const { dropped } = batch.data;
+  return {
+    events,
+    rejected,
+    dropped: dropped ? { count: dropped.count, since: Date.parse(dropped.since) } : null,
+  };
 }

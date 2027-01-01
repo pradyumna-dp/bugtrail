@@ -12,6 +12,15 @@ export function timeAgo(time: string | number, now = Date.now()): string {
   return new Date(time).toLocaleDateString('en-GB', { dateStyle: 'medium' });
 }
 
+/** "in 5 days", for something that ends. */
+export function timeUntil(time: number, now = Date.now()): string {
+  const left = time - now;
+  if (left < DAY) return 'within a day';
+  if (left < 60 * DAY)
+    return `in ${Math.floor(left / DAY)} days`.replace(/^in 1 days$/, 'in 1 day');
+  return `on ${new Date(time).toLocaleDateString('en-GB', { dateStyle: 'medium' })}`;
+}
+
 /** The exact time with its zone, for details. */
 export function exactTime(time: string | number): string {
   return new Date(time).toLocaleString('en-GB', {

@@ -48,9 +48,12 @@ export const agentPrompt = (
   key: string,
   /** The Android apps the key is limited to. */
   apps: readonly string[] | null = null,
+  /** The web addresses it is limited to. */
+  origins: readonly string[] | null = null,
 ) =>
   `Set up Bugtrail error tracking in this project.
-Read https://pradyumna-dp.github.io/bugtrail/agents/setup.md and follow it.
+Read https://pradyumna-dp.github.io/bugtrail/agents/setup.md and follow it. Read the whole file: if you only get a
+summary of it, download it first.
 My Bugtrail is at ${url}
 Project ID: ${projectId}
 Public ingest key: ${key}${
@@ -58,13 +61,21 @@ Public ingest key: ${key}${
       ? `
 This key only works in the Android app ${apps.join(', ')}.`
       : ''
+  }${
+    origins
+      ? `
+This key only works in a browser, on ${origins.join(', ')}. A server, such as Node.js or a Worker,
+needs its own ingest key with no web address.`
+      : ''
   }
 Detect which platforms this repository uses, show me your plan, and ask before
 creating cloud resources or changing a database. Never print or commit secret keys.
 Finish by sending a test error from each platform and confirming that it arrived.`;
 
-export const SOURCE_MAP_GUIDE =
-  'https://github.com/pradyumna-dp/bugtrail/blob/main/docs/source-maps.md';
+export const SOURCE_MAP_GUIDE = 'https://pradyumna-dp.github.io/bugtrail/guide/source-maps/';
+
+export const ALERTS_GUIDE = 'https://pradyumna-dp.github.io/bugtrail/guide/alerts/';
+export const PRIVACY_GUIDE = 'https://pradyumna-dp.github.io/bugtrail/guide/privacy/';
 
 /** Run in the Bugtrail folder, because it uses that folder's database. */
 export const uploadCommand = (projectId: string) =>
@@ -146,7 +157,7 @@ export default withBugtrail(${options(url, key)}, {
     label: 'Android',
     isWebPage: false,
     installLabel: 'In your app’s build.gradle.kts',
-    install: 'implementation("io.github.pradyumna-dp:bugtrail-android:0.2.0")',
+    install: 'implementation("io.github.pradyumna-dp:bugtrail-android:0.3.0")',
     codeLabel: 'In your Application class, in onCreate',
     code: (url, key) => `Bugtrail.init(
     this,

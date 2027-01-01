@@ -1,5 +1,30 @@
 # bugtrail-core
 
+## 0.3.0
+
+### Minor Changes
+
+- 91ca9ff: Issues show how many users they affected, by user ID or else by install ID. Counting starts with this version. Storage
+  adapters need a new `forgetPerson`, and get the `person` of each event. Run `bugtrail deploy` to apply the new migration.
+- fd6f2fa: Alerts for new errors and for resolved ones that come back: to Slack and tools that take its format, Discord, Microsoft
+  Teams, ntfy, any other tool with a signed webhook, and email through your own mail service. Addresses and passwords are
+  stored encrypted, with a key that `bugtrail deploy` creates as the secret `BUGTRAIL_SECRET`. The new command
+  `bugtrail secret` creates it by itself. Storage adapters need the new alert methods, and `recordEvent` returns `isNew`.
+- 144676f: With source maps, the components that led to a React error have their real names instead of the short ones from the
+  build. The SDK sends where each component is, so update Bugtrail before the SDK: an older one shows the places too.
+- 443a9ad: Every SDK, Android included, counts the errors it had to give up on and tells the server with the next one that arrives.
+  The health page shows them by project and platform. Storage adapters need the new `addLost` and `listLost`. Run
+  `bugtrail deploy` to apply the new migration.
+- 70e6ba8: A key can stop working by itself: choose when under Settings > Keys, or pass `--expires <days>` to
+  `bugtrail key create`. The list points out keys that end within two weeks.
+- 0fd3e33: Each project chooses what it keeps about people: user IDs, which are on, and IP addresses, which are off. Settings >
+  Privacy says what that means under privacy laws. Run `bugtrail deploy` to apply the new migration.
+
+### Patch Changes
+
+- 877fa9f: Translating Android crashes with a large R8 mapping takes far less processing time, so Cloudflare's
+  free plan no longer stops the work and loses events. Upload your mapping again to benefit.
+
 ## 0.2.0
 
 From this version on, the licence is Apache 2.0. Version 0.1.0 stays under the MIT licence.

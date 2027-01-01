@@ -1,5 +1,18 @@
 # bugtrail-queue-cloudflare
 
+## 0.3.0
+
+### Patch Changes
+
+- Updated dependencies [91ca9ff]
+- Updated dependencies [fd6f2fa]
+- Updated dependencies [144676f]
+- Updated dependencies [443a9ad]
+- Updated dependencies [70e6ba8]
+- Updated dependencies [0fd3e33]
+- Updated dependencies [877fa9f]
+  - bugtrail-core@0.3.0
+
 ## 0.2.0
 
 From this version on, the licence is Apache 2.0. Version 0.1.0 stays under the MIT licence.

@@ -1,5 +1,5 @@
 import { beforeAll, expect, it } from 'vitest';
-import { type Client, setUp } from './api-client.js';
+import { Client, setUp } from './api-client.js';
 
 let t: Awaited<ReturnType<typeof setUp>>;
 let viewer: Client;
@@ -33,6 +33,32 @@ it('lists issues with their trend, filtered and sorted', async () => {
     '1.0.0',
     '1.1.0',
   ]);
+});
+
+it('lets an admin choose what is kept about people, apart from the limits', async () => {
+  const admin = (await t.withRole('admin')).client;
+  expect((await viewer.get(path('privacy'))).status).toBe(403);
+  expect(await admin.ok('GET', path('privacy'))).toEqual({ storeUserId: true, storeIp: false });
+
+  const chosen = { storeUserId: false, storeIp: true };
+  await admin.ok('PUT', path('privacy'), chosen);
+  await admin.ok('PUT', path('limits'), {
+    maxEventsPerDay: 9,
+    eventDays: null,
+    samplePercent: null,
+  });
+  expect(await admin.ok('GET', path('privacy'))).toEqual(chosen);
+  await admin.ok('PUT', path('privacy'), { storeUserId: true, storeIp: false });
+  expect((await admin.ok('GET', path('limits'))).limits.maxEventsPerDay).toBe(9);
+  expect((await admin.ok('GET', path('audit'))).items[0]).toMatchObject({
+    action: 'project.privacy',
+    detail: 'user IDs on, IP addresses off',
+  });
+  await admin.ok('PUT', path('limits'), {
+    maxEventsPerDay: null,
+    eventDays: null,
+    samplePercent: null,
+  });
 });
 
 it('charts events by platform', async () => {
@@ -88,4 +114,40 @@ it('reports events that could not be stored, once the database works again', asy
   await t.sendEvents({});
   const { failures } = await viewer.ok('GET', 'health');
   expect(failures.at(-1).count).toBe(2);
+});
+
+it('creates a key that stops working at a set time', async () => {
+  const admin = (await t.withRole('admin')).client;
+  const create = (expiresAt: string) =>
+    admin.post(path('keys'), { type: 'read', name: 'report', expiresAt });
+  expect((await create(new Date(Date.now() - 1000).toISOString())).status).toBe(400);
+
+  const soon = Date.now() + 1500;
+  const { status, body } = await create(new Date(soon).toISOString());
+  expect([status, body.expiresAt]).toEqual([201, soon]);
+  const read = () =>
+    new Client(t.app).send('GET', path('issues'), undefined, {
+      authorization: `Bearer ${body.key}`,
+    });
+  expect((await read()).status).toBe(200);
+  await new Promise((resolve) => setTimeout(resolve, soon - Date.now() + 10));
+  expect((await read()).status).toBe(401);
+});
+
+it('counts affected users, and forgets one with their data', async () => {
+  const admin = (await t.withRole('admin')).client;
+  const error = { type: 'Error', message: 'Users see this' };
+  await t.sendEvents(
+    { error, userId: 'u1' },
+    { error, userId: 'u1', installId: 'i1' },
+    { error, installId: 'i1' },
+    { error, userId: 'u2' },
+    { error },
+  );
+  const users = async () =>
+    (await viewer.ok('GET', path('issues?text=users see'))).items[0].userCount;
+  expect(await users()).toBe(3);
+  await admin.ok('POST', path('data/delete'), { userId: 'u1' });
+  expect(await users()).toBe(2);
+  await admin.ok('POST', path('data/delete'), { text: 'users see' });
 });

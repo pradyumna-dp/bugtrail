@@ -1,4 +1,5 @@
 import type { AccountStorage } from './account-storage.js';
+import type { AlertKind } from './alert-formats.js';
 import type { BugtrailEvent, Platform } from './event.js';
 import type { CustomStatus, IssueState, StatusChange } from './status.js';
 
@@ -17,6 +18,10 @@ export interface ProjectLimits {
   eventDays?: number;
   /** The share of events that is stored, from 1 to 100. */
   samplePercent?: number;
+  /** False removes the user ID from events before they are stored. */
+  storeUserId?: boolean;
+  /** True keeps the IP address that an event from a browser or device came from. */
+  storeIp?: boolean;
 }
 
 /** Picks the events of one person, or those that say something. Every part given has to match. */
@@ -65,6 +70,26 @@ export interface KeyRecord {
   revokedAt: number | null;
 }
 
+/** Where alerts of one project go. */
+export interface AlertChannel {
+  id: string;
+  projectId: string;
+  kind: AlertKind;
+  name: string;
+  /** What people may see of the destination, such as its host name. */
+  hint: string;
+  /** The address and any password, encrypted. */
+  sealed: string;
+  /** False leaves the error's message out of what is sent. */
+  includeMessage: boolean;
+  /** The address of this install, for links. */
+  serviceUrl: string;
+  createdAt: number;
+  /** When something was last sent, and what went wrong with it. */
+  lastAt: number | null;
+  lastError: string | null;
+}
+
 export interface NewIssue {
   id: string;
   fingerprint: string;
@@ -84,6 +109,8 @@ export interface Issue extends NewIssue {
   firstSeen: number;
   lastSeen: number;
   eventCount: number;
+  /** How many different people it happened to, as far as events say who they were. */
+  userCount: number;
 }
 
 export interface StoredEvent {
@@ -99,6 +126,8 @@ export interface StoredEvent {
 export interface RecordEventInput {
   issue: NewIssue;
   event: Omit<StoredEvent, 'issueId'>;
+  /** Stands for whoever the event happened to, to count each of them once. Null when unknown. */
+  person: string | null;
   /**
    * Identifies the event's content, without its ID and time. An event is a repeat when the project
    * stored one with the same hash within the window. Null turns repeats off for this event.
@@ -255,12 +284,18 @@ export interface StorageAdapter extends AccountStorage {
 
   /**
    * Records an event and adds it to its issue, creating the issue if needed, in one transaction.
+   * `isNew` tells whether it created the issue.
    */
   recordEvent(
     input: RecordEventInput,
-  ): Promise<{ result: RecordEventResult; issue: IssueState | null }>;
+  ): Promise<{ result: RecordEventResult; issue: IssueState | null; isNew: boolean }>;
   addDropped(projectId: string, day: Day, count: number): Promise<void>;
   addSampled(projectId: string, day: Day, count: number): Promise<void>;
+
+  /** Counts events that an app gave up on before they reached the server. */
+  addLost(projectId: string, day: Day, platform: Platform, count: number): Promise<void>;
+  /** Sums them up from this day on. */
+  listLost(fromDay: Day): Promise<{ projectId: string; platform: Platform; count: number }[]>;
 
   /** Null when there is no such project. */
   getProjectLimits(projectId: string): Promise<ProjectLimits | null>;
@@ -285,6 +320,8 @@ export interface StorageAdapter extends AccountStorage {
     filter: EventFilter,
     limit: number,
   ): Promise<{ events: number; issues: number; done: boolean }>;
+  /** Forgets that this person was affected, in every issue of the project. */
+  forgetPerson(projectId: string, person: string): Promise<void>;
   getUsage(projectId: string, day: Day): Promise<Usage>;
   /**
    * Deletes one batch of old data, and source maps not used since `issuesBefore`. The caller repeats it until less than `limit` is deleted.
@@ -339,6 +376,17 @@ export interface StorageAdapter extends AccountStorage {
   listSourceMaps(projectId: string): Promise<SourceMapRelease[]>;
   /** Returns how many files were deleted. */
   deleteSourceMaps(projectId: string, release: string): Promise<number>;
+
+  createAlertChannel(channel: AlertChannel): Promise<void>;
+  /** Oldest first. */
+  listAlertChannels(projectId: string | 'all'): Promise<AlertChannel[]>;
+  /** Returns false when the project has no such channel. */
+  deleteAlertChannel(projectId: string, id: string): Promise<boolean>;
+  noteAlertResult(id: string, at: number, error: string | null): Promise<void>;
+  /** Counts one more alert, and returns how many that makes this hour. */
+  countAlert(projectId: string, hour: Hour): Promise<number>;
+  /** Clears the counts of the hours before this one, and returns by how much they passed the limit. */
+  takeHeldAlerts(beforeHour: Hour, limit: number): Promise<{ projectId: string; count: number }[]>;
 
   /** By position. */
   listStatuses(projectId: string): Promise<CustomStatus[]>;

@@ -10,7 +10,7 @@
 [![CI](https://github.com/pradyumna-dp/bugtrail/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/pradyumna-dp/bugtrail/actions/workflows/ci.yml)
 [![Licence: Apache 2.0](docs/images/badge-licence.svg)](LICENSE)
 
-[Get started](#get-started) · [Connect your app](#connect-your-app) · [How it works](#how-it-works) · [Coming soon](#coming-soon)
+[Documentation](https://pradyumna-dp.github.io/bugtrail/) · [Get started](#get-started) · [Connect your app](#connect-your-app) · [How it works](#how-it-works) · [Coming soon](#coming-soon)
 
 </div>
 
@@ -36,11 +36,14 @@ where and how often. You run it on your own Cloudflare account, so your errors s
   [R8 mapping](jvm/bugtrail-android#readable-stack-traces-with-r8) for Android; both are optional.
 - **Help from your coding agent.** It can set Bugtrail up from one prompt, read your errors over
   [MCP](packages/mcp) and mark what it is working on.
-- **A way to work through them.** Mark issues as resolved or ignored, or add statuses of your own. A resolved issue that
+- **Alerts where you are.** New errors, and resolved ones that come back, reach Slack, Discord, Teams, ntfy, a webhook of
+  your own, or [email through your mail service](docs/alerts.md).
+- **A way to work through them.** See how many users each error affected. Mark issues as resolved or ignored, or add statuses of your own. A resolved issue that
   happens again comes back by itself.
 - **Room for a team.** Separate projects, with admins, members and viewers for each.
 - **Privacy by default.** Emails, passwords, tokens and card-like numbers are removed before anything is stored, and
-  one person's errors can be found and deleted when they ask.
+  one person's errors can be found and deleted when they ask. You choose whether to keep
+  [user IDs and IP addresses](docs/privacy.md).
 - **Limits by default.** Rate limits, a daily quota for each project and automatic deletion of old data keep a flood of
   errors in check. You choose what happens when the [database is nearly full](docs/capacity.md).
 
@@ -65,8 +68,8 @@ npx bugtrail user invite you@example.com --owner --remote
 `deploy` lists what it will create and asks first. The last command prints a link: open it, choose a password and create
 your first project. Bugtrail then shows you the code for your app, and a prompt that has your coding agent do it.
 
-To add Bugtrail to a Cloudflare Worker you already have, on the path `/bugtrail`, see
-[the setup guide](docs/agents/setup.md).
+The [documentation](https://pradyumna-dp.github.io/bugtrail/) goes through each step, and shows how to add Bugtrail to a
+Cloudflare Worker you already have.
 
 ## Connect your app
 
@@ -109,7 +112,7 @@ bugtrail.captureException(error, { tags: { feature: 'checkout' } });
 Add the SDK to your app's `build.gradle.kts`:
 
 ```kotlin
-implementation("io.github.pradyumna-dp:bugtrail-android:0.2.0")
+implementation("io.github.pradyumna-dp:bugtrail-android:0.3.0")
 ```
 
 Then start it in your `Application` class, and name that class in the manifest (`android:name=".ShopApp"`):
@@ -141,7 +144,7 @@ you already have, or run it on its own, and point every app you own at it.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.svg">
-  <img src="docs/images/overview-light.svg" alt="Web, React, Node.js, Workers and Android apps send errors to Bugtrail, with iOS, Spring Boot, Go and Rust coming. Bugtrail checks keys and limits, removes private data, groups errors into issues and notices when a bug returns. You see the result in a dashboard, on the command line, through an API or with a coding agent, with alerts coming. It runs on Cloudflare Workers with a D1 database today; AWS Lambda, Docker, Kubernetes, your own servers, Postgres, SQLite and ClickHouse are coming.">
+  <img src="docs/images/overview-light.svg" alt="Web, React, Node.js, Workers and Android apps send errors to Bugtrail, with iOS, Spring Boot, Go and Rust coming. Bugtrail checks keys and limits, removes private data, groups errors into issues and notices when a bug returns. You see the result in a dashboard, on the command line, through an API with a coding agent, or as an alert. It runs on Cloudflare Workers with a D1 database today; AWS Lambda, Docker, Kubernetes, your own servers, Postgres, SQLite and ClickHouse are coming.">
 </picture>
 
 - **Run it anywhere.** The core uses only web standards, so it is not tied to one cloud. Serverless, a container or a
@@ -172,7 +175,6 @@ The goal: any platform, any cloud, any database. The order may change, and there
 
 **Later**
 
-- Alerts by email, Slack and webhook
 - Single sign-on
 - Following one failure across web, mobile and server
 - Assigning and merging issues, with links to GitHub and Jira

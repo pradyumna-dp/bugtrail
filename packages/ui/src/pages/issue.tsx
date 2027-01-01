@@ -140,6 +140,14 @@ export function IssuePage({ project, issueId }: { project: Project; issueId: str
                 value={data.eventCount}
                 note={`${formatNumber(recent)} in the last 14 days`}
               />
+              {data.userCount > 0 && (
+                <StatTile
+                  icon="users"
+                  label="Users affected"
+                  value={data.userCount}
+                  note="By user ID, or else by install ID"
+                />
+              )}
               <StatTile
                 icon="clock"
                 label="Last seen"
@@ -298,6 +306,7 @@ function Occurrences({ issueId, message }: { issueId: string; message: string })
               { label: 'Release', value: event.release, mono: true },
               { label: 'Environment', value: event.environment },
               { label: 'User', value: event.userId ?? event.installId, mono: true },
+              { label: 'IP address', value: event.ip, mono: true },
               { label: 'Trace', value: event.traceId, mono: true },
               { label: 'Received', value: exactTime(event.receivedAt) },
               { label: 'Event ID', value: event.id, mono: true },

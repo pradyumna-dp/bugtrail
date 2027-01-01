@@ -1,3 +1,4 @@
+import { createAlerts } from './alerts.js';
 import type { ResolvedConfig } from './config.js';
 import { DAY_MS } from './drops.js';
 import { FULL_AT } from './full.js';
@@ -26,6 +27,7 @@ export interface MaintenanceResult {
 export async function runMaintenance(config: ResolvedConfig): Promise<MaintenanceResult> {
   const { retention, storage } = config;
   const now = Date.now();
+  await createAlerts(config).sendHeld().catch(config.onError);
   const result = await deleteExpiredData(config, now);
   if (new Date(now).getUTCHours() === COUNTS_HOUR) {
     await storage.deleteOldCounts(Math.floor((now - retention.issueDays * DAY_MS) / HOUR_MS));

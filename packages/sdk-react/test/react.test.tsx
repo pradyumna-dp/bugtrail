@@ -90,7 +90,9 @@ it('reports a failed component once, shows the fallback, and can try again', asy
   const events = await sent();
   expect(events).toHaveLength(1);
   expect(events[0]).toMatchObject({ platform: 'web', error: { type: 'TypeError' } });
-  expect(events[0].context.components).toMatch(/^Price < div < Cart < ErrorBoundary/);
+  expect(events[0].context.components).toMatch(
+    /^Price \(\/\S+react\.test\.tsx:\d+:\d+\) < div < Cart < ErrorBoundary \(/,
+  );
 
   broken = false;
   await act(async () => container.querySelector('button')?.click());
@@ -129,9 +131,16 @@ it('shows nothing by default, also without a client', async () => {
 });
 
 it.each([
-  ['\n    at Price (https://a.co/x.js:1:2)\n    at div\n    at Cart', 'Price < div < Cart'],
+  [
+    '\n    at Price (https://a.co/x.js:1:2)\n    at div\n    at Cart',
+    'Price (/x.js:1:2) < div < Cart',
+  ],
+  [
+    '\n    at sa (https://a.co/x-1a.js?v=2:1:2)\n    at https://a.co/x-1a.js:3:4',
+    'sa (/x-1a.js:1:2) < ? (/x-1a.js:3:4)',
+  ],
   ['\n    in Price (created by Cart)\n    in Cart', 'Price < Cart'],
-  ['Price@https://a.co/x.js:1:2\ndiv@unknown:0:0', 'Price < div'],
+  ['Price@https://a.co/x.js:1:2\ndiv@unknown:0:0', 'Price (/x.js:1:2) < div'],
   [undefined, ''],
 ])('reads a component stack: %j', (stack, path) => {
   expect(componentPath(stack)).toBe(path);
