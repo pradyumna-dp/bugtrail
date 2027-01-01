@@ -7,7 +7,7 @@ import { Marked } from 'marked';
 import { createHighlighter } from 'shiki';
 import { frontPage } from '../site/front.mjs';
 import { layout } from '../site/layout.mjs';
-import { PAGES } from '../site/pages.mjs';
+import { markdownUrl, PAGES, SECTIONS } from '../site/pages.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'docs');
@@ -182,6 +182,24 @@ PAGES.forEach((page, i) => {
 const front = { root: './', site: SITE, repo: REPO };
 write('index.html', layout({ ...front, body: frontPage({ codeBlock, ...front }) }));
 write('404.html', layout({ ...front, root: '/bugtrail/', isMissing: true }));
+/** An index of the guides in plain text, for coding agents: https://llmstxt.org */
+const agentGuides = `## For coding agents
+
+- [Set up Bugtrail](${SITE}agents/setup.md): Steps to follow when asked to add Bugtrail to a project
+- [Fix an error](${SITE}agents/fix.md): Steps to follow when asked to fix what Bugtrail found`;
+const guideLists = SECTIONS.map(({ title, pages }) => {
+  const list = pages.map((page) => `- [${page.title}](${markdownUrl(page, SITE)}): ${page.about}`);
+  return `## ${title}\n\n${list.join('\n')}`;
+});
+write(
+  'llms.txt',
+  `${[
+    '# Bugtrail',
+    '> Open-source error tracking that runs in your own Cloudflare account. Web, React, Node.js, Cloudflare Workers and Android apps send their errors to it, and it groups them into issues.',
+    agentGuides,
+    ...guideLists,
+  ].join('\n\n')}\n`,
+);
 write(
   'guide/assets/search.json',
   `${JSON.stringify(PAGES.flatMap((page) => searchEntries(page, rendered.get(page.slug))))}\n`,

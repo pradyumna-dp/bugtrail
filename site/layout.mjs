@@ -1,4 +1,4 @@
-import { ICONS, SECTIONS } from './pages.mjs';
+import { ICONS, markdownUrl, SECTIONS } from './pages.mjs';
 
 export const icon = (name, size = 18) =>
   `<svg class="icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
@@ -22,8 +22,7 @@ ${SECTIONS.map(({ title, pages }) => `<h2>${title}</h2>\n<ul>\n${pages.map(item)
 const contents = (headings) =>
   `<ul>${headings.map(({ id, html, depth }) => `<li class="d${depth}"><a href="#${id}">${html}</a></li>`).join('')}</ul>`;
 
-function guide({ page, headings, body, previous, next, repo, root }) {
-  const isGuide = page.source.startsWith('docs/');
+function guide({ page, headings, body, previous, next, root }) {
   const step = (target, label) =>
     target
       ? `<a href="../${target.slug}/"><span>${label}</span><b>${target.title}</b></a>`
@@ -34,8 +33,7 @@ function guide({ page, headings, body, previous, next, repo, root }) {
 <h1>${page.title}</h1>
 <p class="lead">${page.about}</p>
 <div class="meta">
-${page.npm ? `<a href="https://www.npmjs.com/package/${page.npm}">${page.npm} on npm</a>\n` : ''}<a href="${isGuide ? `${root}${page.source.slice(5)}` : `https://raw.githubusercontent.com/pradyumna-dp/bugtrail/main/${page.source}`}">View as Markdown</a>
-<a href="${repo}/edit/main/${page.source}">Edit on GitHub</a>
+${page.npm ? `<a href="https://www.npmjs.com/package/${page.npm}">${page.npm} on npm</a>\n` : ''}<a href="${markdownUrl(page, root)}">View as Markdown</a>
 </div>
 ${headings.length > 1 ? `<details class="contents"><summary>On this page</summary>${contents(headings)}</details>` : ''}
 <div class="text">

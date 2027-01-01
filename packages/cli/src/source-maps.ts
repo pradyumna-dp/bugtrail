@@ -270,11 +270,11 @@ function functionNames(code: string, segments: Segment[], map: SourceMap): (stri
     return words.exec(text)?.[1] ?? written;
   };
 
-  /** A minifier can move a function to the only place that calls it, and drop its name. */
+  /** A minifier can move a function to the only place that uses it, or drop the name of a class. */
   const declaredName = (start: number): string | null => {
     const segment = at.get(start);
     const text = segment && segment.source >= 0 ? sourceText(segment) : '';
-    return /^(?:(?:export|default|async)\s+)*function[\s*]+([\w$]+)/.exec(text)?.[1] ?? null;
+    return /^(?:(?:export|default|async|abstract)\s+)*(?:function[\s*]+|class\s+(?!extends\b))([\w$]+)/.exec(text)?.[1] ?? null;
   };
 
   const functions = findFunctions(program, originalName).map((found): FunctionRange => {
@@ -323,7 +323,7 @@ function parseCode(code: string): Program | null {
 
 type Child = AnyNode & Record<string, unknown>;
 
-/** Every function, named the way a stack trace in the browser names it. */
+/** Every function, and the start of every class, named the way a stack trace in the browser names it. */
 function findFunctions(program: Program, originalName: (node: AnyNode) => string) {
   const found: { start: number; end: number; nameStart: number; name: string | null }[] = [];
   const keyName = (key: AnyNode, computed: boolean) =>
@@ -351,6 +351,8 @@ function findFunctions(program: Program, originalName: (node: AnyNode) => string
       }
     }
     if (isFunction) found.push({ start: node.start, end: node.end, nameStart, name });
+    // React says where a class component is by the word "class" alone.
+    if (isClass) found.push({ start: node.start, end: node.start + 1, nameStart, name });
 
     for (const [field, value] of Object.entries(node)) {
       for (const child of Array.isArray(value) ? value : [value]) {

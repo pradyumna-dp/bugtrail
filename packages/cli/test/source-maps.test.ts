@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -145,6 +145,49 @@ it('finds the source of a real minified build, with function names', async () =>
   const later = await handlers.later().catch((error: Error) => error);
   // Its code is now part of the caller. The caller's name would be wrong here, so there is none.
   expect(await translate(maps, later as Error)).toEqual(['- /src/price.ts:12']);
+});
+
+it('names a class component, which React places at its "class" keyword', async () => {
+  write(
+    'src/index.ts',
+    `class Base { render() { return ''; } }
+export class Cart extends Base {
+  state = { open: true };
+}
+const makePage = () => {
+  class Page extends Base {
+    constructor() { super(); console.debug('page'); }
+  }
+  return new Page();
+};
+export const pages = [makePage(), new Cart()];
+`,
+  );
+  await build({
+    root: folder,
+    configFile: false,
+    logLevel: 'silent',
+    build: {
+      sourcemap: 'hidden',
+      minify: true,
+      lib: { entry: 'src/index.ts', formats: ['es'], fileName: 'app' },
+    },
+  });
+  const { maps } = await readSourceMaps(join(folder, 'dist'));
+  const lines = readFileSync(join(folder, 'dist/app.mjs'), 'utf8').split('\n');
+  const components = lines.flatMap((line, i) =>
+    [...line.matchAll(/\bclass\b/g)].map(({ index }) => `x (/app.mjs:${i + 1}:${index + 1})`),
+  );
+  const event: BugtrailEvent = {
+    eventId: 'e',
+    timestamp: '2026-12-25T10:00:00Z',
+    platform: 'web',
+    release: '1',
+    error: { type: 'Error', message: 'x' },
+    context: { components: components.join(' < ') },
+  };
+  const { context } = await translateEvent(event, 'p', storageOf(maps));
+  expect(String(context?.components).split(' < ').sort()).toEqual(['Base', 'Cart', 'Page']);
 });
 
 const MAP = { version: 3, sources: ['../src/a.ts'], names: [], mappings: 'AAAA' };

@@ -16,7 +16,6 @@ export async function openDatabase(project: ProjectConfig, remote: boolean): Pro
   const state = join(folder, 'state', 'v3');
   const { binding } = project.database;
   if (!remote) return connect(project.path, binding, state);
-
   if (project.database.id === PLACEHOLDER_ID) {
     throw new CliError(
       project.isMounted
@@ -43,21 +42,16 @@ export async function openDatabase(project: ProjectConfig, remote: boolean): Pro
       ],
     }),
   );
-  const restore = quietWrangler();
   try {
-    const { db, close } = await connect(path, binding, state);
-    return { db, close: () => close().finally(restore) };
-  } catch (error) {
-    restore();
-    throw error;
+    return await connect(path, binding, state);
   } finally {
     rmSync(path, { force: true });
   }
 }
 
 /**
- * Wrangler announces a remote connection on stdout, which would break the output of `--json`. Put
- * back what was there, so that the wrangler that deploys still says what it does.
+ * Wrangler announces a remote connection, or secrets in `.dev.vars`, on stdout, which would break the
+ * output of `--json`. Put back what was there, so that the wrangler that deploys still says what it does.
  */
 function quietWrangler(): () => void {
   const before = process.env.WRANGLER_LOG;
@@ -72,12 +66,18 @@ async function connect(
   binding: string,
   statePath: string,
 ): Promise<OpenDatabase> {
-  const { env, dispose } = await getPlatformProxy<Record<string, D1Database>>({
-    configPath,
-    // Where `wrangler dev` keeps it. By default this would depend on the current folder.
-    persist: { path: statePath },
-  });
-  const db = env[binding];
-  if (!db) throw new CliError(`No D1 binding called ${binding} in ${configPath}`);
-  return { db, close: dispose };
+  const restore = quietWrangler();
+  try {
+    const { env, dispose } = await getPlatformProxy<Record<string, D1Database>>({
+      configPath,
+      // Where `wrangler dev` keeps it. By default this would depend on the current folder.
+      persist: { path: statePath },
+    });
+    const db = env[binding];
+    if (!db) throw new CliError(`No D1 binding called ${binding} in ${configPath}`);
+    return { db, close: () => dispose().finally(restore) };
+  } catch (error) {
+    restore();
+    throw error;
+  }
 }

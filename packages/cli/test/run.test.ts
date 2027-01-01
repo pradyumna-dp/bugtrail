@@ -284,6 +284,19 @@ describe('deploy', () => {
 });
 
 describe('projects and keys', () => {
+  it('prints nothing of its own about local secrets, which would break --json', async () => {
+    writeFileSync(join(cwd, '.dev.vars'), 'BUGTRAIL_SECRET=x\n');
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const write = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    try {
+      await start()('migrate');
+      expect([...log.mock.calls, ...write.mock.calls].join('\n')).not.toContain('.dev.vars');
+    } finally {
+      log.mockRestore();
+      write.mockRestore();
+    }
+  });
+
   it('asks for a migration first', async () => {
     await expect(start()('project', 'list')).rejects.toThrow('Run "bugtrail migrate"');
   });
