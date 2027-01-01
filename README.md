@@ -112,7 +112,7 @@ bugtrail.captureException(error, { tags: { feature: 'checkout' } });
 Add the SDK to your app's `build.gradle.kts`:
 
 ```kotlin
-implementation("io.github.pradyumna-dp:bugtrail-android:0.3.0")
+implementation("io.github.pradyumna-dp:bugtrail-android:0.4.0")
 ```
 
 Then start it in your `Application` class, and name that class in the manifest (`android:name=".ShopApp"`):

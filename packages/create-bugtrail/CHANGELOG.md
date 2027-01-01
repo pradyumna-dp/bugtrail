@@ -1,5 +1,22 @@
 # create-bugtrail
 
+## 0.4.0
+
+### Minor Changes
+
+- b0c1156: `create-bugtrail` asks where to store errors: Cloudflare D1, Postgres, MySQL or Turso. `bugtrail deploy` connects the Worker
+  to that database, and every command works with it. `bugtrail init --database postgres` does the same for a Worker you
+  already have. Nothing changes for an existing install.
+- 8d2c36a: A project can keep its errors in a database of its own, of any kind: `bugtrail database add shop --database postgres`, then
+  `bugtrail project create "Shop" --in shop`, or choose it in the dashboard. Each database has its own space, and one that
+  is down does not affect the projects in the others. Run `bugtrail deploy` to apply the new migration. Storage adapters need
+  the new `removeProjectKeys`, and keep the `database` of a project.
+
+### Patch Changes
+
+- ad036c9: A new install has no `npm audit` warnings: it uses a version of `ws`, a part of wrangler, without the known problems.
+  For an existing one, add `"overrides": { "miniflare": { "ws": "^8.23.4" } }` to its `package.json` and run `npm install`.
+
 ## 0.3.0
 
 No changes in this release.

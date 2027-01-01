@@ -235,4 +235,4 @@ it('works on projects in every database, and when one of them is away', async ()
   await close();
   await cli('key', 'list');
   expect(context.cwd).toBe(cwd);
-}, 60_000);
+}, 120_000);

@@ -1,5 +1,20 @@
 # bugtrail-testkit
 
+## 0.4.0
+
+### Minor Changes
+
+- 8d2c36a: A project can keep its errors in a database of its own, of any kind: `bugtrail database add shop --database postgres`, then
+  `bugtrail project create "Shop" --in shop`, or choose it in the dashboard. Each database has its own space, and one that
+  is down does not affect the projects in the others. Run `bugtrail deploy` to apply the new migration. Storage adapters need
+  the new `removeProjectKeys`, and keep the `database` of a project.
+
+### Patch Changes
+
+- Updated dependencies [ac613a8]
+- Updated dependencies [8d2c36a]
+  - bugtrail-core@0.4.0
+
 ## 0.3.0
 
 ### Minor Changes
