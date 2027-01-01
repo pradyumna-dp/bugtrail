@@ -25,15 +25,15 @@
     }
   },
   "files": [
-    "dist",
-    "migrations"
+    "dist"
   ],
   "scripts": {
-    "build": "node scripts/generate-migrations.mjs && tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "bugtrail-core": "workspace:*"
+    "bugtrail-core": "workspace:*",
+    "bugtrail-storage-sqlite": "workspace:*"
   },
   "peerDependencies": {
     "@cloudflare/workers-types": "^5.0.0"

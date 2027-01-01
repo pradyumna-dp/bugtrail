@@ -1,5 +1,5 @@
-import type { D1Database } from '@cloudflare/workers-types';
 import type { CustomStatus, StatusChange, StorageAdapter } from 'bugtrail-core';
+import type { SqliteDatabase } from './database.js';
 
 type StatusStorage = Pick<
   StorageAdapter,
@@ -11,7 +11,7 @@ type StatusStorage = Pick<
   | 'deleteStatus'
 >;
 
-export function statusStorage(db: D1Database): StatusStorage {
+export function statusStorage(db: SqliteDatabase): StatusStorage {
   return {
     async changeStatuses(projectId, changes) {
       if (changes.length === 0) return [];

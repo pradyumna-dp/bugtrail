@@ -1,5 +1,5 @@
-import type { D1Database } from '@cloudflare/workers-types';
 import type { Platform, StorageAdapter, Usage } from 'bugtrail-core';
+import type { SqliteDatabase } from './database.js';
 
 type InsightStorage = Pick<
   StorageAdapter,
@@ -28,7 +28,7 @@ const toFacets = (rows: FacetRow[]) => ({
   environments: rows.filter((row) => row.kind === 'environment').map((row) => row.value),
 });
 
-export function insightStorage(db: D1Database): InsightStorage {
+export function insightStorage(db: SqliteDatabase): InsightStorage {
   return {
     async getIssueTrends(issueIds, fromHour, bucketHours) {
       const { results } = await db

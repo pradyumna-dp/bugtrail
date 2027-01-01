@@ -19,6 +19,13 @@ jobs:
     timeout-minutes: 15
     env:
       WRANGLER_SEND_METRICS: "false"
+      BUGTRAIL_TEST_LIBSQL_URL: http://127.0.0.1:8080
+    services:
+      # What Turso runs, to test its storage adapter on the real thing.
+      libsql:
+        image: ghcr.io/tursodatabase/libsql-server@sha256:3b0bca083ed804b0c916a26b0b07651432851bbe1a2deeb4a0efc15639f686c7
+        ports:
+          - 8080:8080
     steps:
       # Pinned to commits, because a tag can be moved to different code.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -1,5 +1,5 @@
-import type { D1Database } from '@cloudflare/workers-types';
 import type { AlertChannel, StorageAdapter } from 'bugtrail-core';
+import type { SqliteDatabase } from './database.js';
 
 type AlertStorage = Pick<
   StorageAdapter,
@@ -13,7 +13,7 @@ type AlertStorage = Pick<
 
 type Row = Omit<AlertChannel, 'includeMessage'> & { includeMessage: number };
 
-export function alertStorage(db: D1Database): AlertStorage {
+export function alertStorage(db: SqliteDatabase): AlertStorage {
   return {
     async createAlertChannel(channel) {
       await db

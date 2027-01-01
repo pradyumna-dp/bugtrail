@@ -1,4 +1,4 @@
-import type { D1Database } from '@cloudflare/workers-types';
+import type { SqliteDatabase } from './database.js';
 import { MIGRATIONS } from './migrations.generated.js';
 
 export interface MigrateResult {
@@ -10,12 +10,12 @@ export interface MigrateResult {
  * Applies every missing migration. Each one runs in a transaction together with its record in
  * bugtrail_migrations, so a failed migration leaves nothing behind.
  */
-export function migrate(db: D1Database): Promise<MigrateResult> {
+export function migrate(db: SqliteDatabase): Promise<MigrateResult> {
   return applyMigrations(db, MIGRATIONS);
 }
 
 export async function applyMigrations(
-  db: D1Database,
+  db: SqliteDatabase,
   migrations: readonly { name: string; sql: string }[],
 ): Promise<MigrateResult> {
   await db
@@ -49,7 +49,7 @@ export async function applyMigrations(
   return { applied };
 }
 
-export async function missingMigrations(db: D1Database): Promise<string[]> {
+export async function missingMigrations(db: SqliteDatabase): Promise<string[]> {
   const table = await db
     .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'bugtrail_migrations'")
     .first();

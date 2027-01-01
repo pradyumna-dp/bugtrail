@@ -1,4 +1,3 @@
-import type { D1Database } from '@cloudflare/workers-types';
 import {
   type AgentPermission,
   type BugtrailEvent,
@@ -20,6 +19,7 @@ import {
 } from 'bugtrail-core';
 import { accountStorage } from './accounts.js';
 import { alertStorage } from './alerts.js';
+import type { SqliteDatabase } from './database.js';
 import { insightStorage } from './insights.js';
 import { missingMigrations } from './migrate.js';
 import { sourceMapStorage } from './source-maps.js';
@@ -174,8 +174,8 @@ function toPage<Row, T extends { id: string }>(
   return { items, next: rows.length > limit && last ? { value: value(last), id: last.id } : null };
 }
 
-/** Stores Bugtrail data in a Cloudflare D1 database. Run migrate() on the database first. */
-export function d1Storage(db: D1Database): StorageAdapter {
+/** Stores Bugtrail data in a SQLite database. Run migrate() on the database first. */
+export function sqliteStorage(db: SqliteDatabase): StorageAdapter {
   async function page<Row>(
     { table, owner, time }: { table: string; owner: string; time: string },
     ownerId: string,
@@ -204,12 +204,13 @@ export function d1Storage(db: D1Database): StorageAdapter {
       if (missing.length > 0) {
         throw new SchemaOutdatedError(
           `The Bugtrail database is missing migrations (${missing.join(', ')}). ` +
-            'Run "bugtrail migrate", or migrate() from bugtrail-storage-d1, then try again.',
+            'Run "bugtrail migrate", or migrate() from your storage package, then try again.',
         );
       }
     },
 
     async getDatabaseSize() {
+      if (db.size) return db.size();
       // D1 reports the size with the result of every query.
       const { meta } = await db.prepare('SELECT 1').run();
       return meta.size_after ?? null;
@@ -223,8 +224,9 @@ export function d1Storage(db: D1Database): StorageAdapter {
         )
         .bind(limit)
         .run();
-      // D1 gives the freed space back at once, so this is already smaller.
-      return { events: meta.changes, bytes: meta.size_after ?? null };
+      // Freed space does not count as used, so this is already smaller.
+      const bytes = meta.size_after ?? (await db.size?.()) ?? null;
+      return { events: meta.changes, bytes };
     },
 
     async createProject({ id, name, createdAt }) {
@@ -330,7 +332,7 @@ export function d1Storage(db: D1Database): StorageAdapter {
           )
           .bind(...common, maxEventsPerDay);
 
-      // D1 runs a batch as one transaction, so counts and quota always match the stored events.
+      // A batch is one transaction, so counts and quota always match the stored events.
       const results = await db.batch<
         { known: number; repeat: number; project: number } & IssueState
       >([

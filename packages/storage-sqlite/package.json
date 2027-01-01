@@ -1,0 +1,53 @@
+{
+  "name": "bugtrail-storage-sqlite",
+  "version": "0.3.0",
+  "description": "Bugtrail storage adapter for SQLite: files, and databases on Turso",
+  "keywords": [
+    "bugtrail",
+    "error-tracking",
+    "error-monitoring",
+    "sqlite",
+    "turso",
+    "libsql"
+  ],
+  "homepage": "https://github.com/pradyumna-dp/bugtrail/tree/main/packages/storage-sqlite#readme",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pradyumna-dp/bugtrail.git",
+    "directory": "packages/storage-sqlite"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./file": {
+      "types": "./dist/file.d.ts",
+      "default": "./dist/file.js"
+    },
+    "./turso": {
+      "types": "./dist/turso.d.ts",
+      "default": "./dist/turso.js"
+    }
+  },
+  "files": [
+    "dist",
+    "migrations"
+  ],
+  "scripts": {
+    "build": "node scripts/generate-migrations.mjs && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "bugtrail-core": "workspace:*"
+  },
+  "devDependencies": {
+    "@libsql/client": "^0.18.0",
+    "@types/node": "catalog:",
+    "bugtrail-testkit": "workspace:*",
+    "vitest": "catalog:"
+  }
+}

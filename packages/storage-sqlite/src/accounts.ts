@@ -1,5 +1,5 @@
-import type { D1Database } from '@cloudflare/workers-types';
 import type { AccountStorage, AuditEntry, Role, User } from 'bugtrail-core';
+import type { SqliteDatabase } from './database.js';
 
 interface UserRow {
   id: string;
@@ -27,7 +27,7 @@ const toUser = (row: UserRow): User => ({
   inviteExpiresAt: row.invite_expires_at,
 });
 
-export function accountStorage(db: D1Database): AccountStorage {
+export function accountStorage(db: SqliteDatabase): AccountStorage {
   async function findUser(column: 'id' | 'email' | 'invite_hash', value: string) {
     const row = await db
       .prepare(`SELECT * FROM bugtrail_users WHERE ${column} = ?`)

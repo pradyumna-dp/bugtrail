@@ -61,6 +61,8 @@ try {
       manifest.overrides[name] = `$${name}`;
     }
   }
+  // Needed by one of those, and not on npm before its first release.
+  manifest.overrides['bugtrail-storage-sqlite'] = `file:${tarball('bugtrail-storage-sqlite')}`;
   writeFileSync(path, JSON.stringify(manifest, null, 2));
   run('npm', ['install', '--no-audit', '--no-fund'], project);
   assert(existsSync(join(project, 'node_modules/.bin/bugtrail')), 'npx bugtrail would not work');

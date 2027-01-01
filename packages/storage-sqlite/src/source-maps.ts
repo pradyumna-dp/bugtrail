@@ -1,5 +1,5 @@
-import type { D1Database } from '@cloudflare/workers-types';
 import type { StorageAdapter } from 'bugtrail-core';
+import type { SqliteDatabase } from './database.js';
 
 type SourceMapStorage = Pick<
   StorageAdapter,
@@ -7,10 +7,10 @@ type SourceMapStorage = Pick<
 >;
 
 const DAY_MS = 86_400_000;
-/** Keeps each batch well below what one request to D1 may hold. */
+/** Keeps each batch well below what one request may hold on D1 and Turso. */
 const PARTS_AT_ONCE = 25;
 
-export function sourceMapStorage(db: D1Database): SourceMapStorage {
+export function sourceMapStorage(db: SqliteDatabase): SourceMapStorage {
   return {
     async saveSourceMap({ id, projectId, release, file, uploadedAt, parts }) {
       const same = 'project_id = ? AND release = ? AND file = ?';
