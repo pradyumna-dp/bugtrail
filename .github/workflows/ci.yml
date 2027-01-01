@@ -171,7 +171,20 @@ jobs:
           persist-credentials: false
       # The runner comes with several JDKs and the Android SDK. Its default JDK changes over time and can be
       # too new for our Gradle, so this names one. The wrapper checks its own download.
-      - run: JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew check
+      # A failure shows on the page of the run, also for those who cannot read its log.
+      - name: Check
         working-directory: jvm
+        run: |
+          set -o pipefail
+          JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew check --continue 2>&1 | tee /tmp/check.log || {
+            text=$(grep -E "error:|warning:|FAILED|AssertionError|Exception|wrong:|at .*Test\.java" -A2 /tmp/check.log | head -60 | head -c 6000)
+            echo "::error::${text//$'\n'/%0A}"; exit 1; }
+      - name: Check the starter on the newest Spring Boot
+        working-directory: jvm
+        run: |
+          set -o pipefail
+          JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew :bugtrail-spring-boot-starter:test -PspringBoot=4.2.1 2>&1 | tee /tmp/newest.log || {
+            text=$(grep -E "error:|FAILED|AssertionError|Exception|wrong:|at .*Test\.java" -A2 /tmp/newest.log | head -60 | head -c 6000)
+            echo "::error::${text//$'\n'/%0A}"; exit 1; }
       - run: JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew assembleRelease
         working-directory: examples/android

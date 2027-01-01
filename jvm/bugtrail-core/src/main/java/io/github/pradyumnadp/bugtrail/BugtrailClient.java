@@ -54,8 +54,16 @@ public final class BugtrailClient {
 
     /** Reports an error you caught yourself. Returns at once and never throws. */
     public void captureException(Throwable error, Map<String, String> tags) {
+        captureException(error, tags, Collections.emptyMap());
+    }
+
+    /**
+     * The same, with facts about this one error, such as the request it happened in. A fact is a text, a
+     * number or a boolean.
+     */
+    public void captureException(Throwable error, Map<String, String> tags, Map<String, ?> facts) {
         try {
-            Map<String, Object> event = describe(error, tags, Collections.emptyMap());
+            Map<String, Object> event = describe(error, tags, facts);
             sender.executor.execute(
                     () -> {
                         save(event);
@@ -100,7 +108,7 @@ public final class BugtrailClient {
     }
 
     private Map<String, Object> describe(
-            Throwable error, Map<String, String> tags, Map<String, Object> extra) {
+            Throwable error, Map<String, String> tags, Map<String, ?> extra) {
         Throwable root = ErrorDescription.rootOf(error);
         Map<String, Object> event = new LinkedHashMap<>();
         event.put("eventId", UUID.randomUUID().toString());

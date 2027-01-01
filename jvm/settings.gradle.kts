@@ -16,4 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "bugtrail"
 
-include(":bugtrail-core", ":bugtrail-android")
+include(":bugtrail-core", ":bugtrail-android", ":bugtrail-spring-boot-starter")
