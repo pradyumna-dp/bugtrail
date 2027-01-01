@@ -4,6 +4,7 @@ import {
   type AgentPermission,
   createKey,
   createProject,
+  DatabaseUnavailableError,
   inviteUser,
   isOrigin,
   isPackageName,
@@ -162,6 +163,12 @@ export async function run(args: string[], context: Context): Promise<void> {
     }
     await manage(command, operands[0], storage, options, context);
   } catch (error) {
+    if (error instanceof DatabaseUnavailableError) {
+      const { cause } = error as { cause?: unknown };
+      // The server log that the message points to is this terminal.
+      const message = error.message.replace('; see the server log', '');
+      throw new CliError(cause instanceof Error ? `${message}: ${cause.message}` : message);
+    }
     if (!(error instanceof SchemaOutdatedError)) throw error;
     const fix = !options.remote
       ? 'bugtrail migrate'

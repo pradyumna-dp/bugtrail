@@ -172,18 +172,21 @@ export async function openAll(
   const opened: Promise<OpenDatabase>[] = [];
   const extra = [...project.others].map(([name, database]) => {
     let own: Promise<OpenDatabase> | undefined;
+    const call = async (method: string, args: unknown[]) => {
+      if (!own) {
+        own = open({ ...project, database }, remote);
+        opened.push(own);
+      }
+      const { storage } = await own;
+      const work = storage[method as keyof StorageAdapter] as (...args: unknown[]) => unknown;
+      return work.apply(storage, args);
+    };
     const storage = new Proxy({} as StorageAdapter, {
-      get:
-        (_, method) =>
-        async (...args: unknown[]) => {
-          if (!own) {
-            own = open({ ...project, database }, remote);
-            opened.push(own);
-          }
-          const { storage } = await own;
-          const call = storage[method as keyof StorageAdapter] as (...args: unknown[]) => unknown;
-          return call.apply(storage, args);
-        },
+      // With a method "then", it would pass for a promise, and JavaScript would wait for it.
+      get: (_, method) =>
+        typeof method === 'string' && method !== 'then'
+          ? (...args: unknown[]) => call(method, args)
+          : undefined,
     });
     return { name, storage };
   });

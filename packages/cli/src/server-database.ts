@@ -68,6 +68,10 @@ async function openPostgres(project: ProjectConfig, address: ServerAddress) {
   const { url, isLocal } = address;
   // Without this, the password could go over the internet in the open. The address can decide otherwise.
   const ssl = isLocal || url.searchParams.has('sslmode') ? {} : { ssl: true };
+  // These check the certificate today, and say with a long warning that they will not one day.
+  if (/^(prefer|require|verify-ca)$/.test(url.searchParams.get('sslmode') ?? '')) {
+    url.searchParams.set('sslmode', 'verify-full');
+  }
   const pool = new pg.Pool({ connectionString: url.href, max: 5, ...ssl });
   const db = postgresDatabase(pool);
   await reach(

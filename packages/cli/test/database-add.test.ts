@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createKey, createProject } from 'bugtrail-core';
@@ -210,11 +210,24 @@ it('works on projects in every database, and when one of them is away', async ()
   expect(project.database).toBe('far');
   await cli('issues', project.id);
   expect(printed.at(-1)).toContain('No issues in "Far"');
+  const at = ['--project', project.id];
+  mkdirSync(join(cwd, 'dist'));
+  writeFileSync(join(cwd, 'dist', 'app.js'), 'x();');
+  const map = { version: 3, sources: ['../a.ts'], names: [], mappings: 'AAAA' };
+  writeFileSync(join(cwd, 'dist', 'app.js.map'), JSON.stringify(map));
+  await cli('sourcemaps', 'upload', 'dist', '--release', '1.0.0', ...at);
+  await cli('sourcemaps', 'list', ...at);
+  expect(printed.at(-1)).toBe('1.0.0  1 file, 1 KB');
+  await cli('sourcemaps', 'delete', '1.0.0', ...at);
+  await cli('key', 'create', '--type', 'read', ...at);
+  expect(printed.at(-1)).toContain('"Far"');
 
   server.close();
   await cli('project', 'list');
   expect(printed.at(-1)).toContain('Far');
-  await expect(cli('issues', project.id)).rejects.toThrow('The database "far" had a problem');
+  await expect(cli('issues', project.id)).rejects.toThrow(
+    /^The database "far" had a problem: Could not connect to the database/,
+  );
   // What is only in the main one goes on as before.
   const { storage, close } = await openDatabase(readProject(cwd), false);
   const other = await createProject(storage, { name: 'Other' });
