@@ -122,7 +122,7 @@ describe('a Postgres or MySQL database', () => {
       `hyperdrive create bugtrail-my-errors ${string} --caching-disabled`,
       'deploy {}',
     ]);
-    expect(readProject(cwd).database).toEqual({ kind: 'server', binding: 'DB', id: ID });
+    expect(readProject(cwd).database).toMatchObject({ kind: 'server', binding: 'DB', id: ID });
     expect(printed.join('\n')).toContain('your MySQL database at db.example.com/errors');
 
     // Again, such as with another password.

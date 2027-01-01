@@ -5,6 +5,8 @@ import { Toast } from './components';
 export interface Session {
   me: Me;
   projects: readonly Project[];
+  /** Databases beside the main one, to create a project in. Empty for most installs. */
+  databases: readonly string[];
   reloadProjects: () => void;
 }
 

@@ -134,6 +134,9 @@ projects and ingest keys. It deletes nothing. See [bugtrail-mcp](https://www.npm
 `limits.maxDatabaseBytes`. The default is 500 MB, which is what D1 holds on Cloudflare's free plan; on the paid plan,
 set it to `10_000_000_000`.
 
+**More than one database**: `databases: { shop: { storage, maxDatabaseBytes } }` adds others, by name, next to `storage`. A project is
+created in one of them and stays there. See [the guide](https://github.com/pradyumna-dp/bugtrail/blob/main/docs/databases.md).
+
 **When the database is nearly full**: `limits.whenFull` says what happens at 90% of that maximum.
 
 | `whenFull`        | What happens                                                                            |

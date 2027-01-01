@@ -22,7 +22,7 @@ export interface ServerAddress {
 export function serverAddress(project: ProjectConfig, remote: boolean): ServerAddress {
   const { database } = project;
   const binding = database.kind === 'server' ? database.binding : '';
-  const name = remote ? ADDRESS : `${LOCAL_ADDRESS}${binding}`;
+  const name = remote ? `${ADDRESS}${database.suffix}` : `${LOCAL_ADDRESS}${binding}`;
   const text = readSetting(project, name);
   if (!text) {
     throw new CliError(

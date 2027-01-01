@@ -113,6 +113,14 @@ export function runStorageAdapterTests({ name, createStorage }: StorageAdapterTe
       expect(everything.length).toBeGreaterThanOrEqual(3);
     });
 
+    it('remembers which database a project keeps its errors in', async () => {
+      const project = { id: crypto.randomUUID(), name: 'Far', createdAt: T0, database: 'shop' };
+      await storage.createProject(project);
+      expect(await storage.listProjects([project.id])).toEqual([project]);
+      const plain = await newProject('Near');
+      expect(await storage.listProjects([plain.id])).toEqual([plain]);
+    });
+
     it('finds a key by its hash, with every field intact', async () => {
       const project = await newProject();
       const key: KeyRecord = {

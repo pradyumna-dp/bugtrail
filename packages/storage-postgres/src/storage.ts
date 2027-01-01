@@ -65,6 +65,12 @@ const matching = (projectId: string, { userId, installId, text, from, to }: Even
 const toLimits = (row: Record<keyof ProjectLimits, unknown>): ProjectLimits =>
   Object.fromEntries(Object.entries(row).filter(([, value]) => value !== null));
 
+type ProjectRow = Omit<Project, 'database'> & { database: string | null };
+const toProject = ({ database, ...project }: ProjectRow): Project => ({
+  ...project,
+  ...(database !== null && { database }),
+});
+
 /** Takes a query that fetched one row more than the page, to learn whether another page follows. */
 function toPage<T extends { id: string }>(
   rows: T[],
@@ -168,12 +174,11 @@ export function postgresStorage(db: PostgresDatabase): StorageAdapter {
       return { events, bytes: await size() };
     },
 
-    async createProject({ id, name, createdAt }) {
-      await db.run('INSERT INTO bugtrail.projects (id, name, created_at) VALUES ($1, $2, $3)', [
-        id,
-        name,
-        createdAt,
-      ]);
+    async createProject({ id, name, createdAt, database }) {
+      await db.run(
+        `INSERT INTO bugtrail.projects (id, name, created_at, database_name) VALUES ($1, $2, $3, $4)`,
+        [id, name, createdAt, database ?? null],
+      );
     },
 
     async createKey(key) {
@@ -323,8 +328,7 @@ export function postgresStorage(db: PostgresDatabase): StorageAdapter {
       return rows.map(({ projectId, ...limits }) => ({ projectId, ...toLimits(limits) }));
     },
 
-    async deleteProject(projectId, limit) {
-      // Keys first, so that nothing new arrives while the rest is deleted.
+    async removeProjectKeys(projectId) {
       await db.transaction(async (tx) => {
         await tx.run(
           'UPDATE bugtrail.project_keys SET project_ids = project_ids - $1 WHERE project_ids ? $1',
@@ -336,6 +340,11 @@ export function postgresStorage(db: PostgresDatabase): StorageAdapter {
            WHERE project_ids = '[]' AND NOT coalesce(permissions, '[]') ? 'setup'`,
         );
       });
+    },
+
+    async deleteProject(projectId, limit) {
+      // Keys first, so that nothing new arrives while the rest is deleted.
+      await this.removeProjectKeys(projectId);
       const deleted = await deletePicked(
         'SELECT project_id, id FROM bugtrail.events WHERE project_id = $1 LIMIT $2',
         [projectId, limit],
@@ -476,12 +485,14 @@ export function postgresStorage(db: PostgresDatabase): StorageAdapter {
       return { events, issues };
     },
 
-    listProjects: (ids) =>
-      db.rows<Project>(
-        `SELECT id, name, created_at AS "createdAt" FROM bugtrail.projects
-         WHERE $1::text[] IS NULL OR id = ANY ($1) ORDER BY name, id`,
+    async listProjects(ids) {
+      const rows = await db.rows<ProjectRow>(
+        `SELECT id, name, created_at AS "createdAt", database_name AS "database"
+         FROM bugtrail.projects WHERE $1::text[] IS NULL OR id = ANY ($1) ORDER BY name, id`,
         [ids === 'all' ? null : ids],
-      ),
+      );
+      return rows.map(toProject);
+    },
 
     async listIssues(projectId, query) {
       const { after, limit, sort = 'lastSeen' } = query;

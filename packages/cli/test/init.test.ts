@@ -45,7 +45,7 @@ describe('init', () => {
     const said = init(cwd, 'postgres').join('\n');
     expect(said).toContain('wrangler hyperdrive create shop-bugtrail --caching-disabled');
     expect(said).not.toContain('d1');
-    expect(read('src/bugtrail.ts')).toContain('env.BUGTRAIL_DB.connectionString');
+    expect(read('src/bugtrail.ts')).toContain('const { connectionString } = env.BUGTRAIL_DB;');
     expect(readProject(cwd)).toMatchObject({
       isMounted: true,
       database: { kind: 'server', binding: 'BUGTRAIL_DB' },

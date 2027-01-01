@@ -84,7 +84,10 @@ export const DATABASES: Record<DatabaseName, Database> = {
     storage: [
       '  // A Worker cannot keep a connection between requests, so each use makes a new one.',
       '  storage: postgresStorage(',
-      '    postgresDatabase(() => new Client({ connectionString: env.DB.connectionString })),',
+      '    postgresDatabase(() => {',
+      '      const { connectionString } = env.DB;',
+      '      return new Client({ connectionString, connectionTimeoutMillis: 10_000 });',
+      '    }),',
       '  ),',
     ],
     dependencies: { 'bugtrail-storage-postgres': '', pg: '^8.23.1' },

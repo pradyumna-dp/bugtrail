@@ -11,6 +11,8 @@ CREATE TABLE bugtrail.projects (
   sample_percent double precision,
   store_user_id boolean,
   store_ip boolean,
+  -- The name of the database that holds the errors of this project. Null is this one.
+  database_name text,
   -- What the events of this project take, because Postgres cannot tell which space a delete freed.
   event_bytes bigint NOT NULL DEFAULT 0
 );

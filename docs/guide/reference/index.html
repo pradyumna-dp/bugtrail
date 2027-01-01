@@ -218,6 +218,8 @@ projects and ingest keys. It deletes nothing. See <a href="https://www.npmjs.com
 <p><strong>Database size</strong>: the health page shows how much space the database takes, and warns at 80% of
 <code>limits.maxDatabaseBytes</code>. The default is 500 MB, which is what D1 holds on Cloudflare&#39;s free plan; on the paid plan,
 set it to <code>10_000_000_000</code>.</p>
+<p><strong>More than one database</strong>: <code>databases: { shop: { storage, maxDatabaseBytes } }</code> adds others, by name, next to <code>storage</code>. A project is
+created in one of them and stays there. See <a href="../databases/">the guide</a>.</p>
 <p><strong>When the database is nearly full</strong>: <code>limits.whenFull</code> says what happens at 90% of that maximum.</p>
 <div class="table"><table>
 <thead>

@@ -65,6 +65,7 @@ interface ProjectRow {
   id: string;
   name: string;
   created_at: number;
+  database_name: string | null;
 }
 
 interface KeyRow {
@@ -118,6 +119,7 @@ const toProject = (row: ProjectRow): Project => ({
   id: row.id,
   name: row.name,
   createdAt: row.created_at,
+  ...(row.database_name !== null && { database: row.database_name }),
 });
 
 const toKey = (row: KeyRow): KeyRecord => ({
@@ -229,10 +231,13 @@ export function sqliteStorage(db: SqliteDatabase): StorageAdapter {
       return { events: meta.changes, bytes };
     },
 
-    async createProject({ id, name, createdAt }) {
+    async createProject({ id, name, createdAt, database }) {
       await db
-        .prepare('INSERT INTO bugtrail_projects (id, name, created_at) VALUES (?, ?, ?)')
-        .bind(id, name, createdAt)
+        .prepare(
+          `INSERT INTO bugtrail_projects (id, name, created_at, database_name)
+           VALUES (?, ?, ?, ?)`,
+        )
+        .bind(id, name, createdAt, database ?? null)
         .run();
     },
 
@@ -519,9 +524,8 @@ export function sqliteStorage(db: SqliteDatabase): StorageAdapter {
       return results.map((row) => ({ projectId: row.id, ...toLimits(row) }));
     },
 
-    async deleteProject(projectId, limit) {
+    async removeProjectKeys(projectId) {
       const run = (sql: string) => db.prepare(sql).bind(projectId);
-      // Keys first, so that nothing new arrives while the rest is deleted.
       await db.batch([
         run(`UPDATE bugtrail_project_keys SET project_ids =
                (SELECT json_group_array(value) FROM json_each(project_ids) WHERE value <> ?1)
@@ -532,6 +536,12 @@ export function sqliteStorage(db: SqliteDatabase): StorageAdapter {
              (SELECT 1 FROM json_each(coalesce(permissions, '[]')) WHERE value = 'setup')`,
         ),
       ]);
+    },
+
+    async deleteProject(projectId, limit) {
+      const run = (sql: string) => db.prepare(sql).bind(projectId);
+      // Keys first, so that nothing new arrives while the rest is deleted.
+      await this.removeProjectKeys(projectId);
       const { meta } = await db
         .prepare(
           `DELETE FROM bugtrail_events WHERE rowid IN (

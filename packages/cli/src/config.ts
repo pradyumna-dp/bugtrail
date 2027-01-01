@@ -13,12 +13,16 @@ export const HYPERDRIVE_PLACEHOLDER = '0'.repeat(32);
 export const MOUNTED_BINDING = 'BUGTRAIL_DB';
 export const MOUNTED_LIMITER = 'BUGTRAIL_LIMITER';
 
-/** Where a project stores its errors. */
-export type Database =
-  | { kind: 'd1'; binding: string; name: string; id: string }
+/** Where errors are stored. */
+export type Database = {
+  /** After the names of its settings in .env, such as "_SHOP". Empty for the main one. */
+  suffix: string;
+} & (
+  | { kind: 'd1'; binding: string; name: string; id: string; localId: string | undefined }
   /** Postgres or MySQL: the address says which. */
   | { kind: 'server'; binding: string; id: string }
-  | { kind: 'turso' };
+  | { kind: 'turso' }
+);
 
 /** In wrangler.toml, for a database that needs no binding. */
 const DATABASE_VAR = 'BUGTRAIL_DATABASE';
@@ -28,7 +32,10 @@ export interface ProjectConfig {
   name: string;
   accountId: string | undefined;
   compatibilityDate: string | undefined;
+  /** The main one. */
   database: Database;
+  /** Those that hold the errors of single projects, by name. */
+  others: Map<string, Database>;
   /** Whether "init" added Bugtrail to an app's own Worker, so that the app decides how to deploy. */
   isMounted: boolean;
   /** Every queue the Worker uses, dead-letter queues included. */
@@ -43,6 +50,9 @@ export function readProject(cwd: string): ProjectConfig {
 
   const config = unstable_readConfig({ config: path });
   const database = findDatabase(config, path);
+  const isMounted =
+    ('binding' in database && database.binding === MOUNTED_BINDING) ||
+    ((config.ratelimits ?? []) as { name: string }[]).some(({ name }) => name === MOUNTED_LIMITER);
   const { producers = [], consumers = [] } = config.queues;
   const queues = [
     ...producers.map((producer) => producer.queue),
@@ -55,42 +65,66 @@ export function readProject(cwd: string): ProjectConfig {
     accountId: config.account_id,
     compatibilityDate: config.compatibility_date,
     database,
-    isMounted:
-      ('binding' in database && database.binding === MOUNTED_BINDING) ||
-      ((config.ratelimits ?? []) as { name: string }[]).some(
-        ({ name }) => name === MOUNTED_LIMITER,
-      ),
+    others: findOthers(config, path, isMounted ? MOUNTED_BINDING : 'DB'),
+    isMounted,
     queues: [...new Set(queues)],
   };
 }
 
-function findDatabase(config: ReturnType<typeof unstable_readConfig>, path: string): Database {
-  const d1 = (binding: string) => config.d1_databases.find((d) => d.binding === binding);
-  const server = (binding: string) => config.hyperdrive.find((h) => h.binding === binding);
-  const toD1 = (database: (typeof config.d1_databases)[number]): Database => {
-    if (!database.database_name) {
-      throw new CliError(`The D1 database ${database.binding} in ${path} has no database_name.`);
-    }
-    return {
-      kind: 'd1',
-      binding: database.binding,
-      name: database.database_name,
-      id: database.database_id ?? PLACEHOLDER_ID,
-    };
+type Config = ReturnType<typeof unstable_readConfig>;
+
+function toD1(database: Config['d1_databases'][number], path: string, suffix = ''): Database {
+  if (!database.database_name) {
+    throw new CliError(`The D1 database ${database.binding} in ${path} has no database_name.`);
+  }
+  return {
+    kind: 'd1',
+    suffix,
+    binding: database.binding,
+    name: database.database_name,
+    id: database.database_id ?? PLACEHOLDER_ID,
+    localId: database.preview_database_id,
   };
+}
+
+function toServer({ binding, id }: Config['hyperdrive'][number], suffix = ''): Database {
+  return { kind: 'server', suffix, binding, id: id || HYPERDRIVE_PLACEHOLDER };
+}
+
+function findDatabase(config: Config, path: string): Database {
   const named = config.vars[DATABASE_VAR];
-  if (named === 'turso') return { kind: 'turso' };
+  if (named === 'turso') return { kind: 'turso', suffix: '' };
   if (named !== undefined) throw new CliError(`${DATABASE_VAR} in ${path} can only be "turso".`);
   // In an app that "init" added Bugtrail to, DB may well be the app's own.
   for (const binding of [MOUNTED_BINDING, 'DB']) {
-    const own = d1(binding);
-    if (own) return toD1(own);
-    const connection = server(binding);
-    if (connection) return { kind: 'server', binding, id: connection.id || HYPERDRIVE_PLACEHOLDER };
+    const own = config.d1_databases.find((d) => d.binding === binding);
+    if (own) return toD1(own, path);
+    const server = config.hyperdrive.find((h) => h.binding === binding);
+    if (server) return toServer(server);
   }
   const [first] = config.d1_databases;
-  if (first) return toD1(first);
+  if (first) return toD1(first, path);
   throw new CliError(`${path} has no database for Bugtrail.`);
+}
+
+/** DB_SHOP, or BUGTRAIL_DATABASE_SHOP = "turso", is the database that the settings call "shop". */
+function findOthers(config: Config, path: string, main: string): Map<string, Database> {
+  const suffixOf = (name: string, start: string) =>
+    name.startsWith(`${start}_`) ? name.slice(start.length) : undefined;
+  const found: Database[] = [];
+  for (const database of config.d1_databases) {
+    const suffix = suffixOf(database.binding, main);
+    if (suffix) found.push(toD1(database, path, suffix));
+  }
+  for (const server of config.hyperdrive) {
+    const suffix = suffixOf(server.binding, main);
+    if (suffix) found.push(toServer(server, suffix));
+  }
+  for (const [name, value] of Object.entries(config.vars)) {
+    const suffix = suffixOf(name, DATABASE_VAR);
+    if (suffix && value === 'turso') found.push({ kind: 'turso', suffix });
+  }
+  return new Map(found.map((database) => [database.suffix.slice(1).toLowerCase(), database]));
 }
 
 /** A value that the person keeps in a file of the project, or sets where a script runs. */
@@ -107,18 +141,27 @@ export function readSetting(
   return parseEnv(readFileSync(path, 'utf8'))[name]?.trim() || undefined;
 }
 
+/** Puts the ID of a new database in place of the zeros, in the part of its binding. */
 export function writeDatabaseId(
   project: ProjectConfig,
+  binding: string,
   id: string,
   placeholder = PLACEHOLDER_ID,
 ): void {
   const text = readFileSync(project.path, 'utf8');
-  if (text.split(placeholder).length !== 2) {
+  const at = text.search(new RegExp(`["']?\\bbinding["']?\\s*[=:]\\s*["']${binding}["']`));
+  const start = at < 0 ? -1 : text.indexOf(placeholder, at);
+  // The next binding has a placeholder of its own.
+  const next = at < 0 ? -1 : text.slice(at + 1).search(/["']?\bbinding["']?\s*[=:]/);
+  if (start < 0 || (next >= 0 && start > at + 1 + next)) {
     throw new CliError(
-      `Could not write the database ID. Set ${placeholder === PLACEHOLDER_ID ? 'database_id' : 'the id of hyperdrive'} = "${id}" in ${project.path} yourself, then run this again.`,
+      `Could not write the ID of the database. Put "${id}" in place of the zeros below ${binding} in ${project.path}, then run this again.`,
     );
   }
-  writeFileSync(project.path, text.replace(placeholder, id));
+  writeFileSync(
+    project.path,
+    `${text.slice(0, start)}${id}${text.slice(start + placeholder.length)}`,
+  );
 }
 
 const SERVICE_FILE = 'bugtrail.json';

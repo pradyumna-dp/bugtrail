@@ -1,7 +1,7 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { D1Database } from '@cloudflare/workers-types';
-import type { StorageAdapter } from 'bugtrail-core';
+import { routeStorage, type StorageAdapter } from 'bugtrail-core';
 import { d1Storage, migrate } from 'bugtrail-storage-d1';
 import { migrate as migrateSqlite, sqliteStorage } from 'bugtrail-storage-sqlite';
 import { tursoDatabase } from 'bugtrail-storage-sqlite/turso';
@@ -26,32 +26,39 @@ export function openDatabase(project: ProjectConfig, remote: boolean): Promise<O
     : openD1(project, database, remote);
 }
 
-export const TURSO_URL = 'BUGTRAIL_TURSO_URL';
-export const TURSO_TOKEN = 'BUGTRAIL_TURSO_TOKEN';
+const TURSO_URL = 'BUGTRAIL_TURSO_URL';
+const TURSO_TOKEN = 'BUGTRAIL_TURSO_TOKEN';
 
 /** The address and the token, from .env. The Worker gets them as secrets of the same name. */
 export function tursoSecrets(project: ProjectConfig): Record<string, string> {
-  const url = readSetting(project, TURSO_URL);
+  const { urlName, tokenName } = tursoNames(project);
+  const url = readSetting(project, urlName);
   if (!url) {
     throw new CliError(
-      `Put the address of your database in the file .env, as:\n  ${TURSO_URL}=libsql://name-you.turso.io\nand its token as:\n  ${TURSO_TOKEN}=…`,
+      `Put the address of your database in the file .env, as:\n  ${urlName}=libsql://name-you.turso.io\nand its token as:\n  ${tokenName}=…`,
     );
   }
-  const token = readSetting(project, TURSO_TOKEN);
-  return { [TURSO_URL]: url, ...(token && { [TURSO_TOKEN]: token }) };
+  const token = readSetting(project, tokenName);
+  return { [urlName]: url, ...(token && { [tokenName]: token }) };
 }
 
+const tursoNames = ({ database: { suffix } }: ProjectConfig) => ({
+  urlName: `${TURSO_URL}${suffix}`,
+  tokenName: `${TURSO_TOKEN}${suffix}`,
+});
+
 async function openTurso(project: ProjectConfig, remote: boolean): Promise<OpenDatabase> {
+  const { urlName, tokenName } = tursoNames(project);
   const local = {
-    [TURSO_URL]: readSetting(project, TURSO_URL, '.dev.vars') ?? 'http://127.0.0.1:8080',
-    [TURSO_TOKEN]: readSetting(project, TURSO_TOKEN, '.dev.vars'),
+    [urlName]: readSetting(project, urlName, '.dev.vars') ?? 'http://127.0.0.1:8080',
+    [tokenName]: readSetting(project, tokenName, '.dev.vars'),
   };
   const settings = remote ? tursoSecrets(project) : local;
   const connect = () => {
     try {
-      return tursoDatabase({ url: settings[TURSO_URL] ?? '', authToken: settings[TURSO_TOKEN] });
+      return tursoDatabase({ url: settings[urlName] ?? '', authToken: settings[tokenName] });
     } catch (error) {
-      throw new CliError(`${TURSO_URL}: ${(error as Error).message}`);
+      throw new CliError(`${urlName}: ${(error as Error).message}`);
     }
   };
   const db = connect();
@@ -61,7 +68,7 @@ async function openTurso(project: ProjectConfig, remote: boolean): Promise<OpenD
     throw new CliError(
       `Could not connect to the database: ${(error as Error).message}\n${
         remote
-          ? `Check ${TURSO_URL} and ${TURSO_TOKEN} in .env.`
+          ? `Check ${urlName} and ${tokenName} in .env.`
           : 'Start a local one with: turso dev --db-file local.db\nFor the real database, add --remote.'
       }`,
     );
@@ -77,8 +84,7 @@ async function openD1(
   const folder = join(dirname(project.path), '.wrangler');
   const state = join(folder, 'state', 'v3');
   const { binding } = database;
-  if (!remote) return connect(project.path, binding, state);
-  if (database.id === PLACEHOLDER_ID) {
+  if (remote && database.id === PLACEHOLDER_ID) {
     throw new CliError(
       project.isMounted
         ? `There is no database on Cloudflare yet. Run "npx wrangler d1 create ${database.name}" and put its ID in ${project.path}.`
@@ -86,7 +92,10 @@ async function openD1(
     );
   }
   // A config of its own, with only the database in it, so that nothing else is connected.
-  const path = join(folder, `bugtrail-remote-${process.pid}.json`);
+  const path = join(
+    folder,
+    `bugtrail-${remote ? 'remote' : 'local'}-${binding}-${process.pid}.json`,
+  );
   mkdirSync(folder, { recursive: true });
   writeFileSync(
     path,
@@ -99,7 +108,9 @@ async function openD1(
           binding,
           database_name: database.name,
           database_id: database.id,
-          remote: true,
+          // What "wrangler dev" goes by.
+          ...(!remote && database.localId && { preview_database_id: database.localId }),
+          remote,
         },
       ],
     }),
@@ -146,4 +157,47 @@ async function connect(
     restore();
     throw error;
   }
+}
+
+/**
+ * The storage of all databases together. The others are opened when a command needs them, so that one
+ * that is away only stops what is about its own projects.
+ */
+export async function openAll(
+  project: ProjectConfig,
+  remote: boolean,
+  open: typeof openDatabase,
+): Promise<Pick<OpenDatabase, 'storage' | 'close'>> {
+  const main = await open(project, remote);
+  const opened: Promise<OpenDatabase>[] = [];
+  const extra = [...project.others].map(([name, database]) => {
+    let own: Promise<OpenDatabase> | undefined;
+    const storage = new Proxy({} as StorageAdapter, {
+      get:
+        (_, method) =>
+        async (...args: unknown[]) => {
+          if (!own) {
+            own = open({ ...project, database }, remote);
+            opened.push(own);
+          }
+          const { storage } = await own;
+          const call = storage[method as keyof StorageAdapter] as (...args: unknown[]) => unknown;
+          return call.apply(storage, args);
+        },
+    });
+    return { name, storage };
+  });
+  return {
+    storage: routeStorage(main.storage, extra, (error) => {
+      const { cause } = error as Error;
+      console.error(
+        `Warning: ${(error as Error).message}. ${cause ? (cause as Error).message : ''}`,
+      );
+    }),
+    async close() {
+      const all = await Promise.allSettled(opened);
+      for (const own of all) if (own.status === 'fulfilled') await own.value.close();
+      await main.close();
+    },
+  };
 }

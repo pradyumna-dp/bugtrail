@@ -74,6 +74,34 @@ npx create-bugtrail my-errors --database turso
 Put the address and the token in the file `.env` of the new folder, as `BUGTRAIL_TURSO_URL` and `BUGTRAIL_TURSO_TOKEN`.
 Then run `npm install`, `npx wrangler login` and `npx bugtrail deploy` there. `deploy` gives both to your Worker, as secrets.
 
+## A database for a single project
+
+One Bugtrail can use several databases, of any kind. Your first one stays the **main database**: it holds the projects, keys,
+people and settings, and the errors of every project that has no database of its own. Give a project its own when it has far
+more errors than the rest, or has to keep them in another place.
+
+```sh
+npx bugtrail database add shop --database postgres --size 5
+```
+
+This adds it to your settings files and prints what to install. Put its address in `.env`, as `BUGTRAIL_DATABASE_URL_SHOP`, and
+then:
+
+```sh
+npx bugtrail deploy
+npx bugtrail project create "Shop" --in shop --remote
+```
+
+The dashboard asks for the database too, when you create a project there. `npx bugtrail database list` shows all of them.
+
+- **Choose well at the start.** A project stays in the database it was created in. There is no tool yet that moves one.
+- **Each has its own space.** When one is full, only its own projects are affected. `--size` is how many GB it may take; change
+  it later as `maxDatabaseBytes` in `bugtrail.config.ts`.
+- **When one is down,** its projects store nothing and the others go on. With a queue, events wait for about a day. The health
+  page says which database it is.
+- **Do not remove one** from the settings while a project uses it. Bugtrail then says that it is missing, and deletes nothing.
+  Delete the project first, or put the database back.
+
 ## Where the password is
 
 - `.env` stays on your computer. The project's `.gitignore` leaves it out of Git; do not send it to anyone.

@@ -34,7 +34,14 @@ export async function deploy(project: ProjectConfig, context: Context, yes: bool
     );
   }
   const account = await findAccount(project, context);
-  const database = await prepareDatabase(project, context);
+  // Each database as if it were the only one. The main one is first.
+  const databases = [
+    { name: null, project, ...(await prepareDatabase(project, context)) },
+  ] as (Preparation & { name: string | null; project: ProjectConfig })[];
+  for (const [name, database] of project.others) {
+    const own = { ...project, database };
+    databases.push({ name, project: own, ...(await prepareDatabase(own, context)) });
+  }
   const missingQueues = [];
   for (const queue of project.queues) {
     if ((await wrangler.capture(['queues', 'info', queue])).code !== 0) missingQueues.push(queue);
@@ -44,9 +51,11 @@ export async function deploy(project: ProjectConfig, context: Context, yes: bool
   const needsSecret = !(await hasSecret(context));
 
   const steps = [
-    ...database.steps,
+    ...databases.flatMap(({ name, steps }) =>
+      steps.map((step) => (name === null ? step : `${step}, for "${name}"`)),
+    ),
     ...missingQueues.map((queue) => `create the queue "${queue}"`),
-    'apply any missing Bugtrail migrations to the database',
+    `apply any missing Bugtrail migrations to ${databases.length > 1 ? `all ${databases.length} databases` : 'the database'}`,
     `deploy the Worker "${project.name}" to a public address`,
     ...(needsSecret ? ['create a secret that encrypts the addresses and passwords of alerts'] : []),
   ];
@@ -58,7 +67,7 @@ export async function deploy(project: ProjectConfig, context: Context, yes: bool
     if (!answer) throw new CliError('Stopped. Nothing was changed.');
   }
 
-  await database.create?.();
+  for (const database of databases) await database.create?.();
   for (const queue of missingQueues) {
     await expectSuccess(
       ['queues', 'create', queue],
@@ -69,20 +78,20 @@ export async function deploy(project: ProjectConfig, context: Context, yes: bool
 
   // Before the new code, which refuses to run on an older schema. The code still running copes,
   // because migrations only ever add.
-  let hasUsers: boolean;
-  const { storage, migrate, close } = await context.openDatabase(project, true);
-  try {
-    const { applied } = await migrate();
-    terminal.print(
-      applied.length ? `Applied ${applied.join(', ')}` : 'The database is up to date.',
-    );
-    hasUsers = (await storage.listUsers()).length > 0;
-  } finally {
-    await close();
+  let hasUsers = false;
+  for (const database of databases) {
+    const { storage, migrate, close } = await context.openDatabase(database.project, true);
+    try {
+      const { applied } = await migrate();
+      terminal.print(migrated(applied, database.name));
+      if (database.name === null) hasUsers = (await storage.listUsers()).length > 0;
+    } finally {
+      await close();
+    }
   }
 
-  await database.connect?.();
-  const url = await wrangler.deploy(database.secrets);
+  for (const database of databases) await database.connect?.();
+  const url = await wrangler.deploy(Object.assign({}, ...databases.map(({ secrets }) => secrets)));
   if (needsSecret) terminal.print(await ensureSecret(context));
   if (!url) {
     terminal.print('Deployed, but the Worker has no address of its own. Check its routes.');
@@ -94,6 +103,11 @@ export async function deploy(project: ProjectConfig, context: Context, yes: bool
   if (hasUsers) return;
   terminal.print('Next, create your login: bugtrail user invite you@example.com --owner --remote');
 }
+
+export const migrated = (applied: string[], name: string | null) =>
+  `${name === null ? '' : `${name}: `}${
+    applied.length > 0 ? `Applied ${applied.join(', ')}` : 'The database is up to date.'
+  }`;
 
 interface Preparation {
   /** What to tell the person before anything happens. */
@@ -126,7 +140,7 @@ async function prepareDatabase(project: ProjectConfig, context: Context): Promis
     ],
     async create() {
       database.id = existingId ?? (await createDatabase(database.name, context));
-      writeDatabaseId(project, database.id);
+      writeDatabaseId(project, database.binding, database.id);
     },
   };
 }
@@ -142,7 +156,7 @@ async function prepareHyperdrive(
       `Cloudflare cannot reach a database on your own computer (${shown}). Use one that it can reach from the internet.`,
     );
   }
-  const name = `bugtrail-${project.name}`;
+  const name = `bugtrail-${project.name}${database.suffix.toLowerCase().replaceAll('_', '-')}`;
   // Cached answers would be a minute old, also to the question whether an event was stored.
   const options = [`--connection-string=${connectionString(url)}`, '--caching-disabled'];
   const hide = (text: string) =>
@@ -168,7 +182,7 @@ async function prepareHyperdrive(
           `Could not connect Cloudflare to the database at ${shown}:\n${hide(stdout).trim()}\nIt has to be reachable from the internet, with encryption.`,
         );
       }
-      if (isNew) writeDatabaseId(project, id, HYPERDRIVE_PLACEHOLDER);
+      if (isNew) writeDatabaseId(project, database.binding, id, HYPERDRIVE_PLACEHOLDER);
       database.id = id;
     },
   };
@@ -242,7 +256,12 @@ async function waitUntilHealthy(
   for (let i = 0; i < HEALTH_TRIES; i++) {
     const answer = await askHealth(url, fetch);
     if (answer?.ok) {
-      terminal.print('The health check passed.');
+      const { unavailableDatabases = 0 } = JSON.parse(answer.text) as Health;
+      terminal.print(
+        unavailableDatabases === 0
+          ? 'The health check passed.'
+          : `Bugtrail works, but ${unavailableDatabases} of its databases did not answer it. The health page shows which.`,
+      );
       return;
     }
     if (answer) {
@@ -254,6 +273,10 @@ async function waitUntilHealthy(
   throw new CliError(
     `Deployed, but ${url} does not answer yet. Open ${url}/healthz in a few minutes; it should show {"status":"ok"}.`,
   );
+}
+
+interface Health {
+  unavailableDatabases?: number;
 }
 
 /** Returns null when the answer did not come from Bugtrail. */

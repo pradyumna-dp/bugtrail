@@ -87,6 +87,12 @@ function matching(
   return { where: where.join(' AND '), values };
 }
 
+type ProjectRow = Omit<Project, 'database'> & { database: string | null };
+const toProject = ({ database, ...project }: ProjectRow): Project => ({
+  ...project,
+  ...(database !== null && { database }),
+});
+
 /** Takes a query that fetched one row more than the page, to learn whether another page follows. */
 function toPage<T extends { id: string }>(
   rows: T[],
@@ -200,12 +206,11 @@ export function mysqlStorage(db: MysqlDatabase): StorageAdapter {
       return { events, bytes: await size() };
     },
 
-    async createProject({ id, name, createdAt }) {
-      await db.run('INSERT INTO bugtrail_projects (id, name, created_at) VALUES (?, ?, ?)', [
-        id,
-        name,
-        createdAt,
-      ]);
+    async createProject({ id, name, createdAt, database }) {
+      await db.run(
+        `INSERT INTO bugtrail_projects (id, name, created_at, database_name) VALUES (?, ?, ?, ?)`,
+        [id, name, createdAt, database ?? null],
+      );
     },
 
     async createKey(key) {
@@ -356,8 +361,7 @@ export function mysqlStorage(db: MysqlDatabase): StorageAdapter {
       return rows.map(({ projectId, ...limits }) => ({ projectId, ...toLimits(limits) }));
     },
 
-    async deleteProject(projectId, limit) {
-      // Keys first, so that nothing new arrives while the rest is deleted.
+    async removeProjectKeys(projectId) {
       await db.transaction(async (tx) => {
         const keys = await tx.rows<{ id: string; projectIds: string }>(
           `SELECT id, project_ids AS projectIds FROM bugtrail_project_keys
@@ -379,6 +383,11 @@ export function mysqlStorage(db: MysqlDatabase): StorageAdapter {
              AND NOT json_contains(coalesce(permissions, '[]'), '"setup"')`,
         );
       });
+    },
+
+    async deleteProject(projectId, limit) {
+      // Keys first, so that nothing new arrives while the rest is deleted.
+      await this.removeProjectKeys(projectId);
       const deleted = await pickAndDelete(
         'SELECT project_id AS projectId, id FROM bugtrail_events WHERE project_id = ? LIMIT ?',
         [projectId, limit],
@@ -550,12 +559,14 @@ export function mysqlStorage(db: MysqlDatabase): StorageAdapter {
       return { events, issues };
     },
 
-    listProjects(ids) {
+    async listProjects(ids) {
       const filter = ids === 'all' ? '' : 'WHERE id IN (?)';
-      return db.rows<Project>(
-        `SELECT id, name, created_at AS createdAt FROM bugtrail_projects ${filter} ORDER BY name, id`,
+      const rows = await db.rows<ProjectRow>(
+        `SELECT id, name, created_at AS createdAt, database_name AS \`database\`
+         FROM bugtrail_projects ${filter} ORDER BY name, id`,
         ids === 'all' ? [] : [ids],
       );
+      return rows.map(toProject);
     },
 
     async listIssues(projectId, query) {

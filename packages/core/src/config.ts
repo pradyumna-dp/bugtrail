@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { type RoutedStorage, routeStorage } from './databases.js';
 import type { FingerprintRule } from './fingerprint.js';
 import type { QueueAdapter } from './queue.js';
 import { memoryRateLimiter, type RateLimiter } from './rate-limit.js';
@@ -68,11 +69,33 @@ const alertsSchema = z.strictObject({
   allowPrivateAddresses: z.boolean().default(false),
 });
 
+const storageSchema = z.custom<StorageAdapter>(
+  (value) => typeof (value as StorageAdapter | undefined)?.recordEvent === 'function',
+  'must be a storage adapter, such as d1Storage(env.DB)',
+);
+
+/** What the name of a database may look like. It is also part of the names of bindings. */
+export const DATABASE_NAME = /^(?!main$)[a-z][a-z0-9_]{0,29}$/;
+
 const configSchema = z.strictObject({
-  storage: z.custom<StorageAdapter>(
-    (value) => typeof (value as StorageAdapter | undefined)?.recordEvent === 'function',
-    'must be a storage adapter, such as d1Storage(env.DB)',
-  ),
+  storage: storageSchema,
+  /**
+   * More databases, by name. A project is created in one of them or in `storage`, and stays there.
+   * `storage` also holds everything that is not an error: projects, keys, people and settings.
+   */
+  databases: z
+    .record(
+      z
+        .string()
+        .regex(DATABASE_NAME, 'must be up to 30 lowercase letters, digits and _, and not "main"'),
+      z.strictObject({
+        storage: storageSchema,
+        /** As in `limits`, for this database. Without them, those of `limits` apply. */
+        maxDatabaseBytes: positive.optional(),
+        whenFull: z.enum(['delete-oldest', 'refuse']).optional(),
+      }),
+    )
+    .default({}),
   /** Without a queue, events are processed inline: by the same request, after its response. */
   queue: z
     .custom<QueueAdapter>(
@@ -106,7 +129,22 @@ const configSchema = z.strictObject({
 });
 
 export type BugtrailConfig = z.input<typeof configSchema>;
-export type ResolvedConfig = z.output<typeof configSchema>;
+
+/** One database with its own space. The errors of one do not make another one full. */
+export interface Database {
+  /** Null for the main one. */
+  name: string | null;
+  storage: StorageAdapter;
+  maxDatabaseBytes: number;
+  whenFull: 'delete-oldest' | 'refuse' | undefined;
+}
+
+export interface ResolvedConfig extends Omit<z.output<typeof configSchema>, 'databases'> {
+  /** Finds the right database by itself. */
+  storage: RoutedStorage;
+  /** Each one, for what has to be done in all of them. The main one is first. */
+  databases: [Database, ...Database[]];
+}
 export type Limits = ResolvedConfig['limits'];
 
 export class ConfigError extends Error {
@@ -115,9 +153,32 @@ export class ConfigError extends Error {
 
 export function resolveConfig(config: BugtrailConfig): ResolvedConfig {
   const result = configSchema.safeParse(config);
-  if (result.success) return result.data;
+  if (result.success) return withDatabases(result.data);
   const problems = result.error.issues.map(
     (i) => `  ${i.path.join('.') || 'config'}: ${i.message}`,
   );
   throw new ConfigError(`Invalid Bugtrail config:\n${problems.join('\n')}`);
+}
+
+function withDatabases(config: z.output<typeof configSchema>): ResolvedConfig {
+  const { databases, limits, onError, storage } = config;
+  const extra = Object.entries(databases).map(([name, own]) => ({ name, ...own }));
+  return {
+    ...config,
+    storage: routeStorage(storage, extra, onError),
+    databases: [
+      {
+        name: null,
+        storage,
+        maxDatabaseBytes: limits.maxDatabaseBytes,
+        whenFull: limits.whenFull,
+      },
+      ...extra.map(({ name, storage, maxDatabaseBytes, whenFull }) => ({
+        name,
+        storage,
+        maxDatabaseBytes: maxDatabaseBytes ?? limits.maxDatabaseBytes,
+        whenFull: whenFull ?? limits.whenFull,
+      })),
+    ],
+  };
 }

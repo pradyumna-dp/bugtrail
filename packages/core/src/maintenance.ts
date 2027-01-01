@@ -1,5 +1,5 @@
 import { createAlerts } from './alerts.js';
-import type { ResolvedConfig } from './config.js';
+import type { Database, ResolvedConfig } from './config.js';
 import { DAY_MS } from './drops.js';
 import { FULL_AT } from './full.js';
 
@@ -21,16 +21,31 @@ export interface MaintenanceResult {
   complete: boolean;
   /** Events among `events` that were deleted early, to make room. Left out when there were none. */
   forSpace?: number;
+  /** Names of databases that could not be cleaned up. Left out when there were none. */
+  failed?: string[];
 }
 
-/** Deletes data that is past its retention period, and notes when it did. */
+/** Deletes data that is past its retention period, in every database, and notes when it did. */
 export async function runMaintenance(config: ResolvedConfig): Promise<MaintenanceResult> {
-  const { retention, storage } = config;
+  const { databases, onError, retention, storage } = config;
   const now = Date.now();
-  await createAlerts(config).sendHeld().catch(config.onError);
-  const result = await deleteExpiredData(config, now);
-  if (new Date(now).getUTCHours() === COUNTS_HOUR) {
-    await storage.deleteOldCounts(Math.floor((now - retention.issueDays * DAY_MS) / HOUR_MS));
+  await createAlerts(config).sendHeld().catch(onError);
+  const batches = Math.floor(MAX_BATCHES / databases.length);
+  let result: MaintenanceResult = { events: 0, issues: 0, complete: true };
+  for (const database of databases) {
+    try {
+      // An extra database can be behind, or away. The others are cleaned up all the same.
+      if (database.name !== null) await database.storage.checkSchema();
+      result = add(result, await deleteExpiredData(database, retention, now, batches));
+      if (new Date(now).getUTCHours() === COUNTS_HOUR) {
+        const before = Math.floor((now - retention.issueDays * DAY_MS) / HOUR_MS);
+        await database.storage.deleteOldCounts(before);
+      }
+    } catch (error) {
+      if (database.name === null) throw error;
+      onError(error);
+      result = { ...result, complete: false, failed: [...(result.failed ?? []), database.name] };
+    }
   }
   await storage.setMeta(
     LAST_MAINTENANCE,
@@ -39,8 +54,23 @@ export async function runMaintenance(config: ResolvedConfig): Promise<Maintenanc
   return result;
 }
 
-async function deleteExpiredData(config: ResolvedConfig, now: number): Promise<MaintenanceResult> {
-  const { retention, storage } = config;
+const add = (a: MaintenanceResult, b: MaintenanceResult): MaintenanceResult => {
+  const forSpace = (a.forSpace ?? 0) + (b.forSpace ?? 0);
+  return {
+    ...a,
+    events: a.events + b.events,
+    issues: a.issues + b.issues,
+    complete: a.complete && b.complete,
+    ...(forSpace > 0 && { forSpace }),
+  };
+};
+
+async function deleteExpiredData(
+  database: Database,
+  retention: ResolvedConfig['retention'],
+  now: number,
+  maxBatches: number,
+): Promise<MaintenanceResult> {
   const request = {
     now,
     eventsBefore: now - retention.eventDays * DAY_MS,
@@ -50,8 +80,8 @@ async function deleteExpiredData(config: ResolvedConfig, now: number): Promise<M
   const total = { events: 0, issues: 0 };
   let batches = 0;
   let expired = false;
-  while (!expired && batches < MAX_BATCHES) {
-    const deleted = await storage.deleteExpired(request);
+  while (!expired && batches < maxBatches) {
+    const deleted = await database.storage.deleteExpired(request);
     batches += 1;
     total.events += deleted.events;
     total.issues += deleted.issues;
@@ -59,7 +89,7 @@ async function deleteExpiredData(config: ResolvedConfig, now: number): Promise<M
   }
   if (!expired) return { ...total, complete: false };
 
-  const room = await makeRoom(config, MAX_BATCHES - batches);
+  const room = await makeRoom(database, maxBatches - batches);
   if (room.events === 0) return { ...total, complete: room.complete };
   return {
     events: total.events + room.events,
@@ -70,12 +100,12 @@ async function deleteExpiredData(config: ResolvedConfig, now: number): Promise<M
 }
 
 /** With `delete-oldest`, deletes events until the database is below the size it acts at. */
-async function makeRoom({ limits, storage }: ResolvedConfig, batches: number) {
+async function makeRoom({ maxDatabaseBytes, storage, whenFull }: Database, batches: number) {
   let events = 0;
-  if (limits.whenFull !== 'delete-oldest' || !storage.deleteOldestEvents) {
+  if (whenFull !== 'delete-oldest' || !storage.deleteOldestEvents) {
     return { events, complete: true };
   }
-  const full = limits.maxDatabaseBytes * FULL_AT;
+  const full = maxDatabaseBytes * FULL_AT;
   let bytes = (await storage.getDatabaseSize?.()) ?? null;
   while (bytes !== null && bytes >= full) {
     if (batches <= 0) return { events, complete: false };

@@ -44,8 +44,9 @@ const storage = postgresStorage(db);
 because a Worker cannot keep one between requests. It needs the compatibility flag `nodejs_compat`:
 
 ```ts
+const { connectionString } = env.HYPERDRIVE;
 const db = postgresDatabase(
-  () => new Client({ connectionString: env.HYPERDRIVE.connectionString }),
+  () => new Client({ connectionString, connectionTimeoutMillis: 10_000 }),
 );
 const storage = postgresStorage(db);
 ```

@@ -12,6 +12,8 @@ CREATE TABLE bugtrail_projects (
   sample_percent double,
   store_user_id boolean,
   store_ip boolean,
+  -- The name of the database that holds the errors of this project. Null is this one.
+  database_name varchar(64),
   -- What the events of this project take, because MySQL cannot tell which space a delete freed.
   event_bytes bigint NOT NULL DEFAULT 0
 ) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
