@@ -73,18 +73,19 @@ publishes. The packages appear on Maven Central some minutes later.
 
 ## Docker
 
-The image goes to two places: GitHub's own registry, as `ghcr.io/pradyumna-dp/bugtrail`, and Docker Hub, as `bugtrail` in your
-account there.
+The image goes to two places: GitHub's own registry, as `ghcr.io/pradyumna-dp/bugtrail`, and Docker Hub, as
+`pradyumnadp/bugtrail`.
 
 Once, for Docker Hub:
 
 1. On [Docker Hub](https://app.docker.com/settings/personal-access-tokens), create a personal access token with the
    permission **Read & Write**.
-2. On GitHub, under Settings > Environments, create `docker-hub`, and allow only the branch `main`.
+2. On GitHub, under Settings > Environments, create `docker-hub`. Add yourself as a required reviewer, and allow only the
+   branch `main`.
 3. In that environment, add your Docker Hub user name as the variable `DOCKERHUB_USERNAME`, and the token as the secret
    `DOCKERHUB_TOKEN`.
 
-For every release, open Actions > Release Docker > Run workflow on `main`. It takes the version from the packages. If one of the two
+For every release, open Actions > Release Docker > Run workflow on `main`, and approve it. It takes the version from the packages. If one of the two
 places fails, run it again: it publishes only what is missing.
 
 After the first time, open the package on your GitHub profile, and under Package settings make it public. On Docker Hub, check

@@ -207,7 +207,7 @@ For the `bugtrail` commands, put the same address in `.env` as `BUGTRAIL_DATABAS
 ## The image
 
 `ghcr.io/pradyumna-dp/bugtrail` is for Intel and ARM, and has every database package. It runs as a user without rights, and
-writes only to `/data`. To try it with a file:
+writes only to `/data`. The same image is on Docker Hub, as `pradyumnadp/bugtrail`. To try it with a file:
 
 ```sh
 docker run -d -p 127.0.0.1:8080:8080 -v errors:/data \
