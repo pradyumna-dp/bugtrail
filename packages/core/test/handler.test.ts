@@ -297,6 +297,15 @@ describe('handler', () => {
     expect(await status('/bugtrailer/healthz')).toBe(404);
   });
 
+  it('says on /healthz that the database is away', async () => {
+    memory.storage.checkSchema = async () => {
+      throw new Error('connect ECONNREFUSED 10.0.0.1');
+    };
+    const response = await create().fetch(new Request('https://errors.example.com/healthz'));
+    expect(response.status).toBe(503);
+    expect(await response.text()).not.toContain('10.0.0.1');
+  });
+
   it('refuses to run on an outdated schema, then recovers', async () => {
     const { checkSchema } = memory.storage;
     memory.storage.checkSchema = async () => {

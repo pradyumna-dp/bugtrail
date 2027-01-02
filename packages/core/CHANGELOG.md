@@ -19,6 +19,11 @@ No changes in this release.
 - 877073b: New package `bugtrail-queue-postgres`: a queue in the same Postgres database, for servers. With Postgres, a migration adds
   its table: run `bugtrail deploy` or `bugtrail migrate`. `bugtrail-core` has `consumeQueue`, which other queues can build on.
 
+### Patch Changes
+
+- With a queue, events are no longer accepted and then lost when the queue and the database are both away: the answer is then
+  503, so the SDK sends them again, and counts those it has to give up on. `/healthz` answers 503 instead of 500 when it cannot reach the database.
+
 ## 0.4.0
 
 ### Minor Changes

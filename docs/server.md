@@ -35,8 +35,68 @@ COMPOSE_PROFILES=https
 
 Then run `docker compose up -d` again. Caddy gets the certificate by itself; ports 80 and 443 have to be open.
 
+### Without a domain
+
+Logging in needs HTTPS, also when all you have is an IP address. Let's Encrypt gives certificates to public IPv4 addresses too, for
+six days at a time, and Caddy renews them. Do the same as above, with the IP address in place of `errors.example.com`, and put
+two more files next to `compose.yaml`. The first is `Caddyfile`, with your address in both places:
+
+```text
+{
+  default_sni 203.0.113.10
+}
+
+https://203.0.113.10 {
+  tls {
+    issuer acme {
+      profile shortlived
+    }
+  }
+  reverse_proxy bugtrail:8080
+}
+```
+
+The second is `compose.override.yaml`:
+
+```yaml
+services:
+  https:
+    command: caddy run --config /etc/caddy/Caddyfile
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+```
+
+To only try it, you need neither. Run `ssh -L 8080:localhost:8080 you@203.0.113.10` on your computer, and open
+`http://localhost:8080` there.
+
+### A database of your own
+
 To use a database of your own, put its address in `compose.yaml` as `BUGTRAIL_DATABASE_URL`, and take the service `database`
 out.
+
+### Back up and upgrade
+
+A backup is two files: the database, and `.env`. Without the `BUGTRAIL_SECRET` in there, the addresses of your alerts cannot be
+read again. Keep both away from this server.
+
+```sh
+docker compose exec -T database pg_dump -U bugtrail bugtrail > backup.sql
+cp .env backup.env
+```
+
+To go back to it, which replaces everything that is in the database now:
+
+```sh
+docker compose stop bugtrail
+docker compose exec -T database dropdb -U bugtrail --force bugtrail
+docker compose exec -T database createdb -U bugtrail bugtrail
+docker compose exec -T database psql -U bugtrail -q -v ON_ERROR_STOP=1 bugtrail < backup.sql > /dev/null
+docker compose up -d
+```
+
+To upgrade, make a backup, raise the version of the image in `compose.yaml`, and run `docker compose up -d`. The new version adds
+what it needs to the database before it starts. An older version may not work with that database any more, so to go back,
+restore the backup as well.
 
 ## With Node.js
 
@@ -82,6 +142,9 @@ errors.example.com {
 Then set `BUGTRAIL_URL=https://errors.example.com` and `BUGTRAIL_TRUSTED_PROXIES=1` in `.env`, and `HOST=127.0.0.1` so that
 nobody gets around the proxy.
 
+To back up a file, stop Bugtrail and copy `bugtrail.db` and `.env`. For another database, use its own backup. To upgrade, raise
+the version of the `bugtrail-*` packages in `package.json`, then run `npm install` and `npx bugtrail migrate`, and start it again.
+
 ## On Kubernetes
 
 The files are in [deploy/kubernetes](https://github.com/pradyumna-dp/bugtrail/tree/main/deploy/kubernetes). They run two
@@ -107,7 +170,7 @@ have as many copies as you like. They need a Postgres database.
 
 4. Point your ingress or gateway to the service `bugtrail`, with HTTPS.
 
-To upgrade, raise `newTag` in `kustomization.yaml` and apply it again. New copies add what the database needs before they
+To upgrade, back up your database, raise `newTag` in `kustomization.yaml` and apply it again. New copies add what the database needs before they
 start.
 
 ## Inside your app
@@ -199,6 +262,9 @@ After that day an error is set aside for 14 days. To try those again, run this i
 ```sql
 UPDATE bugtrail.queue_jobs SET gave_up = false, attempts = 0, due_at = 0 WHERE gave_up;
 ```
+
+While the whole database is away, the queue is too. The server then answers 503, and the SDK in your app tries again for some
+seconds. What it has to give up on is counted, and shown on the health page.
 
 With the other databases, errors are stored right away, and one that fails is lost. Unless you give it another queue:
 

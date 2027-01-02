@@ -185,7 +185,7 @@ gives it the rights of a viewer. A project someone may not see answers <code>404
 <p><strong>Processing</strong> is inline by default: events are stored after the response is sent, and an event is lost
 if the database fails at that moment. Set <code>queue</code> to close that gap. Events are then queued before the
 response, and whatever consumes the queue passes each one to <code>bugtrail.processJob()</code>. If the queue
-refuses an event, it is processed inline. Events are scrubbed before they are queued.</p>
+refuses an event, it is stored before the response; when that fails too, the answer is <code>503</code> and the SDK tries again. Events are scrubbed before they are queued.</p>
 <p>A key seen in the last hour keeps working while the database is down. A server process that has not
 seen the key answers <code>500</code>, and the SDK tries again.</p>
 <p><strong>Repeats</strong>: an event that matches one stored in the last minute, in everything but its ID and time, is
