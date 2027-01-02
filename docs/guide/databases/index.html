@@ -158,7 +158,8 @@ then:</p>
 <ul>
 <li><strong>Choose well at the start.</strong> A project stays in the database it was created in. There is no tool yet that moves one.</li>
 <li><strong>Each has its own space.</strong> When one is full, only its own projects are affected. <code>--size</code> is how many GB it may take; change
-it later as <code>maxDatabaseBytes</code> in <code>bugtrail.config.ts</code>.</li>
+it later as <code>maxDatabaseBytes</code> in <code>bugtrail.config.ts</code>. Next to it, <code>whenFull</code> can be <code>&#39;delete-oldest&#39;</code> or <code>&#39;refuse&#39;</code> for
+this database alone. Without it, the one under <code>limits</code> counts.</li>
 <li><strong>When one is down,</strong> its projects store nothing and the others go on. With a queue, events wait for about a day. The health
 page says which database it is.</li>
 <li><strong>Do not remove one</strong> from the settings while a project uses it. Bugtrail then says that it is missing, and deletes nothing.

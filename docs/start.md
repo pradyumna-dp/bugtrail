@@ -77,6 +77,10 @@ npx bugtrail init
 
 It writes a file of its own, and prints the lines to add to your Worker and the commands to run next.
 
+This uses Cloudflare D1. For another database, leave out `bugtrail-storage-d1` and end with
+`npx bugtrail init --database postgres`, or `mysql` or `turso`. It first tells you which packages to install.
+[Choose a database](databases.md)
+
 ## Upgrade
 
 Raise the version of the `bugtrail-*` packages in your Bugtrail folder, then:

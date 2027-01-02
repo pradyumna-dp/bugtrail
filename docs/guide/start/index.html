@@ -139,6 +139,9 @@ without an address.</p>
 <span class="line"><span style="--shiki-light:#702C00;--shiki-dark:#FFA657">npm</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> install</span><span style="--shiki-light:#023B95;--shiki-dark:#79C0FF"> --save-dev</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> bugtrail-cli</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> wrangler</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> @cloudflare/workers-types</span></span>
 <span class="line"><span style="--shiki-light:#702C00;--shiki-dark:#FFA657">npx</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> bugtrail</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> init</span></span></code></pre><button type="button" class="copy" data-copy aria-label="Copy the code"></button></div>
 <p>It writes a file of its own, and prints the lines to add to your Worker and the commands to run next.</p>
+<p>This uses Cloudflare D1. For another database, leave out <code>bugtrail-storage-d1</code> and end with
+<code>npx bugtrail init --database postgres</code>, or <code>mysql</code> or <code>turso</code>. It first tells you which packages to install.
+<a href="../databases/">Choose a database</a></p>
 <h2 id="upgrade">Upgrade<a class="anchor" href="#upgrade" aria-label="Link to this section">#</a></h2>
 <p>Raise the version of the <code>bugtrail-*</code> packages in your Bugtrail folder, then:</p>
 <div class="code"><pre class="shiki shiki-themes github-light-high-contrast github-dark-default" style="--shiki-light:#010409;--shiki-dark:#f0f6fc;--shiki-light-bg:#ffffff;--shiki-dark-bg:#0d1117" tabindex="0"><code><span class="line"><span style="--shiki-light:#702C00;--shiki-dark:#FFA657">npm</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> install</span></span>
