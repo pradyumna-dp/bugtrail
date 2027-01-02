@@ -70,7 +70,7 @@
 <div class="meta">
 <a href="../../server.md">View as Markdown</a>
 </div>
-<details class="contents"><summary>On this page</summary><ul><li class="d2"><a href="#with-docker">With Docker</a></li><li class="d2"><a href="#with-nodejs">With Node.js</a></li><li class="d2"><a href="#on-kubernetes">On Kubernetes</a></li><li class="d2"><a href="#inside-your-app">Inside your app</a></li><li class="d2"><a href="#the-image">The image</a></li><li class="d2"><a href="#settings">Settings</a></li><li class="d2"><a href="#the-queue">The queue</a></li><li class="d2"><a href="#is-it-well">Is it well?</a></li></ul></details>
+<details class="contents"><summary>On this page</summary><ul><li class="d2"><a href="#with-docker">With Docker</a></li><li class="d3"><a href="#without-a-domain">Without a domain</a></li><li class="d3"><a href="#a-database-of-your-own">A database of your own</a></li><li class="d3"><a href="#back-up-and-upgrade">Back up and upgrade</a></li><li class="d2"><a href="#with-nodejs">With Node.js</a></li><li class="d2"><a href="#on-kubernetes">On Kubernetes</a></li><li class="d2"><a href="#inside-your-app">Inside your app</a></li><li class="d2"><a href="#the-image">The image</a></li><li class="d2"><a href="#settings">Settings</a></li><li class="d2"><a href="#the-queue">The queue</a></li><li class="d2"><a href="#is-it-well">Is it well?</a></li></ul></details>
 <div class="text">
 <p>Bugtrail also runs without Cloudflare: with Docker, on Kubernetes, with Node.js alone, or inside a Node.js app you already
 have. The dashboard, the SDKs and the commands are the same everywhere.</p>
@@ -112,8 +112,47 @@ and write this in the file <code>.env</code>:</p>
 <span class="line"><span>BUGTRAIL_TRUSTED_PROXIES=1</span></span>
 <span class="line"><span>COMPOSE_PROFILES=https</span></span></code></pre><button type="button" class="copy" data-copy aria-label="Copy the code"></button></div>
 <p>Then run <code>docker compose up -d</code> again. Caddy gets the certificate by itself; ports 80 and 443 have to be open.</p>
+<h3 id="without-a-domain">Without a domain<a class="anchor" href="#without-a-domain" aria-label="Link to this section">#</a></h3>
+<p>Logging in needs HTTPS, also when all you have is an IP address. Let&#39;s Encrypt gives certificates to public IPv4 addresses too, for
+six days at a time, and Caddy renews them. Do the same as above, with the IP address in place of <code>errors.example.com</code>, and put
+two more files next to <code>compose.yaml</code>. The first is <code>Caddyfile</code>, with your address in both places:</p>
+<div class="code"><pre class="shiki shiki-themes github-light-high-contrast github-dark-default" style="--shiki-light:#010409;--shiki-dark:#f0f6fc;--shiki-light-bg:#ffffff;--shiki-dark-bg:#0d1117" tabindex="0"><code><span class="line"><span>{</span></span>
+<span class="line"><span>  default_sni 203.0.113.10</span></span>
+<span class="line"><span>}</span></span>
+<span class="line"><span></span></span>
+<span class="line"><span>https://203.0.113.10 {</span></span>
+<span class="line"><span>  tls {</span></span>
+<span class="line"><span>    issuer acme {</span></span>
+<span class="line"><span>      profile shortlived</span></span>
+<span class="line"><span>    }</span></span>
+<span class="line"><span>  }</span></span>
+<span class="line"><span>  reverse_proxy bugtrail:8080</span></span>
+<span class="line"><span>}</span></span></code></pre><button type="button" class="copy" data-copy aria-label="Copy the code"></button></div>
+<p>The second is <code>compose.override.yaml</code>:</p>
+<div class="code"><pre class="shiki shiki-themes github-light-high-contrast github-dark-default" style="--shiki-light:#010409;--shiki-dark:#f0f6fc;--shiki-light-bg:#ffffff;--shiki-dark-bg:#0d1117" tabindex="0"><code><span class="line"><span>services:</span></span>
+<span class="line"><span>  https:</span></span>
+<span class="line"><span>    command: caddy run --config /etc/caddy/Caddyfile</span></span>
+<span class="line"><span>    volumes:</span></span>
+<span class="line"><span>      - ./Caddyfile:/etc/caddy/Caddyfile:ro</span></span></code></pre><button type="button" class="copy" data-copy aria-label="Copy the code"></button></div>
+<p>To only try it, you need neither. Run <code>ssh -L 8080:localhost:8080 you@203.0.113.10</code> on your computer, and open
+<code>http://localhost:8080</code> there.</p>
+<h3 id="a-database-of-your-own">A database of your own<a class="anchor" href="#a-database-of-your-own" aria-label="Link to this section">#</a></h3>
 <p>To use a database of your own, put its address in <code>compose.yaml</code> as <code>BUGTRAIL_DATABASE_URL</code>, and take the service <code>database</code>
 out.</p>
+<h3 id="back-up-and-upgrade">Back up and upgrade<a class="anchor" href="#back-up-and-upgrade" aria-label="Link to this section">#</a></h3>
+<p>A backup is two files: the database, and <code>.env</code>. Without the <code>BUGTRAIL_SECRET</code> in there, the addresses of your alerts cannot be
+read again. Keep both away from this server.</p>
+<div class="code"><pre class="shiki shiki-themes github-light-high-contrast github-dark-default" style="--shiki-light:#010409;--shiki-dark:#f0f6fc;--shiki-light-bg:#ffffff;--shiki-dark-bg:#0d1117" tabindex="0"><code><span class="line"><span style="--shiki-light:#702C00;--shiki-dark:#FFA657">docker</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> compose</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> exec</span><span style="--shiki-light:#023B95;--shiki-dark:#79C0FF"> -T</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> database</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> pg_dump</span><span style="--shiki-light:#023B95;--shiki-dark:#79C0FF"> -U</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> bugtrail</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> bugtrail</span><span style="--shiki-light:#A0111F;--shiki-dark:#FF7B72"> ></span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> backup.sql</span></span>
+<span class="line"><span style="--shiki-light:#702C00;--shiki-dark:#FFA657">cp</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> .env</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> backup.env</span></span></code></pre><button type="button" class="copy" data-copy aria-label="Copy the code"></button></div>
+<p>To go back to it, which replaces everything that is in the database now:</p>
+<div class="code"><pre class="shiki shiki-themes github-light-high-contrast github-dark-default" style="--shiki-light:#010409;--shiki-dark:#f0f6fc;--shiki-light-bg:#ffffff;--shiki-dark-bg:#0d1117" tabindex="0"><code><span class="line"><span style="--shiki-light:#702C00;--shiki-dark:#FFA657">docker</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> compose</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> stop</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> bugtrail</span></span>
+<span class="line"><span style="--shiki-light:#702C00;--shiki-dark:#FFA657">docker</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> compose</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> exec</span><span style="--shiki-light:#023B95;--shiki-dark:#79C0FF"> -T</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> database</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> dropdb</span><span style="--shiki-light:#023B95;--shiki-dark:#79C0FF"> -U</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> bugtrail</span><span style="--shiki-light:#023B95;--shiki-dark:#79C0FF"> --force</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> bugtrail</span></span>
+<span class="line"><span style="--shiki-light:#702C00;--shiki-dark:#FFA657">docker</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> compose</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> exec</span><span style="--shiki-light:#023B95;--shiki-dark:#79C0FF"> -T</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> database</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> createdb</span><span style="--shiki-light:#023B95;--shiki-dark:#79C0FF"> -U</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> bugtrail</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> bugtrail</span></span>
+<span class="line"><span style="--shiki-light:#702C00;--shiki-dark:#FFA657">docker</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> compose</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> exec</span><span style="--shiki-light:#023B95;--shiki-dark:#79C0FF"> -T</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> database</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> psql</span><span style="--shiki-light:#023B95;--shiki-dark:#79C0FF"> -U</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> bugtrail</span><span style="--shiki-light:#023B95;--shiki-dark:#79C0FF"> -q</span><span style="--shiki-light:#023B95;--shiki-dark:#79C0FF"> -v</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> ON_ERROR_STOP=</span><span style="--shiki-light:#023B95;--shiki-dark:#79C0FF">1</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> bugtrail</span><span style="--shiki-light:#A0111F;--shiki-dark:#FF7B72"> &#x3C;</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> backup.sql</span><span style="--shiki-light:#A0111F;--shiki-dark:#FF7B72"> ></span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> /dev/null</span></span>
+<span class="line"><span style="--shiki-light:#702C00;--shiki-dark:#FFA657">docker</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> compose</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> up</span><span style="--shiki-light:#023B95;--shiki-dark:#79C0FF"> -d</span></span></code></pre><button type="button" class="copy" data-copy aria-label="Copy the code"></button></div>
+<p>To upgrade, make a backup, raise the version of the image in <code>compose.yaml</code>, and run <code>docker compose up -d</code>. The new version adds
+what it needs to the database before it starts. An older version may not work with that database any more, so to go back,
+restore the backup as well.</p>
 <h2 id="with-nodejs">With Node.js<a class="anchor" href="#with-nodejs" aria-label="Link to this section">#</a></h2>
 <p>You need Node 22.19 or newer.</p>
 <div class="code"><pre class="shiki shiki-themes github-light-high-contrast github-dark-default" style="--shiki-light:#010409;--shiki-dark:#f0f6fc;--shiki-light-bg:#ffffff;--shiki-dark-bg:#0d1117" tabindex="0"><code><span class="line"><span style="--shiki-light:#702C00;--shiki-dark:#FFA657">npx</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> create-bugtrail</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> my-errors</span><span style="--shiki-light:#023B95;--shiki-dark:#79C0FF"> --on</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> node</span></span>
@@ -143,6 +182,8 @@ out.</p>
 <span class="line"><span>}</span></span></code></pre><button type="button" class="copy" data-copy aria-label="Copy the code"></button></div>
 <p>Then set <code>BUGTRAIL_URL=https://errors.example.com</code> and <code>BUGTRAIL_TRUSTED_PROXIES=1</code> in <code>.env</code>, and <code>HOST=127.0.0.1</code> so that
 nobody gets around the proxy.</p>
+<p>To back up a file, stop Bugtrail and copy <code>bugtrail.db</code> and <code>.env</code>. For another database, use its own backup. To upgrade, raise
+the version of the <code>bugtrail-*</code> packages in <code>package.json</code>, then run <code>npm install</code> and <code>npx bugtrail migrate</code>, and start it again.</p>
 <h2 id="on-kubernetes">On Kubernetes<a class="anchor" href="#on-kubernetes" aria-label="Link to this section">#</a></h2>
 <p>The files are in <a href="https://github.com/pradyumna-dp/bugtrail/tree/main/deploy/kubernetes" class="outside">deploy/kubernetes</a>. They run two
 parts from one image: <code>ingest</code> takes errors in and serves the dashboard, and <code>worker</code> stores what waits in the queue. Each can
@@ -162,7 +203,7 @@ have as many copies as you like. They need a Postgres database.</p>
 <li><p>Point your ingress or gateway to the service <code>bugtrail</code>, with HTTPS.</p>
 </li>
 </ol>
-<p>To upgrade, raise <code>newTag</code> in <code>kustomization.yaml</code> and apply it again. New copies add what the database needs before they
+<p>To upgrade, back up your database, raise <code>newTag</code> in <code>kustomization.yaml</code> and apply it again. New copies add what the database needs before they
 start.</p>
 <h2 id="inside-your-app">Inside your app<a class="anchor" href="#inside-your-app" aria-label="Link to this section">#</a></h2>
 <div class="code"><pre class="shiki shiki-themes github-light-high-contrast github-dark-default" style="--shiki-light:#010409;--shiki-dark:#f0f6fc;--shiki-light-bg:#ffffff;--shiki-dark-bg:#0d1117" tabindex="0"><code><span class="line"><span style="--shiki-light:#702C00;--shiki-dark:#FFA657">npm</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> install</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> bugtrail-core</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> bugtrail-runtime-node</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> bugtrail-storage-postgres</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> bugtrail-ui</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> pg</span></span></code></pre><button type="button" class="copy" data-copy aria-label="Copy the code"></button></div>
@@ -290,7 +331,7 @@ keeps answers fast, and a failed try is repeated for about a day. Nothing needs 
 </div>
 <nav class="steps" aria-label="More guides"><a href="../coding-agents/"><span>Previous</span><b>Coding agents</b></a><a href="../web/"><span>Next</span><b>Web</b></a></nav>
 </article>
-<aside class="toc" aria-label="On this page"><b>On this page</b><ul><li class="d2"><a href="#with-docker">With Docker</a></li><li class="d2"><a href="#with-nodejs">With Node.js</a></li><li class="d2"><a href="#on-kubernetes">On Kubernetes</a></li><li class="d2"><a href="#inside-your-app">Inside your app</a></li><li class="d2"><a href="#the-image">The image</a></li><li class="d2"><a href="#settings">Settings</a></li><li class="d2"><a href="#the-queue">The queue</a></li><li class="d2"><a href="#is-it-well">Is it well?</a></li></ul></aside>
+<aside class="toc" aria-label="On this page"><b>On this page</b><ul><li class="d2"><a href="#with-docker">With Docker</a></li><li class="d3"><a href="#without-a-domain">Without a domain</a></li><li class="d3"><a href="#a-database-of-your-own">A database of your own</a></li><li class="d3"><a href="#back-up-and-upgrade">Back up and upgrade</a></li><li class="d2"><a href="#with-nodejs">With Node.js</a></li><li class="d2"><a href="#on-kubernetes">On Kubernetes</a></li><li class="d2"><a href="#inside-your-app">Inside your app</a></li><li class="d2"><a href="#the-image">The image</a></li><li class="d2"><a href="#settings">Settings</a></li><li class="d2"><a href="#the-queue">The queue</a></li><li class="d2"><a href="#is-it-well">Is it well?</a></li></ul></aside>
 </main>
 <footer>
 <p>Bugtrail is open source under the <a href="https://github.com/pradyumna-dp/bugtrail/blob/main/LICENSE">Apache 2.0 licence</a>. It is an independent project, and not part of Cloudflare or any other company named here.</p>

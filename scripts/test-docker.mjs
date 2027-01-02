@@ -4,8 +4,8 @@
 // Usage: node scripts/test-docker.mjs compose|kubernetes
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { appendFileSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { networkInterfaces, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -32,6 +32,16 @@ async function until(what, check) {
   }
   throw new Error(`Waited in vain for ${what}: ${last}`);
 }
+
+/** The blocks of code under a heading of the guide, so that what people read is what is tested. */
+const guide = readFileSync(join(repository, 'docs/server.md'), 'utf8').replaceAll('\r\n', '\n');
+const blocks = (heading) =>
+  [
+    ...guide
+      .split(`\n${heading}\n`)[1]
+      .split(/\n##+ /)[0]
+      .matchAll(/```\w+\n([\s\S]*?)```/g),
+  ].map(([, code]) => code);
 
 /** Sends an error and reads it back. */
 async function follow(url, { project, ingestKey, readKey }, count) {
@@ -82,6 +92,30 @@ async function compose() {
     docker('up', '-d', '--wait', '--wait-timeout', '120');
     await until('the server', async () => (await fetch(`${url}/healthz`)).ok);
     await follow(url, made, 2);
+    step('open it to others on an IP address, with HTTPS');
+    const ip = Object.values(networkInterfaces())
+      .flat()
+      .find(({ family, internal }) => family === 'IPv4' && !internal).address;
+    const here = (text) => text.replaceAll('203.0.113.10', ip);
+    const [caddy, override] = blocks('### Without a domain');
+    // Let's Encrypt cannot reach this computer, so here Caddy signs the certificate itself.
+    const own = here(caddy).replace(/issuer acme \{[^}]*\}/, 'issuer internal');
+    assert.match(own, /issuer internal/);
+    writeFileSync(join(project, 'Caddyfile'), own);
+    writeFileSync(join(project, 'compose.override.yaml'), override);
+    const settings = blocks('## With Docker')[1].replaceAll('errors.example.com', ip);
+    appendFileSync(join(project, '.env'), `\n${settings}`);
+    docker('up', '-d', '--wait', '--wait-timeout', '120');
+    process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
+    await until('HTTPS', async () => (await fetch(`https://${ip}/healthz`)).ok);
+    await follow(`https://${ip}`, made, 3);
+    step('make a backup, and go back to it');
+    const [backup, restore] = blocks('### Back up and upgrade');
+    run('sh', ['-ec', backup], { cwd: project });
+    await follow(url, made, 4);
+    run('sh', ['-ec', restore], { cwd: project });
+    await until('the server', async () => (await fetch(`${url}/healthz`)).ok);
+    await follow(url, made, 4);
     step('stop it: it ends by itself, without being killed');
     docker('stop', 'bugtrail');
     const state = docker('ps', '-a', '--format', '{{.Service}} {{.ExitCode}}');
