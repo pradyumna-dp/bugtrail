@@ -121,7 +121,7 @@ ${TRAIL}
 <button type="button" class="button command" data-copy-text="${START}">${icon('terminal')}<code>${START}</code></button>
 <button type="button" class="button" data-copy-prompt>${icon('bot')}Copy prompt for your agent</button>
 </div>
-<p class="fine">Free and open source. Cloudflare’s free plan is enough to begin with.</p>
+<p class="fine">Free and open source. Runs on Cloudflare, where the free plan is enough to begin with, or on <a href="./guide/server/">your own server</a>.</p>
 </section>
 
 <section>

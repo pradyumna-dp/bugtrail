@@ -1,7 +1,7 @@
 {
   "name": "create-bugtrail",
   "version": "0.7.0",
-  "description": "Creates a small project that runs Bugtrail on your own Cloudflare account",
+  "description": "Creates a small project that runs Bugtrail on your own Cloudflare account or your own server",
   "keywords": [
     "bugtrail",
     "error-tracking",
