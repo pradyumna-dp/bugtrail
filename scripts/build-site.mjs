@@ -195,7 +195,7 @@ write(
   'llms.txt',
   `${[
     '# Bugtrail',
-    '> Open-source error tracking that runs in your own Cloudflare account. Web, React, Node.js, Cloudflare Workers and Android apps send their errors to it, and it groups them into issues.',
+    '> Open-source error tracking that runs on your own Cloudflare account or your own server. Web, React, Node.js, Cloudflare Workers and Android apps send their errors to it, and it groups them into issues.',
     agentGuides,
     ...guideLists,
   ].join('\n\n')}\n`,

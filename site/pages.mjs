@@ -7,7 +7,7 @@ export const SECTIONS = [
         slug: 'start',
         title: 'Get started',
         source: 'docs/start.md',
-        about: 'From nothing to your first error, on your own Cloudflare account.',
+        about: 'From nothing to your first error, on Cloudflare or your own server.',
         icon: 'rocket',
       },
       {
@@ -105,7 +105,7 @@ export const SECTIONS = [
         slug: 'capacity',
         title: 'Database size',
         source: 'docs/capacity.md',
-        about: 'How much room your errors need, on each Cloudflare plan.',
+        about: 'How much room your errors need, in each kind of database.',
         icon: 'database',
       },
     ],
