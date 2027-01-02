@@ -87,7 +87,7 @@ Lists take `limit` (1 to 100) and `cursor`, and return `nextCursor`.
 **Processing** is inline by default: events are stored after the response is sent, and an event is lost
 if the database fails at that moment. Set `queue` to close that gap. Events are then queued before the
 response, and whatever consumes the queue passes each one to `bugtrail.processJob()`. If the queue
-refuses an event, it is processed inline. Events are scrubbed before they are queued.
+refuses an event, it is stored before the response; when that fails too, the answer is `503` and the SDK tries again. Events are scrubbed before they are queued.
 
 A key seen in the last hour keeps working while the database is down. A server process that has not
 seen the key answers `500`, and the SDK tries again.

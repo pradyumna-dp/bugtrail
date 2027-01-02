@@ -107,7 +107,11 @@ export function createBugtrail(input: BugtrailConfig): Bugtrail {
             ? new HttpError(503, 'schema_outdated', error.message)
             : error instanceof DatabaseUnavailableError
               ? new HttpError(503, 'database_unavailable', error.message)
-              : new HttpError(500, 'internal_error', 'Something went wrong; see the server log');
+              : new HttpError(
+                  path === '/healthz' ? 503 : 500,
+                  'internal_error',
+                  'Something went wrong; see the server log',
+                );
         return failed(failure);
       }
     },

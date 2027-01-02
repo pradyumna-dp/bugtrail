@@ -77,6 +77,23 @@ describe('queueing', () => {
     expect(onError).toHaveBeenCalledOnce();
   });
 
+  it('asks for the events again when the queue and the database are away', async () => {
+    const { send } = start();
+    const [first, second] = [newEvent(), newEvent()];
+    queue.send.mockRejectedValue(new Error('queue down'));
+    const record = vi.spyOn(memory.storage, 'recordEvent');
+    record.mockRejectedValueOnce(new Error('db down'));
+    expect(await send(first, second)).toMatchObject({
+      status: 503,
+      body: { error: { code: 'not_stored' } },
+    });
+    expect(memory.events).toHaveLength(1);
+
+    expect((await send(first, second)).status).toBe(202);
+    expect(memory.events).toHaveLength(2);
+    queue.send.mockReset();
+  });
+
   it('refuses one event that is too large, and keeps the others', async () => {
     const tags = Object.fromEntries(
       Array.from({ length: 40 }, (_, i) => [`t${i}`, 'é '.repeat(900)]),

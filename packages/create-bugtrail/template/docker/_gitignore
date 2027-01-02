@@ -1,3 +1,4 @@
 .env
 .env.*
-backup.sql
+# Backups hold secrets and errors.
+backup.*

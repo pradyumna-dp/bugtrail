@@ -27,6 +27,8 @@ COMPOSE_PROFILES=https
 Then run `docker compose up -d` again. It gets a certificate by itself; ports 80 and 443 have to be open. With a proxy of
 your own instead, leave out the last line and send its requests to port 8080.
 
+No domain? [An IP address works too](https://github.com/pradyumna-dp/bugtrail/blob/main/docs/server.md#without-a-domain).
+
 ## From the command line
 
 Every command of [bugtrail](https://github.com/pradyumna-dp/bugtrail/blob/main/packages/cli/README.md) works, after
@@ -47,8 +49,11 @@ each one. Run `docker compose up -d` after a change. Git leaves the file out, be
 Make a backup, raise the version in `compose.yaml`, then start it again:
 
 ```sh
-docker compose exec database pg_dump -U bugtrail bugtrail > backup.sql
+docker compose exec -T database pg_dump -U bugtrail bugtrail > backup.sql
+cp .env backup.env
 docker compose up -d
 ```
+
+[How to go back to a backup](https://github.com/pradyumna-dp/bugtrail/blob/main/docs/server.md#back-up-and-upgrade).
 
 `docker compose down` stops Bugtrail and keeps the errors. With `-v` it deletes them too.
