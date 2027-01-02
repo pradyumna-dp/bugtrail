@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { Marked } from 'marked';
 import { createHighlighter } from 'shiki';
 import { frontPage } from '../site/front.mjs';
-import { layout } from '../site/layout.mjs';
+import { icon, layout, logoOf, pictureOf } from '../site/layout.mjs';
 import { markdownUrl, PAGES, SECTIONS } from '../site/pages.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -86,8 +86,32 @@ function resolveLink(href, page) {
   return target ? link(target) : `${REPO}/blob/main/${file}${hash ? `#${hash}` : ''}`;
 }
 
+/** A table as logos to choose from. Without JavaScript, everything is shown one below the other. */
+const chooser = (id, label, choices) => `<div class="chooser" data-tabs>
+<div class="tablist" role="tablist" aria-label="${label}">
+${choices.map(({ name }, i) => `<button type="button" role="tab" id="${id}-tab-${i}" aria-controls="${id}-choice-${i}" aria-selected="${i === 0}"${i ? ' tabindex="-1"' : ''}>${pictureOf(name, 30)}${name}</button>`).join('\n')}
+</div>
+${choices
+  .map(
+    (
+      { name, href, facts },
+      i,
+    ) => `<div role="tabpanel" id="${id}-choice-${i}" aria-labelledby="${id}-tab-${i}"${i ? ' data-later' : ''}>
+<p class="name">${pictureOf(name, 22)}${name}</p>
+${facts.map(({ label: fact, html }) => `<div><b>${fact}</b>${html}</div>`).join('\n')}
+${href ? `<a class="more" href="${href}">Show me how ${icon('arrow', 16)}</a>` : ''}
+</div>`,
+  )
+  .join('\n')}
+</div>
+`;
+
 function render(page) {
   const headings = [];
+  /** The rows of a table to choose from, which the front page shows too. */
+  const choices = [];
+  /** What a comment asks for the table below it: to choose from its rows, or only to show logos. */
+  let wanted;
   const taken = new Map();
   const marked = new Marked({
     renderer: {
@@ -99,7 +123,8 @@ function render(page) {
         taken.set(base, count + 1);
         const id = count ? `${base}-${count}` : base;
         headings.push({ id, html: text, depth });
-        return `<h${depth} id="${id}">${html}<a class="anchor" href="#${id}" aria-label="Link to this section">#</a></h${depth}>\n`;
+        const picture = logoOf(text.replace(/^(With|On) /, ''), 24) ?? '';
+        return `<h${depth} id="${id}">${picture}${html}<a class="anchor" href="#${id}" aria-label="Link to this section">#</a></h${depth}>\n`;
       },
       link({ href, tokens }) {
         const target = resolveLink(href, page);
@@ -108,6 +133,44 @@ function render(page) {
         return `<a href="${escapeHtml(target)}"${outside ? ' class="outside"' : ''}>${inner}</a>`;
       },
       code: ({ text, lang }) => codeBlock(text, lang),
+      html({ text }) {
+        wanted = /^<!-- (choose|logos) -->/.exec(text)?.[1];
+        return wanted ? '' : false;
+      },
+      table({ header, rows }) {
+        const kind = wanted;
+        wanted = undefined;
+        if (!kind) return false;
+        const name = ({ tokens }) => this.parser.parseInline(tokens).replace(/<[^>]+>/g, '');
+        for (const [first] of rows) {
+          if (!pictureOf(name(first))) {
+            problems.push(`${page.source}: "${name(first)}" needs a logo in site/logos.mjs`);
+          }
+        }
+        if (problems.length > 0) return '';
+        if (kind === 'logos') {
+          for (const [first] of rows) {
+            const text = pictureOf(name(first), 20);
+            first.tokens = [{ type: 'html', raw: text, text, block: false }, ...first.tokens];
+          }
+          return false;
+        }
+        const labels = header.slice(1).map(name);
+        for (const [first, ...cells] of rows) {
+          choices.push({
+            name: name(first),
+            href: /href="([^"]+)"/.exec(this.parser.parseInline(first.tokens))?.[1],
+            facts: cells.map(({ tokens }, i) => ({
+              label: labels[i],
+              html:
+                tokens.length === 1 && tokens[0].type === 'codespan'
+                  ? codeBlock(tokens[0].text, 'sh')
+                  : `<p>${this.parser.parseInline(tokens)}</p>`,
+            })),
+          });
+        }
+        return chooser(page.slug, name(header[0]), choices);
+      },
       blockquote({ tokens }) {
         const html = this.parser.parse(tokens);
         const kind = /^<p>\[!(NOTE|IMPORTANT|WARNING)\]\s*/.exec(html);
@@ -122,7 +185,7 @@ function render(page) {
     .parse(withoutBanner(read(page.source)))
     .replace(/<table>/g, '<div class="table"><table>')
     .replace(/<\/table>/g, '</table></div>');
-  return { html, headings };
+  return { html, headings, choices };
 }
 
 /** The text of each section, for the search box. */
@@ -161,7 +224,7 @@ for (const { from, slug, hash } of checks) {
   }
 }
 if (problems.length > 0) {
-  console.error(`These links are broken:\n  ${problems.join('\n  ')}`);
+  console.error(`The guides need a fix:\n  ${problems.join('\n  ')}`);
   process.exit(1);
 }
 
@@ -179,8 +242,20 @@ PAGES.forEach((page, i) => {
   });
   write(`guide/${page.slug}/index.html`, text);
 });
+const choicesOf = (slug) => rendered.get(slug).choices.map((choice) => ({ ...choice, slug }));
 const front = { root: './', site: SITE, repo: REPO };
-write('index.html', layout({ ...front, body: frontPage({ codeBlock, ...front }) }));
+write(
+  'index.html',
+  layout({
+    ...front,
+    body: frontPage({
+      codeBlock,
+      places: ['server', 'serverless'].flatMap(choicesOf),
+      databases: choicesOf('databases'),
+      ...front,
+    }),
+  }),
+);
 write('404.html', layout({ ...front, root: '/bugtrail/', isMissing: true }));
 /** An index of the guides in plain text, for coding agents: https://llmstxt.org */
 const agentGuides = `## For coding agents

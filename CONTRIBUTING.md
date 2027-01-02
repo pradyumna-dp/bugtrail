@@ -31,6 +31,8 @@ needs Java and the Android SDK; see [jvm](jvm).
 | `pnpm changeset`     | Describes a change that users will notice; commit the file it creates                     |
 
 - Keep a pull request to one subject, and add a test for what you change.
+- To show a new product on the site with its logo, add it to [site/logos.mjs](site/logos.mjs). In a table after the comment
+  `<!-- choose -->` it then becomes a card to choose, also on the front page. `pnpm site` says when a logo is missing.
 - A new storage or queue adapter has to pass the shared tests in [bugtrail-testkit](packages/testkit).
 - The tests of the Postgres and MySQL adapters need a server, and are skipped without one. CI always runs them. To run them
   yourself, set `BUGTRAIL_TEST_POSTGRES_URL`, such as `postgres://postgres@127.0.0.1:5432/postgres`, or

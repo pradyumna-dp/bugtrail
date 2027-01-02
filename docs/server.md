@@ -3,14 +3,16 @@
 Bugtrail also runs without Cloudflare: with Docker, on Kubernetes, with Node.js alone, or inside a Node.js app you already
 have. The dashboard, the SDKs and the commands are the same everywhere.
 
-| Way                          | Choose it when                                                    |
-| ---------------------------- | ----------------------------------------------------------------- |
-| [Docker](#with-docker)       | You have a server with Docker. It brings its own Postgres         |
-| [Node.js](#with-nodejs)      | You want one process and a file, with nothing else to install     |
-| [Kubernetes](#on-kubernetes) | You have a cluster, and a Postgres database it can reach          |
-| [Your app](#inside-your-app) | You want it on a path of an Express, Fastify or other Node.js app |
+<!-- choose -->
 
-Google Cloud Run and Azure Container Apps run [the same image](#the-image).
+| Way                                | Choose it when                                                                    | Start with                                                                                             |
+| ---------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| [Docker](#with-docker)             | You have a server with Docker. It brings its own Postgres                         | `npx create-bugtrail my-errors --on docker`                                                            |
+| [Node.js](#with-nodejs)            | You want one process and a file, with nothing else to install                     | `npx create-bugtrail my-errors --on node`                                                              |
+| [Kubernetes](#on-kubernetes)       | You have a cluster, and a Postgres database it can reach                          | The files in [deploy/kubernetes](https://github.com/pradyumna-dp/bugtrail/tree/main/deploy/kubernetes) |
+| [Google Cloud Run](#the-image)     | You want a container without a server to look after, and have a Postgres database | `ghcr.io/pradyumna-dp/bugtrail`, our image                                                             |
+| [Azure Container Apps](#the-image) | The same, on Azure                                                                | `ghcr.io/pradyumna-dp/bugtrail`, our image                                                             |
+| [Your app](#inside-your-app)       | You want it on a path of an Express, Fastify or other Node.js app                 | The package [bugtrail-runtime-node](../packages/runtime-node)                                          |
 
 ## With Docker
 

@@ -3,11 +3,13 @@
 Bugtrail runs as a function on each of the three clouds: nothing to look after, and nearly nothing to pay while few errors
 arrive. For Cloudflare, see [Get started](start.md).
 
-|                            | AWS Lambda                                                                           | Google Cloud Functions                                                                           | Azure Functions                                                                                |
-| -------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
-| Files to copy              | [aws-lambda](https://github.com/pradyumna-dp/bugtrail/tree/main/examples/aws-lambda) | [google-functions](https://github.com/pradyumna-dp/bugtrail/tree/main/examples/google-functions) | [azure-functions](https://github.com/pradyumna-dp/bugtrail/tree/main/examples/azure-functions) |
-| While the database is down | Errors wait in SQS for about a day                                                   | Errors are lost                                                                                  | Errors are lost                                                                                |
-| Hourly cleanup             | In the template                                                                      | You add it to Cloud Scheduler                                                                    | In the code                                                                                    |
+<!-- choose -->
+
+| Cloud                                             | Files to copy                                                                                             | While the database is down         | Hourly cleanup                |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ---------------------------------- | ----------------------------- |
+| [AWS Lambda](#aws-lambda)                         | [examples/aws-lambda](https://github.com/pradyumna-dp/bugtrail/tree/main/examples/aws-lambda)             | Errors wait in SQS for about a day | In the template               |
+| [Google Cloud Functions](#google-cloud-functions) | [examples/google-functions](https://github.com/pradyumna-dp/bugtrail/tree/main/examples/google-functions) | Errors are lost                    | You add it to Cloud Scheduler |
+| [Azure Functions](#azure-functions)               | [examples/azure-functions](https://github.com/pradyumna-dp/bugtrail/tree/main/examples/azure-functions)   | Errors are lost                    | In the code                   |
 
 > [!NOTE]
 > These are new. Our tests play the events of each cloud, and we have not run the examples on real accounts yet. Please

@@ -29,7 +29,7 @@
 - [Alerts](https://pradyumna-dp.github.io/bugtrail/alerts.md): Hear about new errors in chat, on your phone or by email.
 - [Readable stack traces](https://pradyumna-dp.github.io/bugtrail/source-maps.md): See your own files and lines instead of minified ones.
 - [Privacy](https://pradyumna-dp.github.io/bugtrail/privacy.md): What is stored about people, and how to keep less of it.
-- [Choose a database](https://pradyumna-dp.github.io/bugtrail/databases.md): D1, Postgres, MySQL or Turso, and how to set each one up.
+- [Choose a database](https://pradyumna-dp.github.io/bugtrail/databases.md): D1, Postgres, MySQL, SQLite or Turso, and how to set each one up.
 - [Database size](https://pradyumna-dp.github.io/bugtrail/capacity.md): How much room your errors need, in each kind of database.
 
 ## Reference
