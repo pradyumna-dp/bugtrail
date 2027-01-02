@@ -99,7 +99,8 @@ The dashboard asks for the database too, when you create a project there. `npx b
 
 - **Choose well at the start.** A project stays in the database it was created in. There is no tool yet that moves one.
 - **Each has its own space.** When one is full, only its own projects are affected. `--size` is how many GB it may take; change
-  it later as `maxDatabaseBytes` in `bugtrail.config.ts`.
+  it later as `maxDatabaseBytes` in `bugtrail.config.ts`. Next to it, `whenFull` can be `'delete-oldest'` or `'refuse'` for
+  this database alone. Without it, the one under `limits` counts.
 - **When one is down,** its projects store nothing and the others go on. With a queue, events wait for about a day. The health
   page says which database it is.
 - **Do not remove one** from the settings while a project uses it. Bugtrail then says that it is missing, and deletes nothing.
