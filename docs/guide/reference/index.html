@@ -81,7 +81,31 @@ app of your own, and is installed for you otherwise.</p>
 <span class="line"></span>
 <span class="line"><span style="--shiki-light:#A0111F;--shiki-dark:#FF7B72">const</span><span style="--shiki-light:#023B95;--shiki-dark:#79C0FF"> bugtrail</span><span style="--shiki-light:#A0111F;--shiki-dark:#FF7B72"> =</span><span style="--shiki-light:#512598;--shiki-dark:#D2A8FF"> createBugtrail</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">({ storage, basePath: </span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF">'/bugtrail'</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC"> });</span></span>
 <span class="line"><span style="--shiki-light:#A0111F;--shiki-dark:#FF7B72">const</span><span style="--shiki-light:#023B95;--shiki-dark:#79C0FF"> response</span><span style="--shiki-light:#A0111F;--shiki-dark:#FF7B72"> =</span><span style="--shiki-light:#A0111F;--shiki-dark:#FF7B72"> await</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC"> bugtrail.</span><span style="--shiki-light:#512598;--shiki-dark:#D2A8FF">fetch</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">(request, { waitUntil });</span></span></code></pre><button type="button" class="copy" data-copy aria-label="Copy the code"></button></div>
-<p>It uses no Node-only APIs. For storage, take <a href="https://www.npmjs.com/package/bugtrail-storage-d1" class="outside">bugtrail-storage-d1</a>.</p>
+<p>It uses no Node-only APIs. For storage, take the package of your database:</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Database</th>
+<th>Package</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Cloudflare D1</td>
+<td><a href="https://www.npmjs.com/package/bugtrail-storage-d1" class="outside">bugtrail-storage-d1</a></td>
+</tr>
+<tr>
+<td>Postgres</td>
+<td><a href="https://www.npmjs.com/package/bugtrail-storage-postgres" class="outside">bugtrail-storage-postgres</a></td>
+</tr>
+<tr>
+<td>MySQL</td>
+<td><a href="https://www.npmjs.com/package/bugtrail-storage-mysql" class="outside">bugtrail-storage-mysql</a></td>
+</tr>
+<tr>
+<td>A SQLite file, Turso</td>
+<td><a href="https://www.npmjs.com/package/bugtrail-storage-sqlite" class="outside">bugtrail-storage-sqlite</a></td>
+</tr>
+</tbody></table></div>
 <h2 id="what-it-does">What it does<a class="anchor" href="#what-it-does" aria-label="Link to this section">#</a></h2>
 <ul>
 <li><strong>Takes errors in</strong> with per-project keys, rate limits, daily quotas and size limits.</li>
@@ -219,9 +243,10 @@ projects and ingest keys. It deletes nothing. See <a href="https://www.npmjs.com
 <p><strong>Database size</strong>: the health page shows how much space the database takes, and warns at 80% of
 <code>limits.maxDatabaseBytes</code>. The default is 500 MB, which is what D1 holds on Cloudflare&#39;s free plan; on the paid plan,
 set it to <code>10_000_000_000</code>.</p>
-<p><strong>More than one database</strong>: <code>databases: { shop: { storage, maxDatabaseBytes } }</code> adds others, by name, next to <code>storage</code>. A project is
-created in one of them and stays there. See <a href="../databases/">the guide</a>.</p>
-<p><strong>When the database is nearly full</strong>: <code>limits.whenFull</code> says what happens at 90% of that maximum.</p>
+<p><strong>More than one database</strong>: <code>databases: { shop: { storage, maxDatabaseBytes, whenFull } }</code> adds others, by name, next to
+<code>storage</code>. What you leave out of the last two follows <code>limits</code>. A project is created in one of them and stays there. See <a href="../databases/">the guide</a>.</p>
+<p><strong>When the database is nearly full</strong>: <code>limits.whenFull</code> says what happens at 90% of that maximum. With more than one database, this
+only affects the projects in the full one.</p>
 <div class="table"><table>
 <thead>
 <tr>
@@ -231,7 +256,7 @@ created in one of them and stays there. See <a href="../databases/">the guide</a
 </thead>
 <tbody><tr>
 <td><code>&#39;delete-oldest&#39;</code></td>
-<td>The cleanup deletes the oldest events of all projects. Issues, counts and history stay.</td>
+<td>The cleanup deletes the oldest events in that database, of any project. Issues, counts and history stay.</td>
 </tr>
 <tr>
 <td><code>&#39;refuse&#39;</code></td>
