@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Choose a database · Bugtrail</title>
+<meta name="description" content="D1, Postgres, MySQL or Turso, and how to set each one up.">
+<link rel="canonical" href="https://pradyumna-dp.github.io/bugtrail/guide/databases/">
+<meta property="og:title" content="Choose a database · Bugtrail">
+<meta property="og:description" content="D1, Postgres, MySQL or Turso, and how to set each one up.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://pradyumna-dp.github.io/bugtrail/guide/databases/">
+<meta property="og:image" content="https://pradyumna-dp.github.io/bugtrail/images/issues-light.png">
+<link rel="icon" href="../../guide/assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../guide/assets/style.css">
+<script>document.documentElement.dataset.theme=(()=>{try{return localStorage.getItem('theme')}catch{}})()||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.classList.add('js')</script>
+<script src="../../guide/assets/script.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to the text</a>
+<header class="top">
+<button type="button" class="tool open-menu" data-menu aria-label="Menu" aria-controls="menu" aria-expanded="false"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+<a class="brand" href="../../"><img src="../../guide/assets/logo.svg" width="28" height="28" alt="">Bugtrail<span>Docs</span></a>
+<nav class="links" aria-label="Main">
+<a href="../../guide/start/">Get started</a>
+<a href="../../guide/reference/">Reference</a>
+<a href="https://github.com/pradyumna-dp/bugtrail/releases">Releases</a>
+</nav>
+<button type="button" class="find" data-search><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4"/></svg><span>Search</span><kbd>Ctrl</kbd><kbd>K</kbd></button>
+<button type="button" class="tool" data-theme-switch aria-label="Switch between light and dark"><svg class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18zM12 3a9 9 0 0 1 0 18"/></svg></button>
+<a class="button small" href="https://github.com/pradyumna-dp/bugtrail">GitHub</a>
+</header>
+<div class="frame">
+<nav class="menu" id="menu" aria-label="Guides">
+<ul><li><a href="../../"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5zM3 13l9 5 9-5"/></svg>Overview</a></li></ul>
+<h2>Get started</h2>
+<ul>
+<li><a href="../../guide/start/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 15c-1.5 1.3-2 5-2 5s3.7-.5 5-2M9 14l-3-3c1-4 4.5-8 14-8 0 9.5-4 13-8 14zM15 9h.01"/></svg>Get started</a></li>
+<li><a href="../../guide/coding-agents/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v4M5 8h14v11H5zM2 13v2M22 13v2M9.5 12.5v2M14.5 12.5v2"/></svg>Coding agents</a></li>
+</ul>
+<h2>Connect your app</h2>
+<ul>
+<li><a href="../../guide/web/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"/></svg>Web</a></li>
+<li><a href="../../guide/react/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12h.01M12 8c5.5 0 10 1.8 10 4s-4.5 4-10 4S2 14.2 2 12s4.5-4 10-4zM8.5 14C5.8 9.2 5.1 4.4 7 3.300S12.8 5.2 15.5 10s3.4 9.6 1.5 10.700S11.2 18.8 8.5 14z"/></svg>React</a></li>
+<li><a href="../../guide/node/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01"/></svg>Node.js</a></li>
+<li><a href="../../guide/workers/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3 4 14h7l-1 7 9-11h-7z"/></svg>Cloudflare Workers</a></li>
+<li><a href="../../guide/android/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 2h10v20H7zM11 18h2"/></svg>Android</a></li>
+</ul>
+<h2>Use Bugtrail</h2>
+<ul>
+<li><a href="../../guide/alerts/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20h4"/></svg>Alerts</a></li>
+<li><a href="../../guide/source-maps/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></svg>Readable stack traces</a></li>
+<li><a href="../../guide/privacy/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5c0 5 3 8 7 10 4-2 7-5 7-10V6zM9 12l2 2 4-4"/></svg>Privacy</a></li>
+<li><a href="../../guide/databases/" aria-current="page"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01"/></svg>Choose a database</a></li>
+<li><a href="../../guide/capacity/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>Database size</a></li>
+</ul>
+<h2>Reference</h2>
+<ul>
+<li><a href="../../guide/command-line/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 4 4-4 4M12 16h7"/></svg>Command line</a></li>
+<li><a href="../../guide/reference/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2zM5 18a2 2 0 0 1 2-2h12M9 8h6"/></svg>API and settings</a></li>
+</ul>
+</nav>
+<div class="page">
+<main id="content" class="guide">
+<article>
+<nav class="crumbs" aria-label="Where you are"><a href="../../">Bugtrail</a><span>/</span><span>Use Bugtrail</span></nav>
+<h1>Choose a database</h1>
+<p class="lead">D1, Postgres, MySQL or Turso, and how to set each one up.</p>
+<div class="meta">
+<a href="../../databases.md">View as Markdown</a>
+</div>
+<details class="contents"><summary>On this page</summary><ul><li class="d2"><a href="#cloudflare-d1">Cloudflare D1</a></li><li class="d2"><a href="#postgres-and-mysql">Postgres and MySQL</a></li><li class="d2"><a href="#turso">Turso</a></li><li class="d2"><a href="#a-database-for-a-single-project">A database for a single project</a></li><li class="d2"><a href="#where-the-password-is">Where the password is</a></li><li class="d2"><a href="#on-your-own-computer">On your own computer</a></li><li class="d2"><a href="#if-it-does-not-connect">If it does not connect</a></li><li class="d2"><a href="#in-a-worker-you-already-have">In a Worker you already have</a></li></ul></details>
+<div class="text">
+<p><code>create-bugtrail</code> asks where your errors should be stored. Bugtrail works the same with each of them.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Database</th>
+<th>Choose it when</th>
+<th>What you need</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Cloudflare D1</strong></td>
+<td>You want the least work. This is the usual choice</td>
+<td>Nothing else: <code>deploy</code> creates it</td>
+</tr>
+<tr>
+<td><strong>Postgres</strong></td>
+<td>You have one already, or expect more errors than D1 holds</td>
+<td>Version 14 or newer, such as on Neon, Supabase, Amazon RDS or a server of your own</td>
+</tr>
+<tr>
+<td><strong>MySQL</strong></td>
+<td>You have one already</td>
+<td>Version 8.0.19 or newer, such as on Amazon RDS or Google Cloud SQL. MariaDB does not work</td>
+</tr>
+<tr>
+<td><strong>Turso</strong></td>
+<td>You like SQLite, and want it outside Cloudflare</td>
+<td>An account at <a href="https://turso.tech" class="outside">Turso</a>, or your own libSQL server</td>
+</tr>
+</tbody></table></div>
+<p>Not sure? Take D1. <a href="../capacity/">How big a database do you need?</a></p>
+<p>Choose a region near the people who use the dashboard. Each page asks the database a few questions in a row, so one on
+another continent makes a page take half a second longer.</p>
+<aside class="note important"><b>Important</b><p>There is no tool yet that moves errors from one database to another. With another one you start empty.</p>
+</aside>
+<h2 id="cloudflare-d1">Cloudflare D1<a class="anchor" href="#cloudflare-d1" aria-label="Link to this section">#</a></h2>
+<div class="code"><pre class="shiki shiki-themes github-light-high-contrast github-dark-default" style="--shiki-light:#010409;--shiki-dark:#f0f6fc;--shiki-light-bg:#ffffff;--shiki-dark-bg:#0d1117" tabindex="0"><code><span class="line"><span style="--shiki-light:#702C00;--shiki-dark:#FFA657">npx</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> create-bugtrail</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> my-errors</span></span>
+<span class="line"><span style="--shiki-light:#512598;--shiki-dark:#D2A8FF">cd</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> my-errors</span></span>
+<span class="line"><span style="--shiki-light:#702C00;--shiki-dark:#FFA657">npm</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> install</span></span>
+<span class="line"><span style="--shiki-light:#702C00;--shiki-dark:#FFA657">npx</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> wrangler</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> login</span></span>
+<span class="line"><span style="--shiki-light:#702C00;--shiki-dark:#FFA657">npx</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> bugtrail</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> deploy</span></span></code></pre><button type="button" class="copy" data-copy aria-label="Copy the code"></button></div>
+<h2 id="postgres-and-mysql">Postgres and MySQL<a class="anchor" href="#postgres-and-mysql" aria-label="Link to this section">#</a></h2>
+<ol>
+<li><p>Create a database for Bugtrail, with a user that has all rights on it. Cloudflare has to be able to reach it from the
+internet, over an encrypted connection.</p>
+</li>
+<li><p>Create the project:</p>
+<div class="code"><pre class="shiki shiki-themes github-light-high-contrast github-dark-default" style="--shiki-light:#010409;--shiki-dark:#f0f6fc;--shiki-light-bg:#ffffff;--shiki-dark-bg:#0d1117" tabindex="0"><code><span class="line"><span style="--shiki-light:#702C00;--shiki-dark:#FFA657">npx</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> create-bugtrail</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> my-errors</span><span style="--shiki-light:#023B95;--shiki-dark:#79C0FF"> --database</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> postgres</span></span>
+<span class="line"><span style="--shiki-light:#512598;--shiki-dark:#D2A8FF">cd</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> my-errors</span></span>
+<span class="line"><span style="--shiki-light:#702C00;--shiki-dark:#FFA657">npm</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> install</span></span></code></pre><button type="button" class="copy" data-copy aria-label="Copy the code"></button></div>
+<p>For MySQL, write <code>mysql</code>.</p>
+</li>
+<li><p>Open the file <code>.env</code> in that folder, and put in the address that your database provider shows:</p>
+<div class="code"><pre class="shiki shiki-themes github-light-high-contrast github-dark-default" style="--shiki-light:#010409;--shiki-dark:#f0f6fc;--shiki-light-bg:#ffffff;--shiki-dark-bg:#0d1117" tabindex="0"><code><span class="line"><span>BUGTRAIL_DATABASE_URL=postgres://user:password@host:5432/database</span></span></code></pre><button type="button" class="copy" data-copy aria-label="Copy the code"></button></div>
+<p>In the password, write <code>@ : / # ? %</code> as <code>%40 %3A %2F %23 %3F %25</code>.</p>
+</li>
+<li><p>Deploy:</p>
+<div class="code"><pre class="shiki shiki-themes github-light-high-contrast github-dark-default" style="--shiki-light:#010409;--shiki-dark:#f0f6fc;--shiki-light-bg:#ffffff;--shiki-dark-bg:#0d1117" tabindex="0"><code><span class="line"><span style="--shiki-light:#702C00;--shiki-dark:#FFA657">npx</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> wrangler</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> login</span></span>
+<span class="line"><span style="--shiki-light:#702C00;--shiki-dark:#FFA657">npx</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> bugtrail</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> deploy</span></span></code></pre><button type="button" class="copy" data-copy aria-label="Copy the code"></button></div>
+</li>
+</ol>
+<p><code>deploy</code> adds Bugtrail&#39;s tables from your computer, then gives the address to
+<a href="https://developers.cloudflare.com/hyperdrive/" class="outside">Hyperdrive</a>, which keeps connections to your database open for the Worker. On
+Cloudflare&#39;s free plan, Hyperdrive allows 100,000 queries a day. One event takes several, and so does each page of the
+dashboard.</p>
+<p>Bugtrail only touches its own tables, so it can share a database with an app. In Postgres they are in a schema called
+<code>bugtrail</code>; in MySQL their names start with <code>bugtrail_</code>.</p>
+<h2 id="turso">Turso<a class="anchor" href="#turso" aria-label="Link to this section">#</a></h2>
+<div class="code"><pre class="shiki shiki-themes github-light-high-contrast github-dark-default" style="--shiki-light:#010409;--shiki-dark:#f0f6fc;--shiki-light-bg:#ffffff;--shiki-dark-bg:#0d1117" tabindex="0"><code><span class="line"><span style="--shiki-light:#702C00;--shiki-dark:#FFA657">turso</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> db</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> create</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> errors</span></span>
+<span class="line"><span style="--shiki-light:#702C00;--shiki-dark:#FFA657">turso</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> db</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> show</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> errors</span><span style="--shiki-light:#023B95;--shiki-dark:#79C0FF"> --url</span></span>
+<span class="line"><span style="--shiki-light:#702C00;--shiki-dark:#FFA657">turso</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> db</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> tokens</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> create</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> errors</span></span>
+<span class="line"><span style="--shiki-light:#702C00;--shiki-dark:#FFA657">npx</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> create-bugtrail</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> my-errors</span><span style="--shiki-light:#023B95;--shiki-dark:#79C0FF"> --database</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> turso</span></span></code></pre><button type="button" class="copy" data-copy aria-label="Copy the code"></button></div>
+<p>Put the address and the token in the file <code>.env</code> of the new folder, as <code>BUGTRAIL_TURSO_URL</code> and <code>BUGTRAIL_TURSO_TOKEN</code>.
+Then run <code>npm install</code>, <code>npx wrangler login</code> and <code>npx bugtrail deploy</code> there. <code>deploy</code> gives both to your Worker, as secrets.</p>
+<h2 id="a-database-for-a-single-project">A database for a single project<a class="anchor" href="#a-database-for-a-single-project" aria-label="Link to this section">#</a></h2>
+<p>One Bugtrail can use several databases, of any kind. Your first one stays the <strong>main database</strong>: it holds the projects, keys,
+people and settings, and the errors of every project that has no database of its own. Give a project its own when it has far
+more errors than the rest, or has to keep them in another place.</p>
+<div class="code"><pre class="shiki shiki-themes github-light-high-contrast github-dark-default" style="--shiki-light:#010409;--shiki-dark:#f0f6fc;--shiki-light-bg:#ffffff;--shiki-dark-bg:#0d1117" tabindex="0"><code><span class="line"><span style="--shiki-light:#702C00;--shiki-dark:#FFA657">npx</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> bugtrail</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> database</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> add</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> shop</span><span style="--shiki-light:#023B95;--shiki-dark:#79C0FF"> --database</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> postgres</span><span style="--shiki-light:#023B95;--shiki-dark:#79C0FF"> --size</span><span style="--shiki-light:#023B95;--shiki-dark:#79C0FF"> 5</span></span></code></pre><button type="button" class="copy" data-copy aria-label="Copy the code"></button></div>
+<p>This adds it to your settings files and prints what to install. Put its address in <code>.env</code>, as <code>BUGTRAIL_DATABASE_URL_SHOP</code>, and
+then:</p>
+<div class="code"><pre class="shiki shiki-themes github-light-high-contrast github-dark-default" style="--shiki-light:#010409;--shiki-dark:#f0f6fc;--shiki-light-bg:#ffffff;--shiki-dark-bg:#0d1117" tabindex="0"><code><span class="line"><span style="--shiki-light:#702C00;--shiki-dark:#FFA657">npx</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> bugtrail</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> deploy</span></span>
+<span class="line"><span style="--shiki-light:#702C00;--shiki-dark:#FFA657">npx</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> bugtrail</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> project</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> create</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> "Shop"</span><span style="--shiki-light:#023B95;--shiki-dark:#79C0FF"> --in</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> shop</span><span style="--shiki-light:#023B95;--shiki-dark:#79C0FF"> --remote</span></span></code></pre><button type="button" class="copy" data-copy aria-label="Copy the code"></button></div>
+<p>The dashboard asks for the database too, when you create a project there. <code>npx bugtrail database list</code> shows all of them.</p>
+<ul>
+<li><strong>Choose well at the start.</strong> A project stays in the database it was created in. There is no tool yet that moves one.</li>
+<li><strong>Each has its own space.</strong> When one is full, only its own projects are affected. <code>--size</code> is how many GB it may take; change
+it later as <code>maxDatabaseBytes</code> in <code>bugtrail.config.ts</code>. Next to it, <code>whenFull</code> can be <code>&#39;delete-oldest&#39;</code> or <code>&#39;refuse&#39;</code> for
+this database alone. Without it, the one under <code>limits</code> counts.</li>
+<li><strong>When one is down,</strong> its projects store nothing and the others go on. With a queue, events wait for about a day. The health
+page says which database it is.</li>
+<li><strong>Do not remove one</strong> from the settings while a project uses it. Bugtrail then says that it is missing, and deletes nothing.
+Delete the project first, or put the database back.</li>
+</ul>
+<h2 id="where-the-password-is">Where the password is<a class="anchor" href="#where-the-password-is" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><code>.env</code> stays on your computer. The project&#39;s <code>.gitignore</code> leaves it out of Git; do not send it to anyone.</li>
+<li><code>deploy</code> sends it to your own Cloudflare account, which keeps it encrypted and does not show it again. For Postgres and
+MySQL, other programs of your user on this computer could see it while that command runs.</li>
+<li>Bugtrail never prints it, and leaves it out of error messages.</li>
+<li>To change it, write the new one in <code>.env</code> and run <code>npx bugtrail deploy</code> again.</li>
+<li>In a script, such as on a build server, set an environment variable of the same name. It wins over the file.</li>
+</ul>
+<h2 id="on-your-own-computer">On your own computer<a class="anchor" href="#on-your-own-computer" aria-label="Link to this section">#</a></h2>
+<p><code>npm run dev</code>, and every command without <code>--remote</code>, use a database on your computer:</p>
+<ul>
+<li><strong>D1:</strong> there is nothing to do. Wrangler keeps it in the folder <code>.wrangler</code>.</li>
+<li><strong>Postgres and MySQL:</strong> run one on your computer, and put its address in <code>.env</code>, after
+<code>CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_DB=</code>. Wrangler insists on a user with a password.</li>
+<li><strong>Turso:</strong> run <code>turso dev --db-file local.db</code> in another terminal. The file <code>.dev.vars</code> has its address already.</li>
+</ul>
+<h2 id="if-it-does-not-connect">If it does not connect<a class="anchor" href="#if-it-does-not-connect" aria-label="Link to this section">#</a></h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>It says</th>
+<th>Look at</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>is not an address of a database</code></td>
+<td>Special characters in the password. See the list above</td>
+</tr>
+<tr>
+<td><code>ECONNREFUSED</code>, or a timeout</td>
+<td>Whether the database runs, and whether its firewall lets your computer in</td>
+</tr>
+<tr>
+<td><code>self-signed certificate</code></td>
+<td>Save your provider&#39;s certificate, and set <code>NODE_EXTRA_CA_CERTS</code> to that file before you run the command</td>
+</tr>
+<tr>
+<td><code>Could not connect Cloudflare to the …</code></td>
+<td>With <code>Timed Out</code>, the firewall lets your computer in, but not <a href="https://www.cloudflare.com/ips/" class="outside">Cloudflare</a>. On Amazon RDS, that is an inbound rule of its security group</td>
+</tr>
+</tbody></table></div>
+<h2 id="in-a-worker-you-already-have">In a Worker you already have<a class="anchor" href="#in-a-worker-you-already-have" aria-label="Link to this section">#</a></h2>
+<p><code>npx bugtrail init --database postgres</code> adds Bugtrail to an existing Cloudflare Worker with that database; <code>mysql</code> and
+<code>turso</code> work too. It prints the rest of the steps.</p>
+</div>
+<nav class="steps" aria-label="More guides"><a href="../privacy/"><span>Previous</span><b>Privacy</b></a><a href="../capacity/"><span>Next</span><b>Database size</b></a></nav>
+</article>
+<aside class="toc" aria-label="On this page"><b>On this page</b><ul><li class="d2"><a href="#cloudflare-d1">Cloudflare D1</a></li><li class="d2"><a href="#postgres-and-mysql">Postgres and MySQL</a></li><li class="d2"><a href="#turso">Turso</a></li><li class="d2"><a href="#a-database-for-a-single-project">A database for a single project</a></li><li class="d2"><a href="#where-the-password-is">Where the password is</a></li><li class="d2"><a href="#on-your-own-computer">On your own computer</a></li><li class="d2"><a href="#if-it-does-not-connect">If it does not connect</a></li><li class="d2"><a href="#in-a-worker-you-already-have">In a Worker you already have</a></li></ul></aside>
+</main>
+<footer>
+<p>Bugtrail is open source under the <a href="https://github.com/pradyumna-dp/bugtrail/blob/main/LICENSE">Apache 2.0 licence</a>. It is an independent project, and not part of Cloudflare or any other company named here.</p>
+<p><a href="https://github.com/pradyumna-dp/bugtrail">Source code</a><a href="https://github.com/pradyumna-dp/bugtrail/issues">Report a problem</a><a href="https://github.com/pradyumna-dp/bugtrail/blob/main/SECURITY.md">Security</a><a href="../../guide/privacy/">Privacy</a></p>
+</footer>
+</div>
+</div>
+<dialog class="search" aria-label="Search the guides">
+<form method="dialog"><label><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4"/></svg><input type="search" placeholder="Search the guides" autocomplete="off" spellcheck="false" aria-label="Search the guides"></label><button aria-label="Close">Esc</button></form>
+<div class="results" aria-live="polite"></div>
+</dialog>
+</body>
+</html>

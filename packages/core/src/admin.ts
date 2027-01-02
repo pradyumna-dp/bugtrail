@@ -3,9 +3,14 @@ import type { AgentPermission, KeyRecord, KeyType, Project, StorageAdapter } fro
 
 export async function createProject(
   storage: StorageAdapter,
-  input: { name: string },
+  input: { name: string; database?: string | undefined },
 ): Promise<Project> {
-  const project = { id: crypto.randomUUID(), name: input.name, createdAt: Date.now() };
+  const project: Project = {
+    id: crypto.randomUUID(),
+    name: input.name,
+    createdAt: Date.now(),
+    ...(input.database && { database: input.database }),
+  };
   await storage.createProject(project);
   return project;
 }

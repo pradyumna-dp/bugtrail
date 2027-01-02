@@ -59,7 +59,7 @@ export function createPipeline(config: ResolvedConfig): Pipeline {
   const quota = createQuotaGate(storage, onError);
   const dailyLimit = async (projectId: string) =>
     (await projectLimits(projectId)).maxEventsPerDay ?? limits.maxEventsPerDay;
-  const isStorageFull = createFullGate(storage, limits, onError);
+  const isStorageFull = createFullGate(config);
 
   /** Failures not saved yet. They can only be saved once the database works again. */
   let failures = 0;
@@ -142,7 +142,7 @@ export function createPipeline(config: ResolvedConfig): Pipeline {
       throw await drop(1, 'quota_exceeded', 'The daily event quota is used up', untilTomorrow);
     }
     // 429, because SDKs wait as long as it asks instead of trying again at once.
-    if (await isStorageFull(receivedAt)) {
+    if (await isStorageFull(projectId, receivedAt)) {
       throw await drop(1, 'storage_full', 'The database is full', 3600);
     }
 

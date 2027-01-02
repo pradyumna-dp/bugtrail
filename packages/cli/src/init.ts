@@ -5,10 +5,11 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, join, relative, resolve } from 'node:path';
 import { unstable_readConfig } from 'wrangler';
-import { MOUNTED_BINDING, PLACEHOLDER_ID } from './config.js';
+import { MOUNTED_BINDING, MOUNTED_LIMITER } from './config.js';
+import { CHOICES, type Choice, MOUNTED } from './database-code.js';
 import { CliError } from './error.js';
 
-const NEEDED = ['bugtrail-core', 'bugtrail-runtime-workers', 'bugtrail-storage-d1', 'bugtrail-ui'];
+const NEEDED = ['bugtrail-core', 'bugtrail-runtime-workers', 'bugtrail-ui'];
 const ASSETS = 'bugtrail-public';
 /** The schedule of Bugtrail's cleanup. */
 const HOURLY = '17 * * * *';
@@ -22,30 +23,29 @@ function installed(name: string, from: string): string | undefined {
   }
 }
 
-const source = (typed: boolean) => `/**
+const source = (typed: boolean, choice: Choice) => `${(typed && choice.first) || ''}/**
  * Bugtrail, mounted on /bugtrail in this Worker. Written by "bugtrail init"; change it as you like.
  */
-${typed ? "import type { D1Database, RateLimit } from '@cloudflare/workers-types';\n" : ''}import { createWorker, workersRateLimiter } from 'bugtrail-runtime-workers';
-import { d1Storage } from 'bugtrail-storage-d1';
+${typed ? `import type { ${[...choice.types, 'RateLimit'].join(', ')} } from '@cloudflare/workers-types';\n` : ''}import { createWorker, workersRateLimiter } from 'bugtrail-runtime-workers';
+${choice.imports.join('\n')}
 ${
   typed
     ? `
 export interface BugtrailEnv {
-  BUGTRAIL_DB: D1Database;
+${choice.env(MOUNTED)}
   BUGTRAIL_LIMITER: RateLimit;
 }
 `
     : ''
 }
 export const bugtrail = createWorker${typed ? '<BugtrailEnv>' : ''}((env) => ({
-  storage: d1Storage(env.BUGTRAIL_DB),
+  storage: ${choice.storage(MOUNTED, '  ')},
   basePath: '/bugtrail',
   // Keep this the same as the limit in the Wrangler config.
   rateLimiter: workersRateLimiter(env.BUGTRAIL_LIMITER, { eventsPerMinute: 100 }),
   limits: {
     maxEventsPerDay: 5000,
-    // What D1 holds: 500_000_000 on the free plan, 10_000_000_000 on the paid plan.
-    maxDatabaseBytes: 500_000_000,
+${choice.size}
     // At 90% of that: 'delete-oldest' deletes the oldest events, 'refuse' turns new ones away.
     whenFull: 'delete-oldest',
   },
@@ -53,7 +53,10 @@ export const bugtrail = createWorker${typed ? '<BugtrailEnv>' : ''}((env) => ({
 }));
 `;
 
-export function init(cwd: string): string[] {
+export function init(cwd: string, database = 'd1'): string[] {
+  const choice = Object.hasOwn(CHOICES, database) ? CHOICES[database] : undefined;
+  if (!choice) throw new CliError('--database has to be d1, postgres, mysql or turso.');
+
   const config = ['wrangler.toml', 'wrangler.jsonc', 'wrangler.json']
     .map((file) => join(cwd, file))
     .find((file) => existsSync(file));
@@ -63,11 +66,11 @@ export function init(cwd: string): string[] {
         'For a Bugtrail of its own, run: npx create-bugtrail my-errors',
     );
   }
-  const missing = NEEDED.filter((name) => !installed(name, cwd));
+  const missing = [...NEEDED, ...choice.packages].filter((name) => !installed(name, cwd));
   if (missing.length > 0) {
     throw new CliError(
       `Install these first, then run this again:\n  npm install ${missing.join(' ')}\n` +
-        '  npm install --save-dev bugtrail-cli wrangler @cloudflare/workers-types',
+        `  npm install --save-dev ${['bugtrail-cli', 'wrangler', '@cloudflare/workers-types', ...(choice.devPackages ?? [])].join(' ')}`,
     );
   }
   const worker = unstable_readConfig({ config });
@@ -79,7 +82,7 @@ export function init(cwd: string): string[] {
   const shown = (path: string) => relative(cwd, path).replaceAll('\\', '/') || '.';
   if (existsSync(file)) done.push(`Kept ${shown(file)}, which was there.`);
   else {
-    writeFileSync(file, source(typed));
+    writeFileSync(file, source(typed, choice));
     done.push(`Wrote ${shown(file)}.`);
   }
 
@@ -87,16 +90,14 @@ export function init(cwd: string): string[] {
   // Wrangler gives the folder as written, relative to the config.
   const assets = resolve(cwd, worker.assets?.directory ?? ASSETS);
   const blocks: string[] = [];
-  if (!worker.d1_databases.some((database) => database.binding === MOUNTED_BINDING)) {
-    blocks.push(`# Bugtrail's own database, apart from the app's.
-[[d1_databases]]
-binding = "BUGTRAIL_DB"
-database_name = "${name}"
-database_id = "${PLACEHOLDER_ID}"
-`);
-  }
+  const hasDatabase = [...worker.d1_databases, ...worker.hyperdrive].some(
+    ({ binding }) => binding === MOUNTED_BINDING,
+  );
+  const block = database === 'turso' ? '' : choice.config(MOUNTED, name);
+  if (!hasDatabase && block)
+    blocks.push(`# Bugtrail's own database, apart from the app's.\n${block}`);
   const limiters = (worker.ratelimits ?? []) as { name: string }[];
-  if (!limiters.some((limiter) => limiter.name === 'BUGTRAIL_LIMITER')) {
+  if (!limiters.some((limiter) => limiter.name === MOUNTED_LIMITER)) {
     blocks.push(`# Events a minute for each ingest key. The namespace ID must be unique in your account.
 [[ratelimits]]
 name = "BUGTRAIL_LIMITER"
@@ -157,7 +158,7 @@ crons = ["${HOURLY}"]
         ]),
     '',
     'Then:',
-    `  npx wrangler d1 create ${name}     and put its ID in place of the zeros`,
+    ...choice.next(name, MOUNTED),
     '  npx bugtrail migrate --remote',
     '  npx wrangler deploy',
     '  npx bugtrail secret --remote       for alerts: encrypts their addresses and passwords',
@@ -184,5 +185,5 @@ function addToConfig(path: string, blocks: string[]): string {
     writeFileSync(path, before);
     return byHand;
   }
-  return `Added to ${basename(path)}: a database, a rate limit and what else was missing.`;
+  return `Added what was missing to ${basename(path)}; look at the end of it.`;
 }

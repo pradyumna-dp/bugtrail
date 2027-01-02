@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -14,8 +14,11 @@ export interface WranglerResult {
 export interface Wrangler {
   /** Keeps the output for the caller to read. `input` is typed in, so it shows in no process list. */
   capture(args: string[], input?: string): Promise<WranglerResult>;
-  /** Deploys, showing wrangler's output, and returns the Worker's address if it has one. */
-  deploy(): Promise<string | undefined>;
+  /**
+   * Deploys, showing wrangler's output, and returns the Worker's address if it has one. The secrets
+   * are set together with the new code, which may need them from its first request on.
+   */
+  deploy(secrets?: Record<string, string>): Promise<string | undefined>;
 }
 
 export function projectWrangler(cwd: string): Wrangler {
@@ -53,18 +56,28 @@ export function projectWrangler(cwd: string): Wrangler {
         stderr += chunk;
       });
       child.on('error', reject);
-      child.on('close', (code) => resolve({ code: code ?? 1, stdout: stdout || stderr }));
+      child.on('close', (code) => {
+        // What went wrong is in the one, and what it was doing in the other.
+        const failed = code !== 0 && stdout && stderr;
+        resolve({ code: code ?? 1, stdout: failed ? `${stdout}\n${stderr}` : stdout || stderr });
+      });
     });
   }
 
   return {
     capture: (args, input) => start(args, { show: false, input }),
-    async deploy() {
+    async deploy(secrets = {}) {
       const folder = mkdtempSync(join(tmpdir(), 'bugtrail-'));
       const output = join(folder, 'output.ndjson');
       try {
         const env = { WRANGLER_OUTPUT_FILE_PATH: output };
-        const { code } = await start(['deploy'], { show: true, env });
+        const file = join(folder, 'secrets.json');
+        const args = ['deploy'];
+        if (Object.keys(secrets).length > 0) {
+          writeFileSync(file, JSON.stringify(secrets), { mode: 0o600 });
+          args.push('--secrets-file', file);
+        }
+        const { code } = await start(args, { show: true, env });
         if (code !== 0) throw new CliError('wrangler deploy failed; see its message above.');
         return deployedUrl(readFileSync(output, 'utf8'));
       } finally {

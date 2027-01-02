@@ -1,5 +1,32 @@
 # bugtrail-cli
 
+## 0.4.0
+
+### Minor Changes
+
+- b0c1156: `create-bugtrail` asks where to store errors: Cloudflare D1, Postgres, MySQL or Turso. `bugtrail deploy` connects the Worker
+  to that database, and every command works with it. `bugtrail init --database postgres` does the same for a Worker you
+  already have. Nothing changes for an existing install.
+- 8d2c36a: A project can keep its errors in a database of its own, of any kind: `bugtrail database add shop --database postgres`, then
+  `bugtrail project create "Shop" --in shop`, or choose it in the dashboard. Each database has its own space, and one that
+  is down does not affect the projects in the others. Run `bugtrail deploy` to apply the new migration. Storage adapters need
+  the new `removeProjectKeys`, and keep the `database` of a project.
+
+### Patch Changes
+
+- ac613a8: With source maps, every component that led to a React error has its real name. Class components, and components that use
+  no props and no hooks, kept the short name from the build or were left out. Update Bugtrail, then upload the source
+  maps of your next release with the new version.
+- ac613a8: `--json` prints only JSON for the local database too. Before, a line about `.dev.vars` came first.
+- ad036c9: Source maps from the newest Vite give the right lines and function names where the build moved a function into its
+  caller. Before, such a line could point at the end of the function instead.
+- Updated dependencies [ac613a8]
+- Updated dependencies [8d2c36a]
+- Updated dependencies [5c96519]
+  - bugtrail-core@0.4.0
+  - bugtrail-storage-d1@0.4.0
+  - bugtrail-storage-sqlite@0.4.0
+
 ## 0.3.0
 
 ### Minor Changes

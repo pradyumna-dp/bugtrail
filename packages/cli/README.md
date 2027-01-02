@@ -42,6 +42,8 @@ npx bugtrail key create --type read --name report --expires 30 --remote  # for 3
 npx bugtrail sourcemaps upload ../my-app/dist --release 1.0.0 --remote
 npx bugtrail mappings upload mapping.txt --release 1.0.0 --remote
 npx bugtrail init                                    # add Bugtrail to an existing Worker, on /bugtrail
+npx bugtrail database add shop --database postgres   # a database of its own, for single projects
+npx bugtrail project create "Shop" --in shop --remote
 npx bugtrail-cli mcp add claude --url https://errors.example.com   # in your app's folder
 ```
 
@@ -53,6 +55,8 @@ errors from minified code readable.
 ## Good to know
 
 - **Your login, no tokens.** It runs the project's own wrangler, with your Cloudflare login.
+- **Your database.** It works with Cloudflare D1, Postgres, MySQL and Turso. Their addresses and passwords are in `.env`, and
+  are never printed. [Choose a database](https://github.com/pradyumna-dp/bugtrail/blob/main/docs/databases.md)
 - **Safe by default.** Every command except `deploy` uses the local database unless you pass `--remote`.
 - **Safe to repeat.** `deploy` lists what it will create and asks first. It is also how you upgrade.
 - **Made for scripts.** `--yes` skips questions and `--json` prints output to parse. New keys are printed, so keep that output out of logs.

@@ -448,6 +448,53 @@ it.each([
   else expect(container.textContent).not.toContain('% full');
 });
 
+it('asks for no database when there is only one', async () => {
+  await open('#/projects');
+  await click(button('New project'));
+  expect(container.querySelector('select')).toBeNull();
+});
+
+it('lets an owner choose the database of a new project, when there are several', async () => {
+  const shop = { ...project, database: 'shop', isUnavailable: true };
+  await open('#/projects', {
+    'GET projects': { items: [shop], databases: ['shop', 'blog'] },
+  });
+  expect(container.textContent).toContain('Its database “shop” does not answer');
+  expect(container.textContent).not.toContain('active issue');
+  await click(button('New project'));
+  const select = container.querySelector('select') as HTMLSelectElement;
+  expect([...select.options].map(({ text }) => text)).toEqual(['Main database', 'shop', 'blog']);
+});
+
+it('shows each database on the health page, and which one is away', async () => {
+  const space = { maxBytes: 1_000_000_000, whenFull: 'refuse' };
+  const used = { maxEventsPerDay: 5000, stored: 0, repeated: 0, dropped: 0, sampled: 0 };
+  const rest = { ...used, failingAlerts: 0, lost: [] };
+  await open('#/health', {
+    'GET health': {
+      usesQueue: false,
+      lastMaintenance: null,
+      failures: [],
+      database: { ...space, bytes: 1000 },
+      databases: [
+        { ...space, name: 'shop', works: false, bytes: null },
+        { ...space, name: 'blog', works: true, bytes: 950_000_000 },
+      ],
+      projects: [
+        { id: 'p1', name: 'Shop', database: 'shop', ...rest },
+        { id: 'p2', name: 'Blog', database: 'blog', ...rest },
+      ],
+    },
+  });
+  const text = container.textContent ?? '';
+  expect(text).toContain('Something needs a look');
+  expect(text).toContain('The database “shop” does not answer');
+  expect(text).toContain('New errors of Shop are not stored there now');
+  expect(text).toContain('The database “blog” is full, so new events are refused');
+  expect(text).toContain('950 MB of 1 GB');
+  expect(text).toContain('Main database');
+});
+
 it('says which apps gave up on errors', async () => {
   const today = {
     maxEventsPerDay: 5000,

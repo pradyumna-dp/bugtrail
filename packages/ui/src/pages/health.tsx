@@ -58,18 +58,20 @@ export function HealthPage() {
     cleanup !== null && Date.now() - new Date(cleanup.at).getTime() > CLEANUP_LATE_MS;
 
   const { bytes, maxBytes, whenFull } = data.database;
-  const full = bytes === null ? 0 : bytes / maxBytes;
-  const nearlyFull = full >= DATABASE_WARNING;
-
-  const refusing = whenFull === 'refuse' && full >= DATABASE_FULL;
-  // With delete-oldest, staying near the maximum is how it is meant to work.
-  const sizeProblem = whenFull === 'delete-oldest' ? full >= 1 : nearlyFull;
+  const extra = data.databases ?? [];
+  const silent = extra.filter(({ works }) => !works);
+  const sizeProblem = [data.database, ...extra].some((database) => spaceOf(database).isProblem);
 
   const gaveUp = data.projects.filter((project) => project.lost.length > 0);
 
   const unheard = data.projects.filter((project) => project.failingAlerts > 0);
   const hasProblem =
-    unheard.length > 0 || lost > 0 || gaveUp.length > 0 || cleanupIsLate || sizeProblem;
+    unheard.length > 0 ||
+    lost > 0 ||
+    gaveUp.length > 0 ||
+    cleanupIsLate ||
+    sizeProblem ||
+    silent.length > 0;
 
   return (
     <>
@@ -86,6 +88,18 @@ export function HealthPage() {
           </div>
         </div>
       </div>
+      {silent.map(({ name }) => {
+        const affected = data.projects.filter(({ database }) => database === name);
+        return (
+          <Banner key={name} tone="danger" title={`The database “${name}” does not answer`}>
+            {affected.length > 0
+              ? `New errors of ${affected.map((p) => p.name).join(', ')} are not stored there now. `
+              : 'No project that you can see uses it. '}
+            Other projects are not affected. The reason is in the log of your Worker, and a new
+            version may need: bugtrail deploy.
+          </Banner>
+        );
+      })}
       {lost > 0 && latest && (
         <Banner
           tone={data.usesQueue ? 'warning' : 'danger'}
@@ -119,26 +133,15 @@ export function HealthPage() {
           key that expired, a limit that is too low, or a time when Bugtrail was down.
         </Banner>
       )}
-      {bytes !== null && nearlyFull && (
-        <Banner
-          tone={refusing || full >= 1 ? 'danger' : sizeProblem ? 'warning' : undefined}
-          title={
-            refusing
-              ? 'The database is full, so new events are refused'
-              : `The database is ${Math.floor(full * 100)}% full`
-          }
-        >
-          It takes {formatSize(bytes)} of {formatSize(maxBytes)}.{' '}
-          {whenFull === 'delete-oldest' &&
-            'From 90%, the hourly cleanup deletes the oldest events to make room.'}
-          {whenFull === 'refuse' && 'From 90%, new events are refused until there is room.'}
-          {whenFull === null &&
-            'A full database stores no new events. Set limits.whenFull to delete-oldest or refuse.'}{' '}
-          To make room, keep events for fewer days with retention.eventDays. If your database can
-          hold more, such as D1 on the paid plan, set limits.maxDatabaseBytes.
-        </Banner>
-      )}
-      {bytes !== null && !nearlyFull && whenFull === null && (
+      <SpaceBanner database={data.database} title="The database" />
+      {extra.map((database) => (
+        <SpaceBanner
+          key={database.name}
+          database={database}
+          title={`The database “${database.name}”`}
+        />
+      ))}
+      {bytes !== null && whenFull === null && bytes / maxBytes < DATABASE_WARNING && (
         <Banner title="Choose what happens when the database is full">
           In bugtrail.config.ts, set limits.whenFull to delete-oldest, which makes room for new
           events, or to refuse, which keeps the stored ones. Until then, nothing is deleted early.
@@ -159,7 +162,7 @@ export function HealthPage() {
         <div className="app-metrics">
           <StatTile
             icon="database"
-            label="Database"
+            label={extra.length > 0 ? 'Main database' : 'Database'}
             value={bytes === null ? 'Working' : formatSize(bytes)}
             note={bytes === null ? 'It answers' : `of ${formatSize(maxBytes)}`}
           />
@@ -193,6 +196,32 @@ export function HealthPage() {
           />
         </div>
       </div>
+      {extra.length > 0 && (
+        <Card title="Other databases">
+          <ul className="app-list app-limits">
+            {extra.map(({ name, works, bytes, maxBytes }) => (
+              <li key={name}>
+                <b>{name}</b>
+                <span>
+                  {!works
+                    ? 'Does not answer'
+                    : bytes === null
+                      ? 'Working'
+                      : `${formatSize(bytes)} of ${formatSize(maxBytes)}`}
+                </span>
+                <span className="bt-muted">
+                  {data.projects.some(({ database }) => database === name)
+                    ? `Used by ${data.projects
+                        .filter(({ database }) => database === name)
+                        .map((project) => project.name)
+                        .join(', ')}`
+                    : 'No projects'}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
       <Card title="Daily limits">
         {data.projects.length === 0 ? (
           <EmptyState title="No projects to show" />
@@ -223,5 +252,44 @@ export function HealthPage() {
         Limits start again at midnight UTC.
       </p>
     </>
+  );
+}
+
+type Space = Health['database'];
+
+function spaceOf({ bytes, maxBytes, whenFull }: Space) {
+  const full = bytes === null ? 0 : bytes / maxBytes;
+  const isNearlyFull = full >= DATABASE_WARNING;
+  return {
+    full,
+    isNearlyFull,
+    // With delete-oldest, staying near the maximum is how it is meant to work.
+    isProblem: whenFull === 'delete-oldest' ? full >= 1 : isNearlyFull,
+  };
+}
+
+function SpaceBanner({ database, title }: { database: Space; title: string }) {
+  const { bytes, maxBytes, whenFull } = database;
+  const { full, isNearlyFull, isProblem } = spaceOf(database);
+  if (bytes === null || !isNearlyFull) return null;
+  const refusing = whenFull === 'refuse' && full >= DATABASE_FULL;
+  return (
+    <Banner
+      tone={refusing || full >= 1 ? 'danger' : isProblem ? 'warning' : undefined}
+      title={
+        refusing
+          ? `${title} is full, so new events are refused`
+          : `${title} is ${Math.floor(full * 100)}% full`
+      }
+    >
+      It takes {formatSize(bytes)} of {formatSize(maxBytes)}.{' '}
+      {whenFull === 'delete-oldest' &&
+        'From 90%, the hourly cleanup deletes the oldest events to make room.'}
+      {whenFull === 'refuse' && 'From 90%, new events are refused until there is room.'}
+      {whenFull === null &&
+        'A full database stores no new events. Set limits.whenFull to delete-oldest or refuse.'}{' '}
+      To make room, keep events for fewer days with retention.eventDays. If your database can hold
+      more, such as D1 on the paid plan, set a higher maxDatabaseBytes.
+    </Banner>
   );
 }

@@ -88,6 +88,13 @@ export const SECTIONS = [
         icon: 'shield',
       },
       {
+        slug: 'databases',
+        title: 'Choose a database',
+        source: 'docs/databases.md',
+        about: 'D1, Postgres, MySQL or Turso, and how to set each one up.',
+        icon: 'server',
+      },
+      {
         slug: 'capacity',
         title: 'Database size',
         source: 'docs/capacity.md',
@@ -151,3 +158,9 @@ export const ICONS = {
     'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-4 3-6 7-6s7 2 7 6M17 11a3.5 3.5 0 1 0-1-6.800M22 21c0-3-1.5-5-4-5.7',
   repeat: 'M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5M20 12a8 8 0 0 1-14 5l-2-2M4 20v-5h5',
 };
+
+/** Where the Markdown of a page is: next to the site for a guide, on GitHub for a package's README. */
+export const markdownUrl = ({ source }, root) =>
+  source.startsWith('docs/')
+    ? `${root}${source.slice('docs/'.length)}`
+    : `https://raw.githubusercontent.com/pradyumna-dp/bugtrail/main/${source}`;

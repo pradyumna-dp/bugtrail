@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { get, type Me, type Project, post, whenLoggedOut } from './api';
+import { get, type Me, type Projects, post, whenLoggedOut } from './api';
 import { Button, EmptyState, LoadingCard } from './components';
 import { useGet, useTheme } from './hooks';
 import { HealthPage } from './pages/health';
@@ -54,7 +54,7 @@ function LoggedIn(
   props: { me: Me } & Pick<Parameters<typeof Shell>[0], 'theme' | 'onTheme' | 'onLogOut'>,
 ) {
   const { me, ...shell } = props;
-  const { data, error, reload } = useGet<{ items: Project[] }>('projects', { everyMs: 60_000 });
+  const { data, error, reload } = useGet<Projects>('projects', { everyMs: 60_000 });
   const { path } = useLocation();
   const inPath = path[0] === 'p' ? path[1] : undefined;
 
@@ -93,7 +93,14 @@ function LoggedIn(
           ? 'settings'
           : 'issues';
   return (
-    <SessionProvider value={{ me, projects: data.items, reloadProjects: reload }}>
+    <SessionProvider
+      value={{
+        me,
+        projects: data.items,
+        databases: data.databases ?? [],
+        reloadProjects: reload,
+      }}
+    >
       <Shell section={section} projectId={projectId} {...shell}>
         <CurrentPage />
       </Shell>

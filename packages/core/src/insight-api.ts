@@ -1,3 +1,4 @@
+import { patiently } from './databases.js';
 import { DAY_MS } from './drops.js';
 import { PLATFORMS } from './event.js';
 import { HttpError, json } from './http.js';
@@ -92,7 +93,7 @@ export const insightRoutes: Route[] = [
     'GET',
     'health',
     async ({ config, who }) => {
-      const { limits, queue, storage } = config;
+      const { databases, limits, onError, queue, storage } = config;
       const now = Date.now();
       const today = Math.floor(now / DAY_MS);
       const [projects, ownLimits, usage, failures, maintenance, databaseBytes, lost, channels] =
@@ -106,6 +107,23 @@ export const insightRoutes: Route[] = [
           storage.listLost(today - LOST_DAYS + 1),
           storage.listAlertChannels('all'),
         ]);
+      const [, ...extra] = databases;
+      const extraDatabases = await Promise.all(
+        extra.map(async ({ name, storage: own, maxDatabaseBytes, whenFull }) => {
+          const view = { name, maxBytes: maxDatabaseBytes, whenFull: whenFull ?? null };
+          const look = async () => {
+            await own.checkSchema();
+            return (await own.getDatabaseSize?.()) ?? null;
+          };
+          try {
+            return { ...view, works: true, bytes: await patiently(name ?? '', look()) };
+          } catch (error) {
+            onError(error);
+            // What is wrong with it can hold an address, so that stays in the log.
+            return { ...view, works: false, bytes: null };
+          }
+        }),
+      );
       return json({
         usesQueue: queue !== undefined,
         lastMaintenance: maintenance === null ? null : (JSON.parse(maintenance) as unknown),
@@ -118,11 +136,14 @@ export const insightRoutes: Route[] = [
           maxBytes: limits.maxDatabaseBytes,
           whenFull: limits.whenFull ?? null,
         },
-        projects: projects.map(({ id, name }) => {
+        /** Those beside the main one. */
+        databases: extraDatabases,
+        projects: projects.map(({ id, name, database }) => {
           const used = usage.find((row) => row.projectId === id);
           return {
             id,
             name,
+            database: database ?? null,
             maxEventsPerDay:
               ownLimits.find((row) => row.projectId === id)?.maxEventsPerDay ??
               limits.maxEventsPerDay,

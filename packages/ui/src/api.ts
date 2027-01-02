@@ -20,6 +20,16 @@ export interface Project {
   repeatedToday: number;
   droppedToday: number;
   maxEventsPerDay: number;
+  /** The name of its database, when it is not the main one. */
+  database?: string;
+  /** Its database does not answer, so the numbers above are missing. */
+  isUnavailable?: boolean;
+}
+
+export interface Projects {
+  items: Project[];
+  /** Databases beside the main one, for someone who can create a project. */
+  databases?: string[];
 }
 
 export interface Status {
@@ -160,6 +170,8 @@ export interface Health {
     issues: number;
     complete: boolean;
     forSpace?: number;
+    /** Databases that could not be cleaned up. */
+    failed?: string[];
   } | null;
   failures: { from: string; count: number }[];
   /** `bytes` is null when the storage cannot tell its size. */
@@ -169,9 +181,12 @@ export interface Health {
     /** Null when the install has not chosen. */
     whenFull: 'delete-oldest' | 'refuse' | null;
   };
+  /** Those beside the main one. */
+  databases?: (Health['database'] & { name: string; works: boolean })[];
   projects: {
     id: string;
     name: string;
+    database?: string | null;
     maxEventsPerDay: number;
     stored: number;
     repeated: number;

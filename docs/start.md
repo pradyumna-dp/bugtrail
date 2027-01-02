@@ -16,8 +16,9 @@ cd my-errors
 npm install
 ```
 
-It asks which Cloudflare plan you have, and what to do when the database is nearly full: delete the oldest errors, or
-refuse new ones. You can change both later in `bugtrail.config.ts`.
+It asks where to store your errors. Cloudflare D1 is the usual choice and needs nothing else; with Postgres, MySQL or Turso,
+follow [their steps](databases.md) first. Then it asks how much the database holds, and what to do when it is nearly full:
+delete the oldest errors, or refuse new ones. You can change both later in `bugtrail.config.ts`.
 [How big a database do you need?](capacity.md)
 
 ## 2. Put it on your Cloudflare account
@@ -27,7 +28,7 @@ npx wrangler login
 npx bugtrail deploy
 ```
 
-`deploy` lists what it will create, a Worker and a D1 database, and asks before it does anything. At the end it prints
+`deploy` lists what it will create, such as a Worker and a database, and asks before it does anything. At the end it prints
 the address of your Bugtrail.
 
 ## 3. Create your login
@@ -76,6 +77,10 @@ npx bugtrail init
 
 It writes a file of its own, and prints the lines to add to your Worker and the commands to run next.
 
+This uses Cloudflare D1. For another database, leave out `bugtrail-storage-d1` and end with
+`npx bugtrail init --database postgres`, or `mysql` or `turso`. It first tells you which packages to install.
+[Choose a database](databases.md)
+
 ## Upgrade
 
 Raise the version of the `bugtrail-*` packages in your Bugtrail folder, then:
@@ -86,4 +91,4 @@ npx bugtrail deploy
 ```
 
 It adds what the new version needs to the database first. Before a big step, make a copy with
-`npx wrangler d1 export <name> --remote --output backup.sql`.
+`npx wrangler d1 export <name> --remote --output backup.sql`. With another database, use its own backup.

@@ -51,6 +51,7 @@
 <li><a href="../../guide/alerts/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20h4"/></svg>Alerts</a></li>
 <li><a href="../../guide/source-maps/" aria-current="page"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></svg>Readable stack traces</a></li>
 <li><a href="../../guide/privacy/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5c0 5 3 8 7 10 4-2 7-5 7-10V6zM9 12l2 2 4-4"/></svg>Privacy</a></li>
+<li><a href="../../guide/databases/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01"/></svg>Choose a database</a></li>
 <li><a href="../../guide/capacity/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>Database size</a></li>
 </ul>
 <h2>Reference</h2>
@@ -67,7 +68,6 @@
 <p class="lead">See your own files and lines instead of minified ones.</p>
 <div class="meta">
 <a href="../../source-maps.md">View as Markdown</a>
-<a href="https://github.com/pradyumna-dp/bugtrail/edit/main/docs/source-maps.md">Edit on GitHub</a>
 </div>
 <details class="contents"><summary>On this page</summary><ul><li class="d2"><a href="#do-you-need-it">Do you need it?</a></li><li class="d2"><a href="#published-builds">Published builds</a></li><li class="d3"><a href="#1-let-your-build-tool-write-source-maps">1. Let your build tool write source maps</a></li><li class="d3"><a href="#2-give-every-build-its-own-release">2. Give every build its own release</a></li><li class="d3"><a href="#3-upload-after-each-build-before-you-publish-it">3. Upload after each build, before you publish it</a></li><li class="d3"><a href="#4-keep-the-map-files-off-your-website">4. Keep the .map files off your website</a></li><li class="d2"><a href="#cloudflare-workers">Cloudflare Workers</a></li><li class="d2"><a href="#development-with-vite">Development with Vite</a></li><li class="d2"><a href="#what-is-stored">What is stored</a></li><li class="d2"><a href="#to-stop-using-it">To stop using it</a></li><li class="d2"><a href="#if-a-stack-trace-is-still-minified">If a stack trace is still minified</a></li></ul></details>
 <div class="text">

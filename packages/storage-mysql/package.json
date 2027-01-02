@@ -1,0 +1,43 @@
+{
+  "name": "bugtrail-storage-mysql",
+  "version": "0.4.0",
+  "description": "Bugtrail storage adapter for MySQL",
+  "keywords": [
+    "bugtrail",
+    "error-tracking",
+    "error-monitoring",
+    "mysql"
+  ],
+  "homepage": "https://github.com/pradyumna-dp/bugtrail/tree/main/packages/storage-mysql#readme",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pradyumna-dp/bugtrail.git",
+    "directory": "packages/storage-mysql"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "migrations"
+  ],
+  "scripts": {
+    "build": "node ../../scripts/generate-migrations.mjs && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "bugtrail-core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "bugtrail-testkit": "workspace:*",
+    "mysql2": "^3.27.0",
+    "vitest": "catalog:"
+  }
+}

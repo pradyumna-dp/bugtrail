@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -85,6 +85,8 @@ function handleSubmit() {
 
 export const handlers = {
   submit: handleSubmit,
+  // Used twice, so it stays a function of its own.
+  check: checkCart,
   later: async () => {
     await null;
     return half({});
@@ -145,6 +147,60 @@ it('finds the source of a real minified build, with function names', async () =>
   const later = await handlers.later().catch((error: Error) => error);
   // Its code is now part of the caller. The caller's name would be wrong here, so there is none.
   expect(await translate(maps, later as Error)).toEqual(['- /src/price.ts:12']);
+});
+
+it('names components that React places at their "class" keyword, or not at all', async () => {
+  write(
+    'src/index.ts',
+    `class Base { render() { return ''; } }
+export class Cart extends Base {
+  state = { open: true };
+}
+function Home() { return [new Cart()]; }
+function About() { return [new Cart(), 1]; }
+const Help = () => [new Cart(), 2];
+const makePage = () => {
+  class Page extends Base {
+    constructor() { super(); console.debug('page'); }
+  }
+  return new Page();
+};
+export const pages = [makePage(), Home, About, Help, Home, About, Help];
+`,
+  );
+  await build({
+    root: folder,
+    configFile: false,
+    logLevel: 'silent',
+    build: {
+      sourcemap: 'hidden',
+      minify: true,
+      lib: { entry: 'src/index.ts', formats: ['es'], fileName: 'app' },
+    },
+  });
+  const { maps } = await readSourceMaps(join(folder, 'dist'));
+  const lines = readFileSync(join(folder, 'dist/app.mjs'), 'utf8').split('\n');
+  const components = lines.flatMap((line, i) =>
+    [...line.matchAll(/\bclass\b/g)].map(({ index }) => `x (/app.mjs:${i + 1}:${index + 1})`),
+  );
+  const { pages } = (await import(
+    /* @vite-ignore */ pathToFileURL(join(folder, 'dist/app.mjs')).href
+  )) as { pages: { name: string }[] };
+  // React gives only the name of a component that uses no props and no hooks.
+  const [home = '', about = '', help = ''] = pages.slice(1).map(({ name }) => name);
+  expect([home, about, help]).not.toContain('Home');
+  const event: BugtrailEvent = {
+    eventId: 'e',
+    timestamp: '2026-12-25T10:00:00Z',
+    platform: 'web',
+    release: '1',
+    error: { type: 'Error', message: 'x' },
+    context: { components: [...components, home, about, help, 'main'].join(' < ') },
+  };
+  const { context } = await translateEvent(event, 'p', storageOf(maps));
+  const names = String(context?.components).split(' < ');
+  expect(names.slice(0, 3).sort()).toEqual(['Base', 'Cart', 'Page']);
+  expect(names.slice(3)).toEqual(['Home', 'About', 'Help', 'main']);
 });
 
 const MAP = { version: 3, sources: ['../src/a.ts'], names: [], mappings: 'AAAA' };

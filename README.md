@@ -112,7 +112,7 @@ bugtrail.captureException(error, { tags: { feature: 'checkout' } });
 Add the SDK to your app's `build.gradle.kts`:
 
 ```kotlin
-implementation("io.github.pradyumna-dp:bugtrail-android:0.3.0")
+implementation("io.github.pradyumna-dp:bugtrail-android:0.4.0")
 ```
 
 Then start it in your `Application` class, and name that class in the manifest (`android:name=".ShopApp"`):
@@ -144,7 +144,7 @@ you already have, or run it on its own, and point every app you own at it.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.svg">
-  <img src="docs/images/overview-light.svg" alt="Web, React, Node.js, Workers and Android apps send errors to Bugtrail, with iOS, Spring Boot, Go and Rust coming. Bugtrail checks keys and limits, removes private data, groups errors into issues and notices when a bug returns. You see the result in a dashboard, on the command line, through an API with a coding agent, or as an alert. It runs on Cloudflare Workers with a D1 database today; AWS Lambda, Docker, Kubernetes, your own servers, Postgres, SQLite and ClickHouse are coming.">
+  <img src="docs/images/overview-light.svg" alt="Web, React, Node.js, Workers and Android apps send errors to Bugtrail, with iOS, Spring Boot, Go and Rust coming. Bugtrail checks keys and limits, removes private data, groups errors into issues and notices when a bug returns. You see the result in a dashboard, on the command line, through an API with a coding agent, or as an alert. It runs on Cloudflare Workers today, with Cloudflare D1, Postgres, MySQL or SQLite as its database; AWS Lambda, Docker, Kubernetes, your own servers and ClickHouse are coming.">
 </picture>
 
 - **Run it anywhere.** The core uses only web standards, so it is not tied to one cloud. Serverless, a container or a
@@ -154,7 +154,7 @@ you already have, or run it on its own, and point every app you own at it.
 - **Keep what is yours.** Every error stays in your own infrastructure. Nothing is sent to the makers of Bugtrail.
 
 > [!IMPORTANT]
-> **Today it runs on Cloudflare Workers with a D1 database.** Next, you choose. Go serverless on any cloud, start
+> **Today it runs on Cloudflare Workers, with a D1, Postgres, MySQL or Turso database.** Next, you choose. Go serverless on any cloud, start
 > one image in your own containers, or run it directly on your own servers, with the database you already use.
 
 ## Coming soon
@@ -163,8 +163,8 @@ The goal: any platform, any cloud, any database. The order may change, and there
 
 **More places to run it**
 
-- Postgres storage, and a separate database for each project
-- Node.js, AWS Lambda, Docker and Kubernetes
+- Node.js, Docker and Kubernetes, which also covers Google Cloud Run and Azure Container Apps
+- AWS Lambda, Google Cloud Functions and Azure Functions
 - Queues on Amazon SQS, Redis and Postgres
 
 **More platforms to report from**
@@ -178,7 +178,7 @@ The goal: any platform, any cloud, any database. The order may change, and there
 - Single sign-on
 - Following one failure across web, mobile and server
 - Assigning and merging issues, with links to GitHub and Jira
-- SQLite and ClickHouse storage
+- ClickHouse storage
 
 Missing something? [Open an issue](https://github.com/pradyumna-dp/bugtrail/issues) and say what you need.
 
@@ -211,6 +211,9 @@ and its keys, keep Bugtrail running, and start `pnpm --dir examples/web dev` in 
 | [bugtrail-mcp](packages/mcp)                           | Connects local coding agents to Bugtrail       |
 | [bugtrail-core](packages/core)                         | Ingest, scrubbing, grouping and the read API   |
 | [bugtrail-storage-d1](packages/storage-d1)             | Stores data in Cloudflare D1                   |
+| [bugtrail-storage-sqlite](packages/storage-sqlite)     | Stores data in a SQLite file, or on Turso      |
+| [bugtrail-storage-postgres](packages/storage-postgres) | Stores data in Postgres                        |
+| [bugtrail-storage-mysql](packages/storage-mysql)       | Stores data in MySQL                           |
 | [bugtrail-runtime-workers](packages/runtime-workers)   | Runs the core on Cloudflare Workers            |
 | [bugtrail-queue-cloudflare](packages/queue-cloudflare) | Queues events with Cloudflare Queues           |
 | [bugtrail-sdk-web](packages/sdk-web)                   | Reports errors from web pages                  |

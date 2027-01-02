@@ -9,6 +9,8 @@ export interface Project {
   id: string;
   name: string;
   createdAt: number;
+  /** The name of the database that holds its errors. Left out for the main one. */
+  database?: string;
 }
 
 /** A project's own settings. What is left out follows the settings of the whole install. */
@@ -303,6 +305,8 @@ export interface StorageAdapter extends AccountStorage {
   setProjectLimits(projectId: string, limits: ProjectLimits): Promise<void>;
   /** Every project that has limits of its own. */
   listProjectLimits(): Promise<(ProjectLimits & { projectId: string })[]>;
+  /** Takes a project away from every key. A key that is left without any is deleted. */
+  removeProjectKeys(projectId: string): Promise<void>;
   /**
    * Deletes a project and everything in it, except the audit log. Deletes at most `limit` events in
    * one call, after the keys, and returns false while some are left: call it again until true.

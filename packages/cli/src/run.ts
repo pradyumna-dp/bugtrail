@@ -4,6 +4,7 @@ import {
   type AgentPermission,
   createKey,
   createProject,
+  DatabaseUnavailableError,
   inviteUser,
   isOrigin,
   isPackageName,
@@ -14,10 +15,10 @@ import {
   type StorageAdapter,
 } from 'bugtrail-core';
 import { R8_FILE } from 'bugtrail-core/source-maps';
-import { d1Storage, migrate } from 'bugtrail-storage-d1';
 import { readProject, readServiceUrl } from './config.js';
-import type { openDatabase } from './database.js';
-import { deploy } from './deploy.js';
+import { openAll, type openDatabase } from './database.js';
+import { addDatabase, listDatabases } from './database-add.js';
+import { deploy, migrated } from './deploy.js';
 import { CliError } from './error.js';
 import { init } from './init.js';
 import { addMcp } from './mcp-add.js';
@@ -43,8 +44,13 @@ const HELP = `Usage: bugtrail <command>
   deploy                         Create what is missing on Cloudflare, migrate and deploy
   migrate                        Apply missing migrations to the database
   project create <name>          Create a project with an ingest key and a read key
+                                 --in <name> keeps its errors in another database
   project list
-  init                           Add Bugtrail to an existing Cloudflare Worker, on /bugtrail
+  database add <name>            Add a database for single projects; --database postgres, mysql,
+                                 turso or d1, and --size <GB>
+  database list
+  init                           Add Bugtrail to an existing Cloudflare Worker, on /bugtrail;
+                                 --database postgres, mysql or turso for one that is not D1
   mcp add <agent>                Connect claude, codex or antigravity; --url for the address
   key create --project <id>      Create one more key; --type agent for a coding agent
   key list
@@ -59,7 +65,7 @@ const HELP = `Usage: bugtrail <command>
   sourcemaps delete <release>
 
 Options
-  --remote           Use the real database on Cloudflare; without it, the local one
+  --remote           Use the real database; without it, the one on this computer
   --origin <origin>  Web origin that may use the ingest key; repeat it for several
   --android-app <name>  Android package the ingest key is for; repeat it for several
   --type <type>      ingest (default), read or agent, for key create
@@ -87,6 +93,9 @@ interface Options {
   'read-only': boolean;
   release?: string | undefined;
   url?: string | undefined;
+  database?: string | undefined;
+  size?: string | undefined;
+  in?: string | undefined;
   type?: string | undefined;
   name?: string | undefined;
   expires?: string | undefined;
@@ -99,7 +108,9 @@ export async function run(args: string[], context: Context): Promise<void> {
   if (values.help || !first) return terminal.print(HELP);
 
   const options: Options = values;
-  const command = ['project', 'key', 'user', 'sourcemaps', 'mappings', 'mcp'].includes(first)
+  const command = ['project', 'key', 'user', 'sourcemaps', 'mappings', 'mcp', 'database'].includes(
+    first,
+  )
     ? `${first} ${second ?? ''}`.trim()
     : first;
   const operands = command === first ? positionals.slice(1) : rest;
@@ -110,7 +121,7 @@ export async function run(args: string[], context: Context): Promise<void> {
   }
 
   // These two work in the folder of an app, which need not be a Bugtrail project.
-  if (command === 'init') return terminal.print(init(context.cwd).join('\n'));
+  if (command === 'init') return terminal.print(init(context.cwd, options.database).join('\n'));
   if (command === 'mcp add') {
     const url = options.url ?? readServiceUrl(context.cwd);
     if (!url) throw new CliError('Give the address of your Bugtrail with --url.');
@@ -124,18 +135,40 @@ export async function run(args: string[], context: Context): Promise<void> {
     return terminal.print(done);
   }
 
-  const { db, close } = await context.openDatabase(project, options.remote);
-  try {
-    if (command === 'migrate') {
-      const { applied } = await migrate(db);
-      return terminal.print(
-        applied.length ? `Applied ${applied.join(', ')}` : 'The database is up to date.',
-      );
+  if (command === 'database list') return terminal.print(listDatabases(project).join('\n'));
+  if (command === 'database add') {
+    return terminal.print(addDatabase(context.cwd, project, operands[0], options).join('\n'));
+  }
+
+  if (command === 'migrate') {
+    const all = [[null, project.database] as const, ...project.others];
+    for (const [name, database] of all) {
+      const own = await context.openDatabase({ ...project, database }, options.remote);
+      try {
+        terminal.print(migrated((await own.migrate()).applied, name));
+      } finally {
+        await own.close();
+      }
     }
-    const storage = d1Storage(db);
+    return;
+  }
+
+  const { storage, close } = await openAll(project, options.remote, context.openDatabase);
+  try {
     await storage.checkSchema();
+    if (options.in !== undefined && !project.others.has(options.in)) {
+      const names =
+        [...project.others.keys()].join(', ') || 'none yet; see "bugtrail database add"';
+      throw new CliError(`There is no database "${options.in}" here. The names are: ${names}.`);
+    }
     await manage(command, operands[0], storage, options, context);
   } catch (error) {
+    if (error instanceof DatabaseUnavailableError) {
+      const { cause } = error as { cause?: unknown };
+      // The server log that the message points to is this terminal.
+      const message = error.message.replace('; see the server log', '');
+      throw new CliError(cause instanceof Error ? `${message}: ${cause.message}` : message);
+    }
     if (!(error instanceof SchemaOutdatedError)) throw error;
     const fix = !options.remote
       ? 'bugtrail migrate'
@@ -155,6 +188,8 @@ const OPERANDS: Record<string, number> = {
   deploy: 0,
   secret: 0,
   migrate: 0,
+  'database add': 1,
+  'database list': 0,
   'project create': 1,
   'project list': 0,
   'key create': 0,
@@ -187,6 +222,9 @@ function parse(args: string[]) {
         'read-only': { type: 'boolean', default: false },
         release: { type: 'string' },
         url: { type: 'string' },
+        database: { type: 'string' },
+        size: { type: 'string' },
+        in: { type: 'string' },
         type: { type: 'string' },
         name: { type: 'string' },
         expires: { type: 'string' },
@@ -214,7 +252,7 @@ async function manage(
       if (!operand) throw new CliError('Name the project: bugtrail project create "My app"');
       checkOrigins(options.origin);
       checkApps(options['android-app']);
-      const project = await createProject(storage, { name: operand });
+      const project = await createProject(storage, { name: operand, database: options.in });
       const projectIds = [project.id];
       const ingest = await createKey(storage, {
         type: 'ingest',

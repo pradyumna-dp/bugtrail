@@ -25,13 +25,15 @@ Ask whether there is one already. The prompt may give its address, a project ID 
 
 Otherwise ask which they want, and first tell them what the database holds: the free plan of Cloudflare D1 holds
 500 MB, about 250,000 events (8,300 a day for 30 days); the paid plan 10 GB. Ask what should happen when it is full:
-delete the oldest events, or refuse new ones.
+delete the oldest events, or refuse new ones. If they would rather use their own Postgres, MySQL or Turso database, follow
+[these steps](https://github.com/pradyumna-dp/bugtrail/blob/main/docs/databases.md), and let them write the address and the
+password into `.env` themselves.
 [More on sizes](https://github.com/pradyumna-dp/bugtrail/blob/main/docs/capacity.md).
 
 **A service of its own** (the usual choice). In a new folder outside the app:
 
 ```sh
-npx create-bugtrail my-errors --plan free --when-full delete-oldest
+npx create-bugtrail my-errors --database d1 --plan free --when-full delete-oldest
 cd my-errors
 npm install
 npx wrangler login

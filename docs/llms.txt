@@ -1,0 +1,34 @@
+# Bugtrail
+
+> Open-source error tracking that runs in your own Cloudflare account. Web, React, Node.js, Cloudflare Workers and Android apps send their errors to it, and it groups them into issues.
+
+## For coding agents
+
+- [Set up Bugtrail](https://pradyumna-dp.github.io/bugtrail/agents/setup.md): Steps to follow when asked to add Bugtrail to a project
+- [Fix an error](https://pradyumna-dp.github.io/bugtrail/agents/fix.md): Steps to follow when asked to fix what Bugtrail found
+
+## Get started
+
+- [Get started](https://pradyumna-dp.github.io/bugtrail/start.md): From nothing to your first error, on your own Cloudflare account.
+- [Coding agents](https://pradyumna-dp.github.io/bugtrail/coding-agents.md): Set up from one prompt, and let an agent read and fix your errors.
+
+## Connect your app
+
+- [Web](https://raw.githubusercontent.com/pradyumna-dp/bugtrail/main/packages/sdk-web/README.md): See what breaks in your users’ browsers.
+- [React](https://raw.githubusercontent.com/pradyumna-dp/bugtrail/main/packages/sdk-react/README.md): Catch errors from rendering, with the components they came from.
+- [Node.js](https://raw.githubusercontent.com/pradyumna-dp/bugtrail/main/packages/sdk-node/README.md): Uncaught exceptions, rejections and Express errors from your servers.
+- [Cloudflare Workers](https://raw.githubusercontent.com/pradyumna-dp/bugtrail/main/packages/sdk-workers/README.md): Report what your handlers throw, without slowing the response.
+- [Android](https://raw.githubusercontent.com/pradyumna-dp/bugtrail/main/jvm/bugtrail-android/README.md): Crashes are kept on the device and sent at the next start.
+
+## Use Bugtrail
+
+- [Alerts](https://pradyumna-dp.github.io/bugtrail/alerts.md): Hear about new errors in chat, on your phone or by email.
+- [Readable stack traces](https://pradyumna-dp.github.io/bugtrail/source-maps.md): See your own files and lines instead of minified ones.
+- [Privacy](https://pradyumna-dp.github.io/bugtrail/privacy.md): What is stored about people, and how to keep less of it.
+- [Choose a database](https://pradyumna-dp.github.io/bugtrail/databases.md): D1, Postgres, MySQL or Turso, and how to set each one up.
+- [Database size](https://pradyumna-dp.github.io/bugtrail/capacity.md): How much room your errors need, on each Cloudflare plan.
+
+## Reference
+
+- [Command line](https://raw.githubusercontent.com/pradyumna-dp/bugtrail/main/packages/cli/README.md): Deploy Bugtrail and manage projects, keys and people.
+- [API and settings](https://raw.githubusercontent.com/pradyumna-dp/bugtrail/main/packages/core/README.md): Every endpoint, limit and setting, and how grouping works.

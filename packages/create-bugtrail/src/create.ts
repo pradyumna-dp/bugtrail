@@ -2,6 +2,7 @@ import { cpSync, existsSync, readdirSync, readFileSync, renameSync, writeFileSyn
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { DATABASES, isDatabase } from './databases.js';
 
 /** A problem the person running the command can fix. */
 export class CreateError extends Error {}
@@ -10,16 +11,19 @@ export class CreateError extends Error {}
 const PLANS: Record<string, string> = { free: '500_000_000', paid: '10_000_000_000' };
 const WHEN_FULL = ['delete-oldest', 'refuse'];
 
-const HELP = `Usage: create-bugtrail <folder> [--queue] [--plan free|paid] [--when-full delete-oldest|refuse]
+const HELP = `Usage: create-bugtrail <folder> [--database d1|postgres|mysql|turso] [--queue]
+                       [--plan free|paid | --size <GB>] [--when-full delete-oldest|refuse]
 
 Creates a small project that runs Bugtrail on your own Cloudflare account.
 
+  --database   Where errors are stored. Default: d1, Cloudflare's own database.
   --queue      Queue events, so a short database failure does not lose them. Meant for Cloudflare's
                paid plan; the free plan's queue covers about 3,300 events a day.
-  --plan       Your Cloudflare plan, which sets how much the database holds. Default: free.
+  --plan       With d1: your Cloudflare plan, which sets how much the database holds. Default: free.
+  --size       With another database: how many GB errors may take in it. Default: 1.
   --when-full  What happens when the database is nearly full. Default: delete-oldest.
 
-In a terminal, it asks for the last two when they are not given.`;
+In a terminal, it asks for what is not given, except --queue.`;
 
 const TEMPLATE = fileURLToPath(new URL('../template/', import.meta.url));
 const TEXT_FILES = ['package.json', 'wrangler.toml', 'README.md'];
@@ -29,9 +33,19 @@ const TEXT_FILES = ['package.json', 'wrangler.toml', 'README.md'];
  * only help to print.
  */
 export function check(args: string[], cwd: string): boolean {
-  const { folder, plan, help, 'when-full': whenFull } = parse(args);
+  const { folder, plan, size, help, database = 'd1', 'when-full': whenFull } = parse(args);
   if (help) return false;
   if (!folder) throw new CreateError(`Name a folder.\n\n${HELP}`);
+  if (!isDatabase(database)) {
+    throw new CreateError(`--database has to be d1, postgres, mysql or turso.\n\n${HELP}`);
+  }
+  if (database === 'd1' ? size !== undefined : plan !== undefined) {
+    const [wrong, right] = database === 'd1' ? ['size', 'plan'] : ['plan', 'size'];
+    throw new CreateError(`With --database ${database}, use --${right} instead of --${wrong}.`);
+  }
+  if (size !== undefined && !isSize(size)) {
+    throw new CreateError('--size has to be a number of GB, such as 1 or 0.5.');
+  }
   if (plan !== undefined && !Object.hasOwn(PLANS, plan)) {
     throw new CreateError(`--plan has to be free or paid.\n\n${HELP}`);
   }
@@ -59,11 +73,15 @@ export function create(args: string[], cwd: string): string {
   const {
     folder = '',
     queue,
+    database = 'd1',
+    size = '1',
     plan = 'free',
     'when-full': whenFull = 'delete-oldest',
   } = parse(args);
   const target = resolve(cwd, folder);
   const name = basename(target);
+  if (!isDatabase(database)) throw new CreateError(`Unknown database ${database}`);
+  const chosen = DATABASES[database];
 
   cpSync(join(TEMPLATE, 'base'), target, { recursive: true });
   if (queue) cpSync(join(TEMPLATE, 'queue'), target, { recursive: true, force: true });
@@ -75,6 +93,9 @@ export function create(args: string[], cwd: string): string {
     version: ownVersion(),
     // Has to differ from the other rate limits in the Cloudflare account.
     namespaceId: String(1_000_000 + Math.floor(Math.random() * 1_000_000_000)),
+    prepare: chosen.prepare,
+    local: chosen.local,
+    password: chosen.files ? CHANGE_PASSWORD : '',
   };
   for (const file of TEXT_FILES) {
     const path = join(target, file);
@@ -83,37 +104,114 @@ export function create(args: string[], cwd: string): string {
       if (value === undefined) throw new Error(`Unknown placeholder ${match} in ${file}`);
       return value;
     });
-    writeFileSync(path, text);
+    // What a database has nothing to say about leaves a gap.
+    writeFileSync(path, text.replace(/\n{3,}/g, '\n\n'));
   }
 
-  const config = join(target, 'bugtrail.config.ts');
-  writeFileSync(
-    config,
-    readFileSync(config, 'utf8')
-      .replace('maxDatabaseBytes: 500_000_000', `maxDatabaseBytes: ${PLANS[plan]}`)
-      .replace("whenFull: 'delete-oldest'", `whenFull: '${whenFull}'`),
+  const edit = (file: string, change: (text: string) => string) => {
+    const path = join(target, file);
+    writeFileSync(path, change(readFileSync(path, 'utf8')));
+  };
+  const bytes = database === 'd1' ? PLANS[plan] : grouped(Math.round(Number(size) * 1e9));
+  edit('bugtrail.config.ts', (text) =>
+    swap(
+      text,
+      [
+        ['maxDatabaseBytes: 500_000_000', `maxDatabaseBytes: ${bytes}`],
+        ["whenFull: 'delete-oldest'", `whenFull: '${whenFull}'`],
+        ...(database === 'd1' ? [] : otherDatabase(text, chosen)),
+      ],
+      'bugtrail.config.ts',
+    ),
   );
-
-  if (queue) {
-    const path = join(target, 'package.json');
-    const manifest = JSON.parse(readFileSync(path, 'utf8')) as {
-      dependencies: Record<string, string>;
-    };
-    manifest.dependencies['bugtrail-queue-cloudflare'] = `^${values.version}`;
-    manifest.dependencies = Object.fromEntries(Object.entries(manifest.dependencies).sort());
-    writeFileSync(path, `${JSON.stringify(manifest, null, 2)}\n`);
+  if (database !== 'd1') {
+    edit('wrangler.toml', (text) => {
+      const start = text.indexOf('# "bugtrail deploy" creates the database');
+      const end = text.indexOf('\n\n', start);
+      const swapped = `${text.slice(0, start)}${chosen.wrangler}${text.slice(end)}`;
+      const date = /^compatibility_date = .*$/m;
+      return chosen.flags ? swapped.replace(date, `$&\n${chosen.flags}`) : swapped;
+    });
   }
+  for (const [file, text] of Object.entries(chosen.files ?? {})) {
+    // Only for the person who runs this, where the system knows such a thing.
+    writeFileSync(join(target, file), text, { mode: 0o600 });
+  }
+
+  edit('package.json', (text) => {
+    type Packages = Record<string, string>;
+    const manifest = JSON.parse(text) as { dependencies: Packages; devDependencies: Packages };
+    const add = (group: 'dependencies' | 'devDependencies', packages: Packages = {}) => {
+      // Without a version of its own, it is one of ours.
+      const all = Object.entries(packages).map(([key, range]) => [
+        key,
+        range || `^${values.version}`,
+      ]);
+      const before = Object.entries(manifest[group]);
+      manifest[group] = Object.fromEntries(
+        [...before, ...all].sort(([a = ''], [b = '']) => (a > b ? 1 : -1)),
+      );
+    };
+    if (database !== 'd1') delete manifest.dependencies['bugtrail-storage-d1'];
+    add('dependencies', {
+      ...chosen.dependencies,
+      ...(queue && { 'bugtrail-queue-cloudflare': '' }),
+    });
+    add('devDependencies', chosen.devDependencies);
+    return `${JSON.stringify(manifest, null, 2)}\n`;
+  });
 
   return `Created ${target}
 
 Next:
   cd ${folder}
-  npm install
+  npm install${
+    chosen.files
+      ? `
+  open the file .env, and put the address of your ${chosen.title} database in it`
+      : ''
+  }
   npx wrangler login
   npx bugtrail deploy
 
 The README in that folder also shows how to try it on this computer first.`;
 }
+
+const isSize = (text: string) => /^\d+(\.\d+)?$/.test(text) && Number(text) >= 0.05;
+/** 1_000_000_000, as people write it in code. */
+const grouped = (number: number) => String(number).replace(/\B(?=(\d{3})+$)/g, '_');
+
+/** The lines of the config that are about D1, and those of another database in their place. */
+function otherDatabase(text: string, chosen: (typeof DATABASES)['d1']): [string, string][] {
+  const { imports, env, storage } = DATABASES.d1;
+  // Hyperdrive has a type of Cloudflare's too, and Turso needs none.
+  const types = chosen.flags ? 'Hyperdrive, ' : '';
+  const names = text.includes('Queue, RateLimit') ? 'Queue, RateLimit' : 'RateLimit';
+  return [
+    [
+      `import type { D1Database, ${names} }`,
+      `${chosen.first ?? ''}import type { ${types}${names} }`,
+    ],
+    [`${imports[0]}\n`, `${chosen.imports.join('\n')}\n`],
+    [env.join('\n'), chosen.env.join('\n')],
+    [storage.join('\n'), chosen.storage.join('\n')],
+    [
+      '    // What D1 holds: 500_000_000 on the free plan, 10_000_000_000 on the paid plan.',
+      '    // The most that errors may take in the database, in bytes.',
+    ],
+  ];
+}
+
+/** Fails when the template no longer has what it replaces. */
+function swap(text: string, pairs: [string, string][], file: string): string {
+  return pairs.reduce((result, [before, after]) => {
+    if (!result.includes(before)) throw new Error(`The template of ${file} has no "${before}"`);
+    return result.replace(before, () => after);
+  }, text);
+}
+
+const CHANGE_PASSWORD = `To use another password or address for the database, change it in \`.env\` and run
+\`npx bugtrail deploy\` again.`;
 
 function parse(args: string[]) {
   try {
@@ -123,7 +221,9 @@ function parse(args: string[]) {
       options: {
         help: { type: 'boolean', short: 'h', default: false },
         queue: { type: 'boolean', default: false },
+        database: { type: 'string' },
         plan: { type: 'string' },
+        size: { type: 'string' },
         'when-full': { type: 'string' },
       },
     });

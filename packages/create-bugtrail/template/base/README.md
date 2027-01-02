@@ -5,6 +5,8 @@ account.
 
 ## Deploy
 
+{{prepare}}
+
 ```sh
 npm install
 npx wrangler login
@@ -30,6 +32,8 @@ The last one is optional. It makes errors from minified code show your own files
 
 ## Try it on this computer
 
+{{local}}
+
 ```sh
 npx bugtrail migrate
 npx bugtrail user invite you@example.com --owner
@@ -44,6 +48,8 @@ Limits and retention are in `bugtrail.config.ts`, including how much the databas
 is full. The rate limit is in both
 `bugtrail.config.ts` and `wrangler.toml`; keep them the same. Run
 `npx bugtrail deploy` afterwards.
+
+{{password}}
 
 ## Upgrade
 

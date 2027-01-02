@@ -308,8 +308,20 @@ const TOOLS: Tool[] = [
     name: 'create_project',
     description: 'Create a project for an app. All platforms of one app share one project.',
     permission: 'setup',
-    input: z.object({ name }),
-    async run(input, { key, label }, { storage }) {
+    input: z.object({
+      name,
+      database: z
+        .string()
+        .max(30)
+        .optional()
+        .describe('Only when the person names one: the database for its errors'),
+    }),
+    async run(input, { key, label }, { databases, storage }) {
+      const { database } = input;
+      if (database && !databases.some((known) => known.name === database)) {
+        const names = databases.flatMap((known) => known.name ?? []).join(', ') || 'none';
+        throw new ToolError(`There is no database "${database}". The names are: ${names}.`);
+      }
       const project = await createProject(storage, input);
       await storage.addKeyProject(key.id, project.id);
       await storage.addAudit({

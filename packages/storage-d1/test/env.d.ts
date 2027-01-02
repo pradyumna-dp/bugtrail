@@ -4,7 +4,3 @@ declare module 'cloudflare:workers' {
     import('@cloudflare/workers-types').D1Database
   >;
 }
-
-interface ImportMeta {
-  glob<T>(pattern: string, options: object): Record<string, T>;
-}

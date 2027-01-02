@@ -1,6 +1,6 @@
 {
   "name": "bugtrail-storage-d1",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Bugtrail storage adapter for Cloudflare D1",
   "keywords": [
     "bugtrail",
@@ -25,15 +25,15 @@
     }
   },
   "files": [
-    "dist",
-    "migrations"
+    "dist"
   ],
   "scripts": {
-    "build": "node scripts/generate-migrations.mjs && tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "bugtrail-core": "workspace:*"
+    "bugtrail-core": "workspace:*",
+    "bugtrail-storage-sqlite": "workspace:*"
   },
   "peerDependencies": {
     "@cloudflare/workers-types": "^5.0.0"

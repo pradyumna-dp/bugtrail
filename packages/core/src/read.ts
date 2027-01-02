@@ -62,7 +62,7 @@ export const readRoutes: Route[] = [
     'GET',
     'projects',
     async ({ config, who }) => {
-      const { limits, storage } = config;
+      const { databases, limits, storage } = config;
       const [projects, ownLimits, statuses, usage] = await Promise.all([
         storage.listProjects(who.projects),
         storage.listProjectLimits(),
@@ -74,6 +74,8 @@ export const readRoutes: Route[] = [
         return {
           ...project,
           createdAt: iso(project.createdAt),
+          // Its numbers are missing then, which must not look like "no errors".
+          isUnavailable: storage.isSilent(project.database),
           role: [...ROLES].reverse().find((role) => who.can(project.id, role)),
           // Everything that may still need work: not resolved, and not ignored on purpose.
           activeIssues: statuses
@@ -88,7 +90,9 @@ export const readRoutes: Route[] = [
             limits.maxEventsPerDay,
         };
       });
-      return json({ items });
+      const names = databases.flatMap(({ name }) => name ?? []);
+      // For whoever can create a project, to choose from.
+      return json({ items, ...(who.isOwner && names.length > 0 && { databases: names }) });
     },
   ],
   [

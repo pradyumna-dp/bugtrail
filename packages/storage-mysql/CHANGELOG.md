@@ -1,0 +1,13 @@
+# bugtrail-storage-mysql
+
+## 0.4.0
+
+### Minor Changes
+
+- 97f853e: New package `bugtrail-storage-mysql`: keep errors in MySQL 8.0.19 or newer, on a server or in a Worker through Hyperdrive.
+
+### Patch Changes
+
+- Updated dependencies [ac613a8]
+- Updated dependencies [8d2c36a]
+  - bugtrail-core@0.4.0

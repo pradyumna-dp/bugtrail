@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { ROLES, type User } from './account-storage.js';
 import { inviteUser, normalizeEmail, renewInvitation } from './accounts.js';
 import { createKey, createProject, isOrigin, isPackageName } from './admin.js';
+import type { ResolvedConfig } from './config.js';
 import { HttpError, json } from './http.js';
 import { personOf } from './people.js';
 import {
@@ -19,6 +20,8 @@ const name = z.string().trim().min(1).max(100);
 const role = z.enum(ROLES);
 
 const projectBody = z.object({ name });
+/** The database can only be chosen here. */
+const newProjectBody = projectBody.extend({ database: z.string().max(30).optional() });
 /** Null follows the setting of the whole install. */
 const limitsBody = z.object({
   maxEventsPerDay: z.int().positive().max(1_000_000_000).nullable(),
@@ -105,6 +108,12 @@ const personView = (user: User) => ({
   isPending: user.passwordHash === null,
 });
 
+/** Before anything is created: the name has to be one of the settings. */
+export function requireDatabase({ databases }: ResolvedConfig, name: string): void {
+  if (databases.some((database) => database.name === name)) return;
+  throw new HttpError(400, 'unknown_database', `There is no database "${name}" in the settings`);
+}
+
 async function getUser({ config }: Call, id: string): Promise<User> {
   const user = await config.storage.getUser(id);
   if (!user) throw notFound();
@@ -117,10 +126,9 @@ export const settingsRoutes: Route[] = [
     'projects',
     async (call) => {
       requireOwner(call);
-      const project = await createProject(
-        call.config.storage,
-        await readBody(call.request, projectBody),
-      );
+      const body = await readBody(call.request, newProjectBody);
+      if (body.database !== undefined) requireDatabase(call.config, body.database);
+      const project = await createProject(call.config.storage, body);
       await audit(call, 'project.create', project.id, project.name);
       return json(project, 201);
     },

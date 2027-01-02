@@ -51,6 +51,7 @@
 <li><a href="../../guide/alerts/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20h4"/></svg>Alerts</a></li>
 <li><a href="../../guide/source-maps/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></svg>Readable stack traces</a></li>
 <li><a href="../../guide/privacy/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5c0 5 3 8 7 10 4-2 7-5 7-10V6zM9 12l2 2 4-4"/></svg>Privacy</a></li>
+<li><a href="../../guide/databases/"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01"/></svg>Choose a database</a></li>
 <li><a href="../../guide/capacity/" aria-current="page"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>Database size</a></li>
 </ul>
 <h2>Reference</h2>
@@ -67,9 +68,8 @@
 <p class="lead">How much room your errors need, on each Cloudflare plan.</p>
 <div class="meta">
 <a href="../../capacity.md">View as Markdown</a>
-<a href="https://github.com/pradyumna-dp/bugtrail/edit/main/docs/capacity.md">Edit on GitHub</a>
 </div>
-<details class="contents"><summary>On this page</summary><ul><li class="d2"><a href="#cloudflare-d1">Cloudflare D1</a></li><li class="d2"><a href="#settings">Settings</a></li></ul></details>
+<details class="contents"><summary>On this page</summary><ul><li class="d2"><a href="#cloudflare-d1">Cloudflare D1</a></li><li class="d2"><a href="#postgres-mysql-and-turso">Postgres, MySQL and Turso</a></li><li class="d2"><a href="#settings">Settings</a></li></ul></details>
 <div class="text">
 <p>Each event takes about 2 KB, with its share of the indexes. The space you need is:</p>
 <div class="code"><pre class="shiki shiki-themes github-light-high-contrast github-dark-default" style="--shiki-light:#010409;--shiki-dark:#f0f6fc;--shiki-light-bg:#ffffff;--shiki-dark-bg:#0d1117" tabindex="0"><code><span class="line"><span>events a day × days you keep them × 2 KB</span></span></code></pre><button type="button" class="copy" data-copy aria-label="Copy the code"></button></div>
@@ -131,6 +131,10 @@ Source maps need space on top, and so do backups your database provider keeps in
 and deleting one writes a few more, so a busy install reaches that before it runs out of space. See
 <a href="https://developers.cloudflare.com/d1/platform/limits/" class="outside">D1&#39;s limits</a> and
 <a href="https://developers.cloudflare.com/d1/platform/pricing/" class="outside">pricing</a>.</p>
+<h2 id="postgres-mysql-and-turso">Postgres, MySQL and Turso<a class="anchor" href="#postgres-mysql-and-turso" aria-label="Link to this section">#</a></h2>
+<p>You decide how much errors may take: <code>create-bugtrail</code> asks for a number of GB, and 1 GB is about 500,000 events. Choose
+less than your disk or plan holds. Postgres and MySQL keep the space of deleted errors for new ones, so their files can be
+somewhat bigger than what Bugtrail shows. <a href="../databases/">Choose a database</a></p>
 <h2 id="settings">Settings<a class="anchor" href="#settings" aria-label="Link to this section">#</a></h2>
 <p>In <code>bugtrail.config.ts</code>:</p>
 <div class="code"><pre class="shiki shiki-themes github-light-high-contrast github-dark-default" style="--shiki-light:#010409;--shiki-dark:#f0f6fc;--shiki-light-bg:#ffffff;--shiki-dark-bg:#0d1117" tabindex="0"><code><span class="line"><span style="--shiki-light:#702C00;--shiki-dark:#FFA657">limits</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">: {</span></span>
@@ -140,9 +144,9 @@ and deleting one writes a few more, so a busy install reaches that before it run
 <p>Your health page shows how full the database is. Real events can be larger or smaller than 2 KB, so check it after
 a few days and adjust.</p>
 </div>
-<nav class="steps" aria-label="More guides"><a href="../privacy/"><span>Previous</span><b>Privacy</b></a><a href="../command-line/"><span>Next</span><b>Command line</b></a></nav>
+<nav class="steps" aria-label="More guides"><a href="../databases/"><span>Previous</span><b>Choose a database</b></a><a href="../command-line/"><span>Next</span><b>Command line</b></a></nav>
 </article>
-<aside class="toc" aria-label="On this page"><b>On this page</b><ul><li class="d2"><a href="#cloudflare-d1">Cloudflare D1</a></li><li class="d2"><a href="#settings">Settings</a></li></ul></aside>
+<aside class="toc" aria-label="On this page"><b>On this page</b><ul><li class="d2"><a href="#cloudflare-d1">Cloudflare D1</a></li><li class="d2"><a href="#postgres-mysql-and-turso">Postgres, MySQL and Turso</a></li><li class="d2"><a href="#settings">Settings</a></li></ul></aside>
 </main>
 <footer>
 <p>Bugtrail is open source under the <a href="https://github.com/pradyumna-dp/bugtrail/blob/main/LICENSE">Apache 2.0 licence</a>. It is an independent project, and not part of Cloudflare or any other company named here.</p>

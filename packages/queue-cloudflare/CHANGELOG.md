@@ -1,5 +1,13 @@
 # bugtrail-queue-cloudflare
 
+## 0.4.0
+
+### Patch Changes
+
+- Updated dependencies [ac613a8]
+- Updated dependencies [8d2c36a]
+  - bugtrail-core@0.4.0
+
 ## 0.3.0
 
 ### Patch Changes

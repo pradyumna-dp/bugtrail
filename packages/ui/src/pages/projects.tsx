@@ -32,15 +32,19 @@ import {
 } from '../setup-guides';
 
 export function ProjectsPage() {
-  const { me, projects, reloadProjects } = useSession();
+  const { me, projects, databases, reloadProjects } = useSession();
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
+  const [database, setDatabase] = useState('');
   const { busy, error, run } = useAction();
 
   function create(event: FormEvent) {
     event.preventDefault();
     void run(async () => {
-      const project = await post<{ id: string }>('projects', { name });
+      const project = await post<{ id: string }>('projects', {
+        name,
+        ...(database && { database }),
+      });
       reloadProjects();
       navigate(href(['p', project.id, 'setup']));
     });
@@ -67,6 +71,18 @@ export function ProjectsPage() {
                 onChange={(event) => setName(event.target.value)}
               />
             </Field>
+            {databases.length > 0 && (
+              <Field label="Database" help="Holds its errors. This cannot be changed later.">
+                <Select
+                  value={database}
+                  onChange={(event) => setDatabase(event.target.value)}
+                  options={[
+                    { value: '', label: 'Main database' },
+                    ...databases.map((name) => ({ value: name, label: name })),
+                  ]}
+                />
+              </Field>
+            )}
             <Button type="submit" variant="primary" busy={busy}>
               Create
             </Button>
@@ -101,11 +117,13 @@ function ProjectCard({ project }: { project: Project }) {
         <div>
           <a href={href(['p', project.id, 'issues'])}>{project.name}</a>
           <p>
-            {project.activeIssues === 0
-              ? 'No active issues'
-              : project.activeIssues === 1
-                ? '1 active issue'
-                : `${formatNumber(project.activeIssues)} active issues`}
+            {project.isUnavailable
+              ? `Its database “${project.database}” does not answer`
+              : project.activeIssues === 0
+                ? 'No active issues'
+                : project.activeIssues === 1
+                  ? '1 active issue'
+                  : `${formatNumber(project.activeIssues)} active issues`}
           </p>
         </div>
         <Icon name="chevron-right" />

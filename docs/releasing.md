@@ -30,7 +30,7 @@ npm forgets this permission unless the workflow uses it within two days, so do t
 second release. Afterwards, choose "Require two-factor authentication and disallow tokens" in the publishing
 settings of each package.
 
-A new package, such as `bugtrail-mcp` in 0.2.0, has to go out once from your computer before the workflow can
+A new package, such as `bugtrail-storage-sqlite` in 0.4.0, has to go out once from your computer before the workflow can
 publish it. After the version is merged, and before step 2 below:
 
 ```sh
@@ -39,8 +39,10 @@ git pull
 pnpm install
 pnpm build
 npm login
-pnpm --filter bugtrail-mcp publish
-npm trust github bugtrail-mcp --repo pradyumna-dp/bugtrail --file release.yml --allow-stage-publish
+pnpm --filter bugtrail-storage-sqlite --filter bugtrail-storage-postgres --filter bugtrail-storage-mysql publish
+npm trust github bugtrail-storage-sqlite --repo pradyumna-dp/bugtrail --file release.yml --allow-stage-publish
+npm trust github bugtrail-storage-postgres --repo pradyumna-dp/bugtrail --file release.yml --allow-stage-publish
+npm trust github bugtrail-storage-mysql --repo pradyumna-dp/bugtrail --file release.yml --allow-stage-publish
 ```
 
 ## Android

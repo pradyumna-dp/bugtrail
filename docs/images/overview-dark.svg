@@ -96,15 +96,18 @@ text{font:500 15px ui-sans-serif,-apple-system,"Segoe UI",Helvetica,Arial,sans-s
 <rect class="now" x="532.5" y="504.5" width="205" height="42" rx="11"/>
 <circle class="now-dot" cx="551" cy="525" r="4"/>
 <text class="ink" x="565" y="530">Cloudflare D1</text>
-<rect class="soon" x="747.5" y="504.5" width="205" height="42" rx="11"/>
-<circle class="soon-dot" cx="766" cy="525" r="4"/>
-<text class="muted" x="780" y="530">Postgres</text>
-<rect class="soon" x="532.5" y="556.5" width="205" height="42" rx="11"/>
-<circle class="soon-dot" cx="551" cy="577" r="4"/>
-<text class="muted" x="565" y="582">SQLite</text>
-<rect class="soon" x="747.5" y="556.5" width="205" height="42" rx="11"/>
-<circle class="soon-dot" cx="766" cy="577" r="4"/>
-<text class="muted" x="780" y="582">ClickHouse</text>
+<rect class="now" x="747.5" y="504.5" width="205" height="42" rx="11"/>
+<circle class="now-dot" cx="766" cy="525" r="4"/>
+<text class="ink" x="780" y="530">Postgres</text>
+<rect class="now" x="532.5" y="556.5" width="113" height="42" rx="11"/>
+<circle class="now-dot" cx="551" cy="577" r="4"/>
+<text class="ink" x="565" y="582">MySQL</text>
+<rect class="now" x="655.5" y="556.5" width="123" height="42" rx="11"/>
+<circle class="now-dot" cx="674" cy="577" r="4"/>
+<text class="ink" x="688" y="582">SQLite</text>
+<rect class="soon" x="788.5" y="556.5" width="164" height="42" rx="11"/>
+<circle class="soon-dot" cx="807" cy="577" r="4"/>
+<text class="muted" x="821" y="582">ClickHouse</text>
 <circle class="now-dot" cx="390" cy="643" r="4"/><text class="muted aside" x="402" y="648">Works today</text>
 <circle class="soon-dot" cx="516" cy="643" r="4"/><text class="muted aside" x="528" y="648">Coming soon</text>
 </svg>

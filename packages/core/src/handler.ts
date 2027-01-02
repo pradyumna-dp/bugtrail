@@ -3,6 +3,7 @@ import { alertRoutes } from './alert-api.js';
 import { authenticate } from './auth.js';
 import { createAuthApi } from './auth-api.js';
 import { type BugtrailConfig, type ResolvedConfig, resolveConfig } from './config.js';
+import { DatabaseUnavailableError, patiently } from './databases.js';
 import { errorResponse, HttpError, json } from './http.js';
 import { createPipeline, INGEST_CORS, ingestPreflight } from './ingest.js';
 import { insightRoutes } from './insight-api.js';
@@ -96,7 +97,9 @@ export function createBugtrail(input: BugtrailConfig): Bugtrail {
         const failure =
           error instanceof SchemaOutdatedError
             ? new HttpError(503, 'schema_outdated', error.message)
-            : new HttpError(500, 'internal_error', 'Something went wrong; see the server log');
+            : error instanceof DatabaseUnavailableError
+              ? new HttpError(503, 'database_unavailable', error.message)
+              : new HttpError(500, 'internal_error', 'Something went wrong; see the server log');
         return errorResponse(failure, cors);
       }
     },
@@ -111,8 +114,14 @@ function routePath(request: Request, { basePath }: ResolvedConfig): string | nul
 async function route(request: Request, path: string, config: ResolvedConfig): Promise<Response> {
   if (path === '/healthz') {
     // Read something real, so a database that went away after startup is noticed.
-    await config.storage.checkSchema();
-    return json({ status: 'ok' });
+    const [main, ...extra] = config.databases;
+    await main.storage.checkSchema();
+    const checks = await Promise.allSettled(
+      extra.map(({ name, storage }) => patiently(name ?? '', storage.checkSchema())),
+    );
+    const unavailable = checks.filter(({ status }) => status === 'rejected').length;
+    // Still "ok", because the other projects work. How many are away is no secret; their names are.
+    return json({ status: 'ok', ...(unavailable > 0 && { unavailableDatabases: unavailable }) });
   }
   if (path.startsWith(API)) {
     const { handler, params } = match(ROUTES, request.method, path.slice(API.length));

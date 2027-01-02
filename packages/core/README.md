@@ -35,7 +35,14 @@ const bugtrail = createBugtrail({ storage, basePath: '/bugtrail' });
 const response = await bugtrail.fetch(request, { waitUntil });
 ```
 
-It uses no Node-only APIs. For storage, take [bugtrail-storage-d1](https://www.npmjs.com/package/bugtrail-storage-d1).
+It uses no Node-only APIs. For storage, take the package of your database:
+
+| Database             | Package                                                                              |
+| -------------------- | ------------------------------------------------------------------------------------ |
+| Cloudflare D1        | [bugtrail-storage-d1](https://www.npmjs.com/package/bugtrail-storage-d1)             |
+| Postgres             | [bugtrail-storage-postgres](https://www.npmjs.com/package/bugtrail-storage-postgres) |
+| MySQL                | [bugtrail-storage-mysql](https://www.npmjs.com/package/bugtrail-storage-mysql)       |
+| A SQLite file, Turso | [bugtrail-storage-sqlite](https://www.npmjs.com/package/bugtrail-storage-sqlite)     |
 
 ## What it does
 
@@ -134,13 +141,17 @@ projects and ingest keys. It deletes nothing. See [bugtrail-mcp](https://www.npm
 `limits.maxDatabaseBytes`. The default is 500 MB, which is what D1 holds on Cloudflare's free plan; on the paid plan,
 set it to `10_000_000_000`.
 
-**When the database is nearly full**: `limits.whenFull` says what happens at 90% of that maximum.
+**More than one database**: `databases: { shop: { storage, maxDatabaseBytes, whenFull } }` adds others, by name, next to
+`storage`. What you leave out of the last two follows `limits`. A project is created in one of them and stays there. See [the guide](https://github.com/pradyumna-dp/bugtrail/blob/main/docs/databases.md).
 
-| `whenFull`        | What happens                                                                            |
-| ----------------- | --------------------------------------------------------------------------------------- |
-| `'delete-oldest'` | The cleanup deletes the oldest events of all projects. Issues, counts and history stay. |
-| `'refuse'`        | New events get status 429 with the code `storage_full`, and are counted as dropped.     |
-| not set           | Nothing is deleted or refused. The health page asks you to choose.                      |
+**When the database is nearly full**: `limits.whenFull` says what happens at 90% of that maximum. With more than one database, this
+only affects the projects in the full one.
+
+| `whenFull`        | What happens                                                                                             |
+| ----------------- | -------------------------------------------------------------------------------------------------------- |
+| `'delete-oldest'` | The cleanup deletes the oldest events in that database, of any project. Issues, counts and history stay. |
+| `'refuse'`        | New events get status 429 with the code `storage_full`, and are counted as dropped.                      |
+| not set           | Nothing is deleted or refused. The health page asks you to choose.                                       |
 
 Deleting happens when the cleanup runs, so the database can pass 90% between runs. Source maps take room too, but
 are never deleted for space: if they alone fill the database, `delete-oldest` deletes every event. The
