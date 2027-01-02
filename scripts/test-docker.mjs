@@ -43,9 +43,8 @@ const blocks = (heading) =>
       .matchAll(/```\w+\n([\s\S]*?)```/g),
   ].map(([, code]) => code);
 
-/** Sends an error and reads it back. */
-async function follow(url, { project, ingestKey, readKey }, count) {
-  const sent = await fetch(`${url}/api/v1/events`, {
+const send = (url, { ingestKey }) =>
+  fetch(`${url}/api/v1/events`, {
     method: 'POST',
     headers: { 'x-bugtrail-key': ingestKey },
     body: JSON.stringify({
@@ -59,7 +58,11 @@ async function follow(url, { project, ingestKey, readKey }, count) {
       ],
     }),
   });
-  assert.equal(sent.status, 202);
+
+/** Sends an error and reads it back. */
+async function follow(url, made, count) {
+  const { project, readKey } = made;
+  assert.equal((await send(url, made)).status, 202);
   await until(`${count} stored`, async () => {
     const response = await fetch(`${url}/api/v1/projects/${project.id}/issues`, {
       headers: { authorization: `Bearer ${readKey}` },
@@ -103,12 +106,20 @@ async function compose() {
     assert.match(own, /issuer internal/);
     writeFileSync(join(project, 'Caddyfile'), own);
     writeFileSync(join(project, 'compose.override.yaml'), override);
+    // Port 443 is taken on the computers of GitHub.
+    writeFileSync(path, readFileSync(path, 'utf8').replace('"443:443"', '"18443:443"'));
     const settings = blocks('## With Docker')[1].replaceAll('errors.example.com', ip);
     appendFileSync(join(project, '.env'), `\n${settings}`);
     docker('up', '-d', '--wait', '--wait-timeout', '120');
     process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
-    await until('HTTPS', async () => (await fetch(`https://${ip}/healthz`)).ok);
-    await follow(`https://${ip}`, made, 3);
+    await until('HTTPS', async () => (await fetch(`https://${ip}:18443/healthz`)).ok);
+    await follow(`https://${ip}:18443`, made, 3);
+    step('stop the database: errors are not accepted, so that the SDK sends them again');
+    docker('stop', 'database');
+    assert.equal((await send(url, made)).status, 503);
+    assert.equal((await fetch(`${url}/healthz`)).status, 503);
+    docker('start', 'database');
+    await until('the database', async () => (await fetch(`${url}/healthz`)).ok);
     step('make a backup, and go back to it');
     const [backup, restore] = blocks('### Back up and upgrade');
     run('sh', ['-ec', backup], { cwd: project });

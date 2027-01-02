@@ -321,6 +321,8 @@ errors wait in the queue until the next request.</p>
 keeps answers fast, and a failed try is repeated for about a day. Nothing needs to be set up.</p>
 <p>After that day an error is set aside for 14 days. To try those again, run this in the database:</p>
 <div class="code"><pre class="shiki shiki-themes github-light-high-contrast github-dark-default" style="--shiki-light:#010409;--shiki-dark:#f0f6fc;--shiki-light-bg:#ffffff;--shiki-dark-bg:#0d1117" tabindex="0"><code><span class="line"><span>UPDATE bugtrail.queue_jobs SET gave_up = false, attempts = 0, due_at = 0 WHERE gave_up;</span></span></code></pre><button type="button" class="copy" data-copy aria-label="Copy the code"></button></div>
+<p>While the whole database is away, the queue is too. The server then answers 503, and the SDK in your app tries again for some
+seconds. What it has to give up on is counted, and shown on the health page.</p>
 <p>With the other databases, errors are stored right away, and one that fails is lost.</p>
 <h2 id="is-it-well">Is it well?<a class="anchor" href="#is-it-well" aria-label="Link to this section">#</a></h2>
 <ul>

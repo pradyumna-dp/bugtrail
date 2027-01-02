@@ -263,6 +263,9 @@ After that day an error is set aside for 14 days. To try those again, run this i
 UPDATE bugtrail.queue_jobs SET gave_up = false, attempts = 0, due_at = 0 WHERE gave_up;
 ```
 
+While the whole database is away, the queue is too. The server then answers 503, and the SDK in your app tries again for some
+seconds. What it has to give up on is counted, and shown on the health page.
+
 With the other databases, errors are stored right away, and one that fails is lost.
 
 ## Is it well?
