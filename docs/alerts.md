@@ -5,6 +5,8 @@ known error send nothing. Set it up for each project under **Settings > Alerts**
 
 ## Where alerts can go
 
+<!-- logos -->
+
 | Choose               | For                                                                                                | What you need                                                                                            |
 | -------------------- | -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | **Slack and others** | Slack, and tools that take Slack's webhook format, such as Mattermost and Zulip (both open source) | An incoming webhook address                                                                              |
