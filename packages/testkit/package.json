@@ -1,6 +1,6 @@
 {
   "name": "bugtrail-testkit",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Shared contract tests for Bugtrail adapters",
   "keywords": [
     "bugtrail",

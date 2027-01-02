@@ -1,7 +1,30 @@
+import { LOGOS } from './logos.mjs';
 import { ICONS, markdownUrl, SECTIONS } from './pages.mjs';
 
+/** A logo in its own colours, or in the colour of the text around it. */
+export const logo = (key, size = 20, isPlain = false) => {
+  const { light, dark, path } = LOGOS[key];
+  const colours = isPlain ? ' plain' : `" style="--light:${light};--dark:${dark}`;
+  return `<svg class="logo${colours}" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
+};
+
+const keysByName = new Map(
+  Object.entries(LOGOS).flatMap(([key, { names }]) => names.map((name) => [name, key])),
+);
+/** What the guides name that has no logo of its own. */
+const DRAWN = { 'Your app': 'code', Email: 'mail', Webhook: 'zap' };
+
+/** The logo of what the guides call by this name, or nothing. */
+export const logoOf = (name, size) =>
+  keysByName.has(name) ? logo(keysByName.get(name), size) : undefined;
+export const pictureOf = (name, size) =>
+  logoOf(name, size) ?? (DRAWN[name] ? icon(DRAWN[name], size) : undefined);
+
+/** One of the site's own icons, or a logo by its key. */
 export const icon = (name, size = 18) =>
-  `<svg class="icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
+  LOGOS[name]
+    ? logo(name, size, true)
+    : `<svg class="icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
 
 const TITLE = 'Bugtrail';
 const ABOUT =
@@ -97,7 +120,7 @@ ${menu(isMissing ? 'none' : page?.slug, root)}
 <div class="page">
 ${isMissing ? missing(root) : page ? guide(options) : body}
 <footer>
-<p>Bugtrail is open source under the <a href="${repo}/blob/main/LICENSE">Apache 2.0 licence</a>. It is an independent project, and not part of Cloudflare or any other company named here.</p>
+<p>Bugtrail is open source under the <a href="${repo}/blob/main/LICENSE">Apache 2.0 licence</a>. It is an independent project, and not part of Cloudflare or any other company named here. Their names and logos belong to them.</p>
 <p><a href="${repo}">Source code</a><a href="${repo}/issues">Report a problem</a><a href="${repo}/blob/main/SECURITY.md">Security</a><a href="${root}guide/privacy/">Privacy</a></p>
 </footer>
 </div>

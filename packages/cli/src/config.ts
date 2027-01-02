@@ -1,8 +1,10 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { parseEnv } from 'node:util';
-import { unstable_readConfig } from 'wrangler';
+import { AddressError, type DatabaseSetting, databaseSettings } from 'bugtrail-runtime-node';
+import type { unstable_readConfig } from 'wrangler';
 import { CliError } from './error.js';
+import { loadWrangler } from './load-wrangler.js';
 
 /** The ID in a new project's wrangler.toml, until deploy creates the real database. */
 export const PLACEHOLDER_ID = '00000000-0000-0000-0000-000000000000';
@@ -22,6 +24,8 @@ export type Database = {
   /** Postgres or MySQL: the address says which. */
   | { kind: 'server'; binding: string; id: string }
   | { kind: 'turso' }
+  /** Of a server of your own, which reads the address from its environment. */
+  | { kind: 'address'; setting: DatabaseSetting }
 );
 
 /** In wrangler.toml, for a database that needs no binding. */
@@ -38,6 +42,8 @@ export interface ProjectConfig {
   others: Map<string, Database>;
   /** Whether "init" added Bugtrail to an app's own Worker, so that the app decides how to deploy. */
   isMounted: boolean;
+  /** Whether Bugtrail runs on a server here, and not on Cloudflare. */
+  isServer: boolean;
   /** Every queue the Worker uses, dead-letter queues included. */
   queues: string[];
 }
@@ -46,9 +52,15 @@ export function readProject(cwd: string): ProjectConfig {
   const path = ['wrangler.toml', 'wrangler.jsonc', 'wrangler.json']
     .map((file) => join(cwd, file))
     .find((file) => existsSync(file));
-  if (!path) throw new CliError('No wrangler.toml here. Run this in your Bugtrail project folder.');
+  if (!path) {
+    const server = readServer(cwd);
+    if (server) return server;
+    throw new CliError(
+      'No wrangler.toml here, and no BUGTRAIL_DATABASE_URL. Run this in your Bugtrail project folder.',
+    );
+  }
 
-  const config = unstable_readConfig({ config: path });
+  const config = loadWrangler().unstable_readConfig({ config: path });
   const database = findDatabase(config, path);
   const isMounted =
     ('binding' in database && database.binding === MOUNTED_BINDING) ||
@@ -67,7 +79,44 @@ export function readProject(cwd: string): ProjectConfig {
     database,
     others: findOthers(config, path, isMounted ? MOUNTED_BINDING : 'DB'),
     isMounted,
+    isServer: false,
     queues: [...new Set(queues)],
+  };
+}
+
+/** The environment of a server, with what the file .env adds to it. */
+export function serverEnv(cwd: string): Record<string, string | undefined> {
+  const path = join(cwd, '.env');
+  return { ...(existsSync(path) && parseEnv(readFileSync(path, 'utf8'))), ...process.env };
+}
+
+function readServer(cwd: string): ProjectConfig | undefined {
+  let settings: DatabaseSetting[];
+  try {
+    settings = databaseSettings(serverEnv(cwd));
+  } catch (error) {
+    throw error instanceof AddressError ? new CliError(error.message) : error;
+  }
+  const all = settings.map((setting): [string | null, Database] => [
+    setting.name,
+    {
+      kind: 'address',
+      suffix: setting.name === null ? '' : `_${setting.name.toUpperCase()}`,
+      setting,
+    },
+  ]);
+  const [main, ...others] = all;
+  if (!main || main[0] !== null) return undefined;
+  return {
+    path: join(cwd, '.env'),
+    name: 'bugtrail',
+    accountId: undefined,
+    compatibilityDate: undefined,
+    database: main[1],
+    others: new Map(others.map(([name, database]) => [name ?? '', database])),
+    isMounted: false,
+    isServer: true,
+    queues: [],
   };
 }
 

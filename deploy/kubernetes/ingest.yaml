@@ -1,0 +1,58 @@
+# Answers apps and people: takes errors in, and serves the API and the dashboard.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bugtrail-ingest
+  labels: { app.kubernetes.io/name: bugtrail, app.kubernetes.io/component: ingest }
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app.kubernetes.io/name: bugtrail, app.kubernetes.io/component: ingest }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: bugtrail, app.kubernetes.io/component: ingest }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile: { type: RuntimeDefault }
+      terminationGracePeriodSeconds: 30
+      initContainers:
+        # Adds what a new version needs to the database. Several at once wait for each other.
+        - name: migrate
+          image: ghcr.io/pradyumna-dp/bugtrail
+          command: [bugtrail, migrate]
+          envFrom:
+            - configMapRef: { name: bugtrail }
+            - secretRef: { name: bugtrail }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+      containers:
+        - name: bugtrail
+          image: ghcr.io/pradyumna-dp/bugtrail
+          envFrom:
+            - configMapRef: { name: bugtrail }
+            - secretRef: { name: bugtrail }
+          env:
+            - { name: BUGTRAIL_ROLE, value: ingest }
+          ports:
+            - { name: http, containerPort: 8080 }
+          # Starting it again would not bring back a lost database, so this only asks the process.
+          livenessProbe:
+            httpGet: { path: /livez, port: http }
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 384Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          lifecycle:
+            # Time for the service to stop sending requests here.
+            preStop: { sleep: { seconds: 5 } }

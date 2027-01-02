@@ -90,19 +90,22 @@ export function createPipeline(config: ResolvedConfig): Pipeline {
   /** An alert that fails must not make the queue store the event again. */
   const notify = (alert: AlertRequest) => alerts.notify(alert).catch(onError);
 
-  /** One failure does not stop the rest. */
-  async function processInline(jobs: EventJob[]): Promise<void> {
+  /** One failure does not stop the rest. Returns how many failed, and the alerts to send. */
+  async function store(jobs: EventJob[]) {
     const waiting: AlertRequest[] = [];
+    let failed = 0;
     for (const job of jobs) {
       try {
         const alert = await process(job);
         if (alert) waiting.push(alert);
       } catch (error) {
+        failed += 1;
         onError(error);
       }
     }
-    await Promise.all(waiting.map(notify));
+    return { failed, waiting };
   }
+  const notifyAll = (waiting: AlertRequest[]) => Promise.all(waiting.map(notify));
 
   async function ingest(request: Request, context: HandlerContext): Promise<Response> {
     const key = await authenticate(findKey, request.headers.get(INGEST_KEY_HEADER), 'ingest');
@@ -170,7 +173,17 @@ export function createPipeline(config: ResolvedConfig): Pipeline {
       }
     }
     if (sampled > 0) await inBackground(countSampled(projectId, sampled));
-    if (jobs.length > 0 && !(await enqueue(jobs))) await inBackground(processInline(jobs));
+    if (jobs.length > 0 && !queue) {
+      await inBackground(store(jobs).then(({ waiting }) => notifyAll(waiting)));
+    } else if (jobs.length > 0 && !(await enqueue(jobs))) {
+      // The queue can be in the database that is away. So only accept what is stored: on a 503 the SDK
+      // sends the batch again, and events that are stored already do not count twice.
+      const { failed, waiting } = await store(jobs);
+      await inBackground(notifyAll(waiting));
+      if (failed > 0) {
+        throw new HttpError(503, 'not_stored', 'Could not store the events; send them again');
+      }
+    }
 
     const platform = events[0]?.event.platform;
     if (dropped && platform) {
@@ -209,7 +222,7 @@ export function createPipeline(config: ResolvedConfig): Pipeline {
       : scrubbed;
   }
 
-  /** Returns false when the jobs should be processed inline instead. */
+  /** Returns false when the queue did not take the jobs. */
   async function enqueue(jobs: EventJob[]): Promise<boolean> {
     if (!queue) return false;
     try {

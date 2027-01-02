@@ -1,0 +1,58 @@
+name: Release Docker
+
+# Publishes the image for the version in the repository, to GitHub's registry and to Docker Hub. Run it after the npm packages are out.
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release-docker
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && github.repository == 'pradyumna-dp/bugtrail'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Holds DOCKERHUB_USERNAME and DOCKERHUB_TOKEN. See docs/releasing.md.
+    environment: docker-hub
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Log in
+        env:
+          GITHUB_REGISTRY_TOKEN: ${{ github.token }}
+          DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          if [ -z "$DOCKERHUB_USERNAME" ] || [ -z "$DOCKERHUB_TOKEN" ]; then
+            echo "::error::Add DOCKERHUB_USERNAME and DOCKERHUB_TOKEN to the environment docker-hub first"; exit 1
+          fi
+          echo "$GITHUB_REGISTRY_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          echo "$DOCKERHUB_TOKEN" | docker login docker.io --username "$DOCKERHUB_USERNAME" --password-stdin
+      # After a failure halfway, a second run publishes only what is missing.
+      - name: Find out where this version is missing
+        env:
+          DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
+        run: |
+          version=$(node -p "require('./packages/core/package.json').version")
+          tags=""
+          for image in ghcr.io/pradyumna-dp/bugtrail "docker.io/$DOCKERHUB_USERNAME/bugtrail"; do
+            if docker buildx imagetools inspect "$image:$version" > /dev/null 2>&1; then
+              echo "$image:$version is published already"
+            else
+              tags="$tags --tag $image:$version --tag $image:latest"
+            fi
+          done
+          if [ -z "$tags" ]; then echo "::error::$version is published everywhere already"; exit 1; fi
+          echo "TAGS=$tags" >> "$GITHUB_ENV"
+      - name: Build for Intel and ARM, and publish
+        run: |
+          docker buildx create --use
+          # shellcheck disable=SC2086 # $TAGS is a list of options.
+          docker buildx build --file docker/Dockerfile --platform linux/amd64,linux/arm64 \
+            $TAGS --provenance=true --sbom=true --push .

@@ -258,6 +258,39 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@22.20.8)(happy-dom@21.0.4)(vite@8.4.6(@types/node@22.20.8)(esbuild@0.28.2)(yaml@2.9.1))
 
+  docker:
+    dependencies:
+      bugtrail-cli:
+        specifier: workspace:*
+        version: link:../packages/cli
+      bugtrail-core:
+        specifier: workspace:*
+        version: link:../packages/core
+      bugtrail-queue-postgres:
+        specifier: workspace:*
+        version: link:../packages/queue-postgres
+      bugtrail-runtime-node:
+        specifier: workspace:*
+        version: link:../packages/runtime-node
+      bugtrail-storage-mysql:
+        specifier: workspace:*
+        version: link:../packages/storage-mysql
+      bugtrail-storage-postgres:
+        specifier: workspace:*
+        version: link:../packages/storage-postgres
+      bugtrail-storage-sqlite:
+        specifier: workspace:*
+        version: link:../packages/storage-sqlite
+      bugtrail-ui:
+        specifier: workspace:*
+        version: link:../packages/ui
+      mysql2:
+        specifier: ^3.27.0
+        version: 3.27.0(@types/node@22.20.8)
+      pg:
+        specifier: ^8.23.1
+        version: 8.23.1
+
   examples/node:
     dependencies:
       bugtrail-sdk-node:
@@ -361,6 +394,9 @@ importers:
       bugtrail-core:
         specifier: workspace:*
         version: link:../core
+      bugtrail-runtime-node:
+        specifier: workspace:*
+        version: link:../runtime-node
       bugtrail-storage-d1:
         specifier: workspace:*
         version: link:../storage-d1
@@ -451,6 +487,68 @@ importers:
       bugtrail-testkit:
         specifier: workspace:*
         version: link:../testkit
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@22.20.8)(happy-dom@21.0.4)(vite@8.4.6(@types/node@22.20.8)(esbuild@0.28.2)(yaml@2.9.1))
+
+  packages/queue-postgres:
+    dependencies:
+      bugtrail-core:
+        specifier: workspace:*
+        version: link:../core
+      bugtrail-storage-postgres:
+        specifier: workspace:*
+        version: link:../storage-postgres
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 22.20.8
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
+      bugtrail-testkit:
+        specifier: workspace:*
+        version: link:../testkit
+      pg:
+        specifier: ^8.23.1
+        version: 8.23.1
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@22.20.8)(happy-dom@21.0.4)(vite@8.4.6(@types/node@22.20.8)(esbuild@0.28.2)(yaml@2.9.1))
+
+  packages/runtime-node:
+    dependencies:
+      bugtrail-core:
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 22.20.8
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
+      bugtrail-queue-postgres:
+        specifier: workspace:*
+        version: link:../queue-postgres
+      bugtrail-storage-mysql:
+        specifier: workspace:*
+        version: link:../storage-mysql
+      bugtrail-storage-postgres:
+        specifier: workspace:*
+        version: link:../storage-postgres
+      bugtrail-storage-sqlite:
+        specifier: workspace:*
+        version: link:../storage-sqlite
+      bugtrail-ui:
+        specifier: workspace:*
+        version: link:../ui
+      mysql2:
+        specifier: ^3.27.0
+        version: 3.27.0(@types/node@22.20.8)
+      pg:
+        specifier: ^8.23.1
+        version: 8.23.1
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@22.20.8)(happy-dom@21.0.4)(vite@8.4.6(@types/node@22.20.8)(esbuild@0.28.2)(yaml@2.9.1))

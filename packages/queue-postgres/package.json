@@ -1,0 +1,45 @@
+{
+  "name": "bugtrail-queue-postgres",
+  "version": "0.5.0",
+  "description": "Queues Bugtrail events in its Postgres database",
+  "keywords": [
+    "bugtrail",
+    "error-tracking",
+    "error-monitoring",
+    "postgres",
+    "queue"
+  ],
+  "homepage": "https://github.com/pradyumna-dp/bugtrail/tree/main/packages/queue-postgres#readme",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pradyumna-dp/bugtrail.git",
+    "directory": "packages/queue-postgres"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "bugtrail-core": "workspace:*",
+    "bugtrail-storage-postgres": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/pg": "^8.23.1",
+    "bugtrail-testkit": "workspace:*",
+    "pg": "^8.23.1",
+    "vitest": "catalog:"
+  }
+}

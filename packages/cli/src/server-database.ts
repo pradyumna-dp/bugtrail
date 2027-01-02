@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import type { ConnectionOptions } from 'mysql2/promise';
+import { type Engine, mysqlOptions, postgresOptions } from 'bugtrail-runtime-node';
 import { type ProjectConfig, readSetting } from './config.js';
 import type { OpenDatabase } from './database.js';
 import { CliError } from './error.js';
@@ -65,14 +65,7 @@ async function openPostgres(project: ProjectConfig, address: ServerAddress) {
     load<typeof import('bugtrail-storage-postgres')>(project, 'bugtrail-storage-postgres', address),
     load<typeof import('pg')>(project, 'pg', address),
   ]);
-  const { url, isLocal } = address;
-  // Without this, the password could go over the internet in the open. The address can decide otherwise.
-  const ssl = isLocal || url.searchParams.has('sslmode') ? {} : { ssl: true };
-  // These check the certificate today, and say with a long warning that they will not one day.
-  if (/^(prefer|require|verify-ca)$/.test(url.searchParams.get('sslmode') ?? '')) {
-    url.searchParams.set('sslmode', 'verify-full');
-  }
-  const pool = new pg.Pool({ connectionString: url.href, max: 5, ...ssl });
+  const pool = new pg.Pool({ ...postgresOptions(address), max: 5 });
   const db = postgresDatabase(pool);
   await reach(
     address,
@@ -87,15 +80,7 @@ async function openMysql(project: ProjectConfig, address: ServerAddress) {
     load<typeof import('bugtrail-storage-mysql')>(project, 'bugtrail-storage-mysql', address),
     load<typeof import('mysql2/promise')>(project, 'mysql2/promise', address),
   ]);
-  const { url, isLocal } = address;
-  const options: ConnectionOptions = url.searchParams.has('ssl')
-    ? {}
-    : isLocal
-      ? // Safe on this computer, where nobody is in between to pretend to be the server.
-        { allowPublicKeyRetrieval: true }
-      : // Amazon signs the certificates of its databases itself, and mysql2 knows those.
-        { ssl: url.hostname.endsWith('.rds.amazonaws.com') ? 'Amazon RDS' : {} };
-  const pool = mysql.createPool({ uri: url.href, connectionLimit: 5, ...options });
+  const pool = mysql.createPool({ ...mysqlOptions(address), connectionLimit: 5 });
   const db = mysqlDatabase(pool);
   await reach(
     address,
@@ -106,8 +91,8 @@ async function openMysql(project: ProjectConfig, address: ServerAddress) {
 }
 
 /** Fails here, with what to look at, and not somewhere inside a command. */
-async function reach(
-  { engine, shown }: ServerAddress,
+export async function reach(
+  { engine, shown }: { engine: Engine; shown: string },
   ask: () => Promise<unknown>,
   close: () => Promise<void>,
 ): Promise<void> {

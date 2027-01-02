@@ -1,6 +1,18 @@
 import { DATABASES, type DatabaseName } from './databases.js';
+import { SERVER_DATABASES, type ServerDatabase } from './server.js';
 
 export type Ask = (question: string) => Promise<string>;
+
+const PLACE = `
+Where should Bugtrail run?
+  1) Cloudflare   Nothing to look after, and free to begin with. The usual choice.
+  2) Docker       On a server of your own, with its own database.
+  3) Node.js      On a server of your own, without Docker.`;
+
+const SERVER_NAMES: ServerDatabase[] = ['sqlite', 'postgres', 'mysql', 'turso'];
+const SERVER_WHERE = `
+Where should errors be stored?
+${SERVER_NAMES.map((name, i) => `  ${i + 1}) ${SERVER_DATABASES[name].about}`).join('\n')}`;
 
 const NAMES: DatabaseName[] = ['d1', 'postgres', 'mysql', 'turso'];
 const WHERE = `
@@ -46,7 +58,19 @@ export async function askForChoices(args: string[], ask: Ask): Promise<string[]>
   };
 
   const flags: string[] = [];
+  let place = given('--on') ? givenValue('--on') : undefined;
+  // These say it already: a database or a plan on Cloudflare was the only choice for long.
+  if (!place && !['--database', '--plan', '--queue'].some(given)) {
+    place = await choose(PLACE, ['cloudflare', 'docker', 'node']);
+    flags.push('--on', place);
+  }
+  const isServer = place === 'docker' || place === 'node';
   let database = given('--database') ? givenValue('--database') : undefined;
+  if (place === 'docker') database = 'postgres';
+  if (place === 'node' && !database) {
+    database = await choose(SERVER_WHERE, SERVER_NAMES);
+    flags.push('--database', database);
+  }
   // Whoever names a Cloudflare plan means D1.
   if (!database && !given('--plan')) {
     database = await choose(WHERE, NAMES);
@@ -55,7 +79,7 @@ export async function askForChoices(args: string[], ask: Ask): Promise<string[]>
   if (database === undefined || database === 'd1') {
     if (!given('--plan')) flags.push('--plan', await choose(PLAN, ['free', 'paid']));
   } else if (!given('--size')) {
-    let question = `${database === 'turso' ? '' : HYPERDRIVE}${SIZE}\nGB [1]: `;
+    let question = `${isServer || database === 'turso' ? '' : HYPERDRIVE}${SIZE}\nGB [1]: `;
     for (;;) {
       const answer = (await ask(question)).trim().replace(',', '.') || '1';
       if (/^\d+(\.\d+)?$/.test(answer) && Number(answer) >= 0.05) {

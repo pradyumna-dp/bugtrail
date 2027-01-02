@@ -1,6 +1,6 @@
 # Bugtrail
 
-> Open-source error tracking that runs in your own Cloudflare account. Web, React, Node.js, Cloudflare Workers and Android apps send their errors to it, and it groups them into issues.
+> Open-source error tracking that runs on your own Cloudflare account or your own server. Web, React, Node.js, Cloudflare Workers and Android apps send their errors to it, and it groups them into issues.
 
 ## For coding agents
 
@@ -9,8 +9,9 @@
 
 ## Get started
 
-- [Get started](https://pradyumna-dp.github.io/bugtrail/start.md): From nothing to your first error, on your own Cloudflare account.
+- [Get started](https://pradyumna-dp.github.io/bugtrail/start.md): From nothing to your first error, on Cloudflare or your own server.
 - [Coding agents](https://pradyumna-dp.github.io/bugtrail/coding-agents.md): Set up from one prompt, and let an agent read and fix your errors.
+- [Your own server](https://pradyumna-dp.github.io/bugtrail/server.md): With Docker, Kubernetes or Node.js, without Cloudflare.
 
 ## Connect your app
 
@@ -25,8 +26,8 @@
 - [Alerts](https://pradyumna-dp.github.io/bugtrail/alerts.md): Hear about new errors in chat, on your phone or by email.
 - [Readable stack traces](https://pradyumna-dp.github.io/bugtrail/source-maps.md): See your own files and lines instead of minified ones.
 - [Privacy](https://pradyumna-dp.github.io/bugtrail/privacy.md): What is stored about people, and how to keep less of it.
-- [Choose a database](https://pradyumna-dp.github.io/bugtrail/databases.md): D1, Postgres, MySQL or Turso, and how to set each one up.
-- [Database size](https://pradyumna-dp.github.io/bugtrail/capacity.md): How much room your errors need, on each Cloudflare plan.
+- [Choose a database](https://pradyumna-dp.github.io/bugtrail/databases.md): D1, Postgres, MySQL, SQLite or Turso, and how to set each one up.
+- [Database size](https://pradyumna-dp.github.io/bugtrail/capacity.md): How much room your errors need, in each kind of database.
 
 ## Reference
 

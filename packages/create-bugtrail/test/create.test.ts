@@ -73,6 +73,8 @@ it('asks only for what the flags left out', async () => {
     ['--plan', 'paid'],
   );
   expect(await askForChoices(['my-errors'], async () => '')).toEqual([
+    '--on',
+    'cloudflare',
     '--database',
     'd1',
     '--plan',

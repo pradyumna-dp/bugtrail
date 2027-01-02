@@ -3,6 +3,7 @@ import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { DATABASES, isDatabase } from './databases.js';
+import { isServerDatabase, SERVER_DATABASES, serverSettings } from './server.js';
 
 /** A problem the person running the command can fix. */
 export class CreateError extends Error {}
@@ -10,14 +11,18 @@ export class CreateError extends Error {}
 /** What D1 holds on each of Cloudflare's plans, in bytes. */
 const PLANS: Record<string, string> = { free: '500_000_000', paid: '10_000_000_000' };
 const WHEN_FULL = ['delete-oldest', 'refuse'];
+const PLACES = ['cloudflare', 'docker', 'node'];
 
-const HELP = `Usage: create-bugtrail <folder> [--database d1|postgres|mysql|turso] [--queue]
+const HELP = `Usage: create-bugtrail <folder> [--on cloudflare|docker|node]
+                       [--database d1|postgres|mysql|turso|sqlite] [--queue]
                        [--plan free|paid | --size <GB>] [--when-full delete-oldest|refuse]
 
-Creates a small project that runs Bugtrail on your own Cloudflare account.
+Creates a small project that runs Bugtrail on your own Cloudflare account, or on your own server.
 
-  --database   Where errors are stored. Default: d1, Cloudflare's own database.
-  --queue      Queue events, so a short database failure does not lose them. Meant for Cloudflare's
+  --on         Where it runs. Default: cloudflare. With docker, it brings its own Postgres.
+  --database   Where errors are stored. Default: d1, Cloudflare's own database; with --on node, a
+               SQLite file.
+  --queue      On Cloudflare: queue events, so a short database failure does not lose them. Meant for Cloudflare's
                paid plan; the free plan's queue covers about 3,300 events a day.
   --plan       With d1: your Cloudflare plan, which sets how much the database holds. Default: free.
   --size       With another database: how many GB errors may take in it. Default: 1.
@@ -33,13 +38,27 @@ const TEXT_FILES = ['package.json', 'wrangler.toml', 'README.md'];
  * only help to print.
  */
 export function check(args: string[], cwd: string): boolean {
-  const { folder, plan, size, help, database = 'd1', 'when-full': whenFull } = parse(args);
+  const {
+    folder,
+    plan,
+    size,
+    help,
+    queue,
+    on: place = 'cloudflare',
+    database: chosen,
+    'when-full': whenFull,
+  } = parse(args);
+  const database = chosen ?? 'd1';
   if (help) return false;
   if (!folder) throw new CreateError(`Name a folder.\n\n${HELP}`);
-  if (!isDatabase(database)) {
+  if (!PLACES.includes(place)) {
+    throw new CreateError(`--on has to be cloudflare, docker or node.\n\n${HELP}`);
+  }
+  if (place !== 'cloudflare') checkServer(place, { chosen, plan, queue });
+  else if (!isDatabase(database)) {
     throw new CreateError(`--database has to be d1, postgres, mysql or turso.\n\n${HELP}`);
   }
-  if (database === 'd1' ? size !== undefined : plan !== undefined) {
+  if (place === 'cloudflare' && (database === 'd1' ? size !== undefined : plan !== undefined)) {
     const [wrong, right] = database === 'd1' ? ['size', 'plan'] : ['plan', 'size'];
     throw new CreateError(`With --database ${database}, use --${right} instead of --${wrong}.`);
   }
@@ -67,19 +86,45 @@ export function check(args: string[], cwd: string): boolean {
   return true;
 }
 
+function checkServer(
+  place: string,
+  { chosen, plan, queue }: { chosen: string | undefined; plan: string | undefined; queue: boolean },
+): void {
+  if (plan !== undefined)
+    throw new CreateError(`With --on ${place}, use --size instead of --plan.`);
+  if (queue) throw new CreateError('--queue is for Cloudflare. With Postgres, a server has one.');
+  if (place === 'docker' && chosen !== undefined) {
+    throw new CreateError(
+      '--on docker brings its own Postgres, so leave out --database. You can change the address later.',
+    );
+  }
+  if (chosen !== undefined && !isServerDatabase(chosen)) {
+    throw new CreateError('With --on node, --database has to be sqlite, postgres, mysql or turso.');
+  }
+}
+
 /** Writes the project and returns what to tell the person. Nothing is installed or deployed. */
 export function create(args: string[], cwd: string): string {
   if (!check(args, cwd)) return HELP;
   const {
     folder = '',
     queue,
-    database = 'd1',
+    on: place = 'cloudflare',
+    database: given,
     size = '1',
     plan = 'free',
     'when-full': whenFull = 'delete-oldest',
   } = parse(args);
+  const database = given ?? 'd1';
   const target = resolve(cwd, folder);
   const name = basename(target);
+  if (place !== 'cloudflare') {
+    const kind = given ?? (place === 'docker' ? 'postgres' : 'sqlite');
+    if (!isServerDatabase(kind)) throw new CreateError(`Unknown database ${kind}`);
+    return place === 'docker'
+      ? createServer('docker', folder, target, serverSettings('docker', kind, size, whenFull))
+      : createServer('node', folder, target, serverSettings('node', kind, size, whenFull), kind);
+  }
   if (!isDatabase(database)) throw new CreateError(`Unknown database ${database}`);
   const chosen = DATABASES[database];
 
@@ -177,6 +222,66 @@ Next:
 The README in that folder also shows how to try it on this computer first.`;
 }
 
+/** A project for a server: a few files, and the settings in .env. */
+function createServer(
+  place: 'docker' | 'node',
+  folder: string,
+  target: string,
+  settings: string,
+  database: keyof typeof SERVER_DATABASES = 'postgres',
+): string {
+  const chosen = SERVER_DATABASES[database];
+  const version = ownVersion();
+  cpSync(join(TEMPLATE, place), target, { recursive: true });
+  renameSync(join(target, '_gitignore'), join(target, '.gitignore'));
+  const values: Record<string, string> = {
+    name: basename(target),
+    version,
+    prepare: chosen.prepare,
+  };
+  for (const file of readdirSync(target)) {
+    const path = join(target, file);
+    const text = readFileSync(path, 'utf8');
+    writeFileSync(
+      path,
+      text.replace(/\{\{(\w+)\}\}/g, (match, key: string) => values[key] ?? match),
+    );
+  }
+  // Only for the person who runs this, where the system knows such a thing.
+  writeFileSync(join(target, '.env'), settings, { mode: 0o600 });
+  if (place === 'docker') {
+    return `Created ${target}
+
+Next:
+  cd ${folder}
+  docker compose up -d
+  docker compose exec bugtrail bugtrail user invite you@example.com --owner
+
+The README in that folder shows how to put it on a domain with HTTPS.`;
+  }
+  const path = join(target, 'package.json');
+  const manifest = JSON.parse(readFileSync(path, 'utf8')) as {
+    dependencies: Record<string, string>;
+  };
+  for (const [name, range] of Object.entries(chosen.packages)) {
+    manifest.dependencies[name] = range || `^${version}`;
+  }
+  manifest.dependencies = Object.fromEntries(
+    Object.entries(manifest.dependencies).sort(([a], [b]) => (a > b ? 1 : -1)),
+  );
+  writeFileSync(path, `${JSON.stringify(manifest, null, 2)}\n`);
+  return `Created ${target}
+
+Next:
+  cd ${folder}${chosen.address ? '' : '\n  open the file .env, and put the address of your database in it'}
+  npm install
+  npx bugtrail migrate
+  npx bugtrail user invite you@example.com --owner
+  npm start
+
+The README in that folder shows how to run it on a real server.`;
+}
+
 const isSize = (text: string) => /^\d+(\.\d+)?$/.test(text) && Number(text) >= 0.05;
 /** 1_000_000_000, as people write it in code. */
 const grouped = (number: number) => String(number).replace(/\B(?=(\d{3})+$)/g, '_');
@@ -221,6 +326,7 @@ function parse(args: string[]) {
       options: {
         help: { type: 'boolean', short: 'h', default: false },
         queue: { type: 'boolean', default: false },
+        on: { type: 'string' },
         database: { type: 'string' },
         plan: { type: 'string' },
         size: { type: 'string' },

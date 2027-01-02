@@ -5,21 +5,24 @@
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative } from 'node:path';
 import { DATABASE_NAME } from 'bugtrail-core';
-import { unstable_readConfig } from 'wrangler';
 import { type Database, MOUNTED_BINDING, type ProjectConfig } from './config.js';
 import { CHOICES, type Choice, type Names } from './database-code.js';
 import { CliError } from './error.js';
+import { loadWrangler } from './load-wrangler.js';
 
 const TITLES: Record<Database['kind'], string> = {
   d1: 'Cloudflare D1',
   server: 'Postgres or MySQL, through Hyperdrive',
   turso: 'Turso',
+  address: '',
 };
+const titleOf = (database: Database) =>
+  database.kind === 'address' ? database.setting.address.engine : TITLES[database.kind];
 
 export function listDatabases({ database, others }: ProjectConfig): string[] {
   return [
-    `(main)  ${TITLES[database.kind]}`,
-    ...[...others].map(([name, { kind }]) => `${name}  ${TITLES[kind]}`),
+    `(main)  ${titleOf(database)}`,
+    ...[...others].map(([name, database]) => `${name}  ${titleOf(database)}`),
     ...(others.size === 0
       ? ['', 'Add one with: bugtrail database add shop --database postgres']
       : []),
@@ -39,6 +42,19 @@ export function addDatabase(
     );
   }
   if (project.others.has(name)) throw new CliError(`There is a database "${name}" already.`);
+  if (project.isServer) {
+    const suffix = `_${name.toUpperCase()}`;
+    return [
+      'Add this to the settings of your server, such as the file .env:',
+      '',
+      `  BUGTRAIL_DATABASE_URL${suffix}=postgres://user:password@host:5432/database`,
+      `  BUGTRAIL_MAX_DATABASE_GB${suffix}=${options.size ?? 1}`,
+      '',
+      'Then start the server again, and:',
+      '  bugtrail migrate',
+      `  bugtrail project create "My app" --in ${name}`,
+    ];
+  }
   const kind = options.database ?? '';
   const choice = Object.hasOwn(CHOICES, kind) ? CHOICES[kind] : undefined;
   if (!choice) throw new CliError('Say which kind: --database d1, postgres, mysql or turso');
@@ -132,14 +148,14 @@ function addToWrangler(path: string, isVar: boolean, block: string, needsNode: b
       : text.replace(/^compatibility_date = .*$/m, '$&\ncompatibility_flags = ["nodejs_compat"]');
   }
   return change(path, text, () => {
-    const config = unstable_readConfig({ config: path });
+    const config = loadWrangler().unstable_readConfig({ config: path });
     return !needsNode || config.compatibility_flags.includes('nodejs_compat');
   });
 }
 
 /** Where create-bugtrail and "init" write the settings. */
 function settingsFile({ path }: ProjectConfig): string | undefined {
-  const main = unstable_readConfig({ config: path }).main;
+  const main = loadWrangler().unstable_readConfig({ config: path }).main;
   return [
     join(dirname(path), 'bugtrail.config.ts'),
     ...(main ? [join(dirname(main), 'bugtrail.ts'), join(dirname(main), 'bugtrail.js')] : []),

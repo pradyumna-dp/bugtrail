@@ -5,6 +5,7 @@ import {
   createBugtrail,
   memoryRateLimiter,
   type RateLimiter,
+  retryDelaySeconds,
 } from 'bugtrail-core';
 
 /** The parts of a Workers ExecutionContext that Bugtrail uses. */
@@ -27,11 +28,6 @@ export interface BugtrailWorker<Env> {
   queue(batch: { readonly messages: readonly WorkerMessage[] }, env: Env): Promise<void>;
   /** Runs on the Worker's cron triggers and deletes data past its retention period. */
   scheduled(controller: unknown, env: Env, context: WorkerContext): Promise<void>;
-}
-
-/** 30 seconds, then twice as long each time, up to an hour. */
-function retryDelay(attempts: number): number {
-  return Math.min(30 * 2 ** (attempts - 1), 3600);
 }
 
 /** Made by "bugtrail deploy". Encrypts the addresses and passwords of alert channels. */
@@ -88,7 +84,7 @@ export function createWorker<Env extends object>(
           message.ack();
         } catch {
           // processJob has already reported the error.
-          message.retry({ delaySeconds: retryDelay(message.attempts) });
+          message.retry({ delaySeconds: retryDelaySeconds(message.attempts) });
         }
       }
     },

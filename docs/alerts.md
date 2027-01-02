@@ -5,6 +5,8 @@ known error send nothing. Set it up for each project under **Settings > Alerts**
 
 ## Where alerts can go
 
+<!-- logos -->
+
 | Choose               | For                                                                                                | What you need                                                                                            |
 | -------------------- | -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | **Slack and others** | Slack, and tools that take Slack's webhook format, such as Mattermost and Zulip (both open source) | An incoming webhook address                                                                              |
@@ -76,12 +78,12 @@ Turn the message off if that must not reach the other service. Whether you may s
 
 - A webhook address works like a password: whoever has it can post to your channel. So addresses, tokens and mail
   passwords are all **encrypted** (AES-256-GCM) before they are stored in your database.
-- The key is not in the database. It is the Cloudflare secret `BUGTRAIL_SECRET`, which `bugtrail deploy` creates with
-  random contents and never shows.
+- The key is not in the database. On Cloudflare it is the secret `BUGTRAIL_SECRET`, which `bugtrail deploy` creates with
+  random contents and never shows. [On your own server](server.md#settings) it is the setting of the same name in `.env`.
 - Bugtrail shows none of them again, not even to an admin. To change one, delete the channel and add it again. The
   Activity page shows who did.
-- A copy of the database alone is not enough to read them. Someone who controls your Cloudflare account, or can change
-  your Worker's code, still can.
+- A copy of the database alone is not enough to read them. Someone who controls your Cloudflare account or your
+  server, or can change the code that runs there, still can.
 - If `BUGTRAIL_SECRET` is lost or changed, stored channels stop working and have to be added again. Nothing else in
   Bugtrail depends on it.
 
@@ -95,7 +97,7 @@ npx bugtrail secret            # in .dev.vars, for wrangler dev
 ## Limits
 
 A project sends at most 10 alerts an hour. The rest are held back, and the next hourly cleanup says how many there were.
-Change it in `bugtrail.config.ts`:
+Change it in `bugtrail.config.ts`, or on a server in the file of [`BUGTRAIL_CONFIG`](server.md#settings):
 
 ```ts
 limits: { maxAlertsPerHour: 20 },

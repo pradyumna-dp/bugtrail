@@ -118,6 +118,32 @@ jobs:
       - run: pnpm build
       - run: pnpm test:template
 
+  docker:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
+    strategy:
+      matrix:
+        # Intel and ARM, because the image is for both.
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Build the image
+        run: docker build -f docker/Dockerfile -t bugtrail:test .
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter create-bugtrail build
+      - name: Use it with Docker Compose
+        run: node scripts/test-docker.mjs compose
+      - name: Use it on Kubernetes
+        run: node scripts/test-docker.mjs kubernetes
+
   jvm:
     if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest

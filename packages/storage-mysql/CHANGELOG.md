@@ -1,5 +1,12 @@
 # bugtrail-storage-mysql
 
+## 0.5.0
+
+### Patch Changes
+
+- Updated dependencies [877073b]
+  - bugtrail-core@0.5.0
+
 ## 0.4.0
 
 ### Minor Changes

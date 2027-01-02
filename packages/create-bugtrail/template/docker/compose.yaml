@@ -1,0 +1,45 @@
+services:
+  bugtrail:
+    image: ghcr.io/pradyumna-dp/bugtrail:{{version}}
+    restart: unless-stopped
+    ports:
+      # Only this computer can reach it. Other people come through "https" below, or a proxy of yours.
+      - "127.0.0.1:8080:8080"
+    env_file: .env
+    environment:
+      BUGTRAIL_DATABASE_URL: postgres://bugtrail:${DATABASE_PASSWORD}@database:5432/bugtrail?sslmode=disable
+      # Adds what a new version needs to the database, before it starts.
+      BUGTRAIL_MIGRATE: "true"
+    depends_on:
+      database:
+        condition: service_healthy
+
+  database:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: bugtrail
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
+    volumes:
+      - errors:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bugtrail"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  # Gets a certificate for your domain by itself. Starts once COMPOSE_PROFILES=https is in .env.
+  https:
+    image: caddy:2-alpine
+    profiles: [https]
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${BUGTRAIL_DOMAIN:-localhost} --to bugtrail:8080
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - certificates:/data
+
+volumes:
+  errors:
+  certificates:

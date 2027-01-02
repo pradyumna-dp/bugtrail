@@ -2,12 +2,15 @@
 
 `create-bugtrail` asks where your errors should be stored. Bugtrail works the same with each of them.
 
-| Database          | Choose it when                                            | What you need                                                                             |
-| ----------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| **Cloudflare D1** | You want the least work. This is the usual choice         | Nothing else: `deploy` creates it                                                         |
-| **Postgres**      | You have one already, or expect more errors than D1 holds | Version 14 or newer, such as on Neon, Supabase, Amazon RDS or a server of your own        |
-| **MySQL**         | You have one already                                      | Version 8.0.19 or newer, such as on Amazon RDS or Google Cloud SQL. MariaDB does not work |
-| **Turso**         | You like SQLite, and want it outside Cloudflare           | An account at [Turso](https://turso.tech), or your own libSQL server                      |
+<!-- choose -->
+
+| Database                        | Choose it when                                                | What you need                                                                             | Start with                                          |
+| ------------------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| [Cloudflare D1](#cloudflare-d1) | You want the least work. This is the usual choice             | Nothing else: `deploy` creates it                                                         | `npx create-bugtrail my-errors`                     |
+| [Postgres](#postgres-and-mysql) | You have one already, or expect more errors than D1 holds     | Version 14 or newer, such as on Neon, Supabase, Amazon RDS or a server of your own        | `npx create-bugtrail my-errors --database postgres` |
+| [MySQL](#postgres-and-mysql)    | You have one already                                          | Version 8.0.19 or newer, such as on Amazon RDS or Google Cloud SQL. MariaDB does not work | `npx create-bugtrail my-errors --database mysql`    |
+| [SQLite](#on-your-own-server)   | Bugtrail runs on a server of your own, and one file is enough | Nothing else. It does not work on Cloudflare; take D1 there                               | `npx create-bugtrail my-errors --on node`           |
+| [Turso](#turso)                 | You like SQLite, and want it outside Cloudflare               | An account at [Turso](https://turso.tech), or your own libSQL server                      | `npx create-bugtrail my-errors --database turso`    |
 
 Not sure? Take D1. [How big a database do you need?](capacity.md)
 
@@ -105,6 +108,14 @@ The dashboard asks for the database too, when you create a project there. `npx b
   page says which database it is.
 - **Do not remove one** from the settings while a project uses it. Bugtrail then says that it is missing, and deletes nothing.
   Delete the project first, or put the database back.
+
+## On your own server
+
+With [Docker](server.md#with-docker), Bugtrail brings its own Postgres. With [Node.js](server.md#with-nodejs), it stores errors in SQLite,
+a file next to it, or with `--database` in Postgres, MySQL or Turso.
+
+The setting `BUGTRAIL_DATABASE_URL` is the address, also for Turso and for a file:
+`sqlite:./bugtrail.db`. [All settings](server.md#settings)
 
 ## Where the password is
 

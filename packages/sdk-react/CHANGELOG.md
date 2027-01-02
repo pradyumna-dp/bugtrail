@@ -1,5 +1,11 @@
 # bugtrail-sdk-react
 
+## 0.5.0
+
+### Patch Changes
+
+- bugtrail-sdk-web@0.5.0
+
 ## 0.4.0
 
 ### Patch Changes

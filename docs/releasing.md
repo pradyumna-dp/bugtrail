@@ -30,7 +30,7 @@ npm forgets this permission unless the workflow uses it within two days, so do t
 second release. Afterwards, choose "Require two-factor authentication and disallow tokens" in the publishing
 settings of each package.
 
-A new package, such as `bugtrail-storage-sqlite` in 0.4.0, has to go out once from your computer before the workflow can
+A new package, such as `bugtrail-storage-sqlite` in 0.4.0 or `bugtrail-runtime-node` and `bugtrail-queue-postgres` in 0.5.0, has to go out once from your computer before the workflow can
 publish it. After the version is merged, and before step 2 below:
 
 ```sh
@@ -71,13 +71,33 @@ The public key has to be on a [key server](https://keyserver.ubuntu.com).
 For every release, open Actions > Release Android > Run workflow on `main`, and approve it. It runs the checks, then
 publishes. The packages appear on Maven Central some minutes later.
 
+## Docker
+
+The image goes to two places: GitHub's own registry, as `ghcr.io/pradyumna-dp/bugtrail`, and Docker Hub, as
+`pradyumnadp/bugtrail`.
+
+Once, for Docker Hub:
+
+1. On [Docker Hub](https://app.docker.com/settings/personal-access-tokens), create a personal access token with the
+   permission **Read & Write**.
+2. On GitHub, under Settings > Environments, create `docker-hub`. Add yourself as a required reviewer, and allow only the
+   branch `main`.
+3. In that environment, add your Docker Hub user name as the variable `DOCKERHUB_USERNAME`, and the token as the secret
+   `DOCKERHUB_TOKEN`.
+
+For every release, open Actions > Release Docker > Run workflow on `main`, and approve it. It takes the version from the packages. If one of the two
+places fails, run it again: it publishes only what is missing.
+
+After the first time, open the package on your GitHub profile, and under Package settings make it public. On Docker Hub, check
+that the repository is public too.
+
 ## Every later release
 
 1. On a branch, run `pnpm changeset version`. Put the new number in `jvm/build.gradle.kts` and in the Android
-   install lines: `README.md`, `jvm/bugtrail-android/README.md`, `examples/android/build.gradle.kts` and
+   install lines, and in `deploy/kubernetes/kustomization.yaml`: `README.md`, `jvm/bugtrail-android/README.md`, `examples/android/build.gradle.kts` and
    `packages/ui/src/setup-guides.ts`. Check the notes, commit, and merge it into `main`.
 2. On GitHub, open Actions > Release > Run workflow. It runs every check and sends the packages to npm.
 3. Look at them with `npm stage list` or on npmjs.com, and approve them there. Only then are they public.
-4. Release Android with the same version, as above.
+4. Release Android and Docker with the same version, as above.
 
 A published version cannot be replaced. To take one back, run `npm deprecate` and release a fixed version.

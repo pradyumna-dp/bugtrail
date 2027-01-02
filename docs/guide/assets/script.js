@@ -59,9 +59,10 @@ for (const tabs of all('[data-tabs]')) {
   show(buttons[0]);
   for (const [i, button] of buttons.entries()) {
     button.addEventListener('click', () => show(button));
-    button.addEventListener('keydown', ({ key }) => {
-      const step = { ArrowRight: 1, ArrowLeft: -1 }[key];
+    button.addEventListener('keydown', (event) => {
+      const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
       if (!step) return;
+      event.preventDefault();
       const next = buttons[(i + step + buttons.length) % buttons.length];
       show(next);
       next.focus();
