@@ -70,6 +70,7 @@ export function memoryStorage() {
     listAlertChannels: async () => [],
     takeHeldAlerts: async () => [],
     setMeta: async () => {},
+    deleteOldCounts: async () => {},
     deleteExpired: async () => ({ events: 0, issues: 0 }),
     listKeys: async () => keys,
     revokeKey: async () => false,
