@@ -1,4 +1,5 @@
-import { icon } from './layout.mjs';
+import { icon, logo, pictureOf } from './layout.mjs';
+import { LOGOS } from './logos.mjs';
 import { SECTIONS } from './pages.mjs';
 
 const START = 'npx create-bugtrail my-errors';
@@ -75,6 +76,9 @@ app.use(expressErrorHandler(bugtrail));`,
   },
 ];
 
+/** The icon that each app has in the menu. */
+const icons = new Map(SECTIONS.flatMap(({ pages }) => pages.map(({ slug, icon }) => [slug, icon])));
+
 const FEATURES = [
   [
     'layers',
@@ -106,10 +110,15 @@ const TRAIL = `<svg class="trail" viewBox="0 0 520 300" fill="none" aria-hidden=
 <g class="bug" transform="translate(440 80)"><circle r="46" class="halo"/><circle r="29" class="body"/><path d="M-13-13c7 0 8 13 13 13s6-13 13-13M-13 13C-6 13-5 0 0 0s6 13 13 13M-14 0h28"/><circle r="5" class="heart"/></g>
 </svg>`;
 
-export function frontPage({ codeBlock, root, repo }) {
+/** An icon of the site, or a logo in its own colours. */
+const picture = (name, size) => (LOGOS[name] ? logo(name, size) : icon(name, size));
+
+export function frontPage({ codeBlock, places, databases, root, repo }) {
+  const tile = ({ name, href, slug }) =>
+    `<a href="${root}guide/${slug}/${href}">${pictureOf(name, 30)}${name}</a>`;
   const card = ({ slug, title, about, icon: name }) =>
-    `<a class="card" href="${root}guide/${slug}/">${icon(name, 20)}<b>${title}</b><span>${about}</span></a>`;
-  const picture = (name, alt) =>
+    `<a class="card" href="${root}guide/${slug}/">${picture(name, 20)}<b>${title}</b><span>${about}</span></a>`;
+  const screenshot = (name, alt) =>
     `<img class="on-light" src="${root}images/${name}-light.png" width="2560" height="1600" alt="${alt}" loading="lazy"><img class="on-dark" src="${root}images/${name}-dark.png" width="2560" height="1600" alt="${alt}" loading="lazy">`;
   return `<main id="content" class="front">
 <section class="hero">
@@ -128,7 +137,7 @@ ${TRAIL}
 <h2>Every app reports to one place</h2>
 <div class="tabs" data-tabs>
 <div class="tablist" role="tablist" aria-label="Your app">
-${APPS.map(({ id, name }, i) => `<button type="button" role="tab" id="tab-${id}" aria-controls="panel-${id}" aria-selected="${i === 0}"${i ? ' tabindex="-1"' : ''}>${name}</button>`).join('\n')}
+${APPS.map(({ id, name }, i) => `<button type="button" role="tab" id="tab-${id}" aria-controls="panel-${id}" aria-selected="${i === 0}"${i ? ' tabindex="-1"' : ''}>${picture(icons.get(id), 18)}${name}</button>`).join('\n')}
 </div>
 ${APPS.map(
   (
@@ -142,9 +151,23 @@ ${codeBlock(code, lang)}</div>`,
 </section>
 
 <section>
+<h2>Put it where you like</h2>
+<p class="lead">In your own cloud account or on your own server, with the database you already know.</p>
+<h3 class="group">Runs on</h3>
+<div class="tiles">
+<a href="${root}guide/start/">${pictureOf('Cloudflare', 30)}Cloudflare</a>
+${places.map(tile).join('\n')}
+</div>
+<h3 class="group">Keeps errors in</h3>
+<div class="tiles">
+${databases.map(tile).join('\n')}
+</div>
+</section>
+
+<section>
 <h2>One page for each cause</h2>
 <p class="lead">Errors are grouped by what went wrong, so you work through issues and not through logs.</p>
-<div class="shot">${picture('issues', 'The issues page of Bugtrail: a chart of errors over time above a list of grouped errors, each with its count and status')}</div>
+<div class="shot">${screenshot('issues', 'The issues page of Bugtrail: a chart of errors over time above a list of grouped errors, each with its count and status')}</div>
 <div class="features">
 ${FEATURES.map(([name, title, text]) => `<div>${icon(name, 20)}<h3>${title}</h3><p>${text}</p></div>`).join('\n')}
 </div>
