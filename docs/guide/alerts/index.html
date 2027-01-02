@@ -164,12 +164,12 @@ Turn the message off if that must not reach the other service. Whether you may s
 <ul>
 <li>A webhook address works like a password: whoever has it can post to your channel. So addresses, tokens and mail
 passwords are all <strong>encrypted</strong> (AES-256-GCM) before they are stored in your database.</li>
-<li>The key is not in the database. It is the Cloudflare secret <code>BUGTRAIL_SECRET</code>, which <code>bugtrail deploy</code> creates with
-random contents and never shows.</li>
+<li>The key is not in the database. On Cloudflare it is the secret <code>BUGTRAIL_SECRET</code>, which <code>bugtrail deploy</code> creates with
+random contents and never shows. <a href="../server/#settings">On your own server</a> it is the setting of the same name in <code>.env</code>.</li>
 <li>Bugtrail shows none of them again, not even to an admin. To change one, delete the channel and add it again. The
 Activity page shows who did.</li>
-<li>A copy of the database alone is not enough to read them. Someone who controls your Cloudflare account, or can change
-your Worker&#39;s code, still can.</li>
+<li>A copy of the database alone is not enough to read them. Someone who controls your Cloudflare account or your
+server, or can change the code that runs there, still can.</li>
 <li>If <code>BUGTRAIL_SECRET</code> is lost or changed, stored channels stop working and have to be added again. Nothing else in
 Bugtrail depends on it.</li>
 </ul>
@@ -178,7 +178,7 @@ Bugtrail depends on it.</li>
 <span class="line"><span style="--shiki-light:#702C00;--shiki-dark:#FFA657">npx</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> bugtrail</span><span style="--shiki-light:#032563;--shiki-dark:#A5D6FF"> secret</span><span style="--shiki-light:#59636E;--shiki-dark:#9198A1">            # in .dev.vars, for wrangler dev</span></span></code></pre><button type="button" class="copy" data-copy aria-label="Copy the code"></button></div>
 <h2 id="limits">Limits<a class="anchor" href="#limits" aria-label="Link to this section">#</a></h2>
 <p>A project sends at most 10 alerts an hour. The rest are held back, and the next hourly cleanup says how many there were.
-Change it in <code>bugtrail.config.ts</code>:</p>
+Change it in <code>bugtrail.config.ts</code>, or on a server in the file of <a href="../server/#settings"><code>BUGTRAIL_CONFIG</code></a>:</p>
 <div class="code"><pre class="shiki shiki-themes github-light-high-contrast github-dark-default" style="--shiki-light:#010409;--shiki-dark:#f0f6fc;--shiki-light-bg:#ffffff;--shiki-dark-bg:#0d1117" tabindex="0"><code><span class="line"><span style="--shiki-light:#702C00;--shiki-dark:#FFA657">limits</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">: { </span><span style="--shiki-light:#702C00;--shiki-dark:#FFA657">maxAlertsPerHour</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC">: </span><span style="--shiki-light:#023B95;--shiki-dark:#79C0FF">20</span><span style="--shiki-light:#010409;--shiki-dark:#F0F6FC"> },</span></span></code></pre><button type="button" class="copy" data-copy aria-label="Copy the code"></button></div>
 <p>Alerts only go to <code>https://</code> addresses on the internet, so that a project&#39;s admin cannot make your server call something
 private. If you run Bugtrail inside your own network and need that, set <code>alerts: { allowPrivateAddresses: true }</code>.</p>
